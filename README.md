@@ -1,0 +1,282 @@
+# 恒安纸业 · 重庆三期 | 纸品智能立体库数字孪生
+
+> **HENGAN PAPERFLOW TWIN** · 3D-SCADA / 事件驱动告警 / 配置化接入
+>
+> 依据现场 CAD《重庆恒安编号图纸.dwg》与现场设备清单重新构建的三维数字孪生与实时告警平台：12 条巷道、24 排货架、21,600 个货位、三层作业面、146 台 AGV、12 台堆垛机、8 台六轴码垛机械臂、740 段输送线；堆垛机告警字典已按现场 Excel 落地（单工位 1–128 / 双工位 1001–1128，共 256 条），AGV/充电桩告警 312 条也已按现场 Excel 落地；从 S7 边缘采集、事件流、幂等状态机到 WebSocket 推送与 3D 渲染全链路可运行。
+
+![全景总览](deliverables/renders/01-overview.png)
+
+---
+
+## 1. 快速开始
+
+环境：Node.js ≥ 22.5（已在 Node 24.21 / Windows 11 / Edge 实测）、npm；WebGL2 浏览器。
+
+```powershell
+cd scada3d
+npm install
+npm run build         # 类型检查 → 前端 vite build → 服务端 esbuild bundle
+npm start             # http://127.0.0.1:8787
+```
+
+打开 **<http://127.0.0.1:8787/>**。
+
+- 默认 `source.mode = simulator`（演练数据源）：无需 PLC / Redis / MQTT 即可完整验收；启动约 4 秒后开始出现演练告警，右上角「演练」可手动注入场景、重复投递、乱序、暂停/恢复链路。
+- 开发模式：`npm run dev` 会同时启动 `server`（8787，tsx watch）与 Vite（5173，代理 `/api` 与 `/ws`）。生产展示建议使用 `npm run build && npm start`，不依赖 Vite。
+- 数据落在 `data/runtime/paperflow.sqlite`（WAL）。想回到干净演示状态：停止后端后删除 `data/runtime/` 再启动，或使用「演练 → 全部复位」。
+- 可选渲染参数：`?quality=low`（降低阴影分辨率与 DPR）、`?post=on`（开启 GTAO + Bloom 后期，默认关闭以获得更干净、明亮的写实观感）。
+
+### 常用命令
+
+| 命令 | 说明 |
+| --- | --- |
+| `npm run build` | 类型检查 + 构建 `dist/` + 打包 `server/dist/index.js` |
+| `npm start` | 生产启动：REST + WebSocket + SSE + 静态站点，同一端口 8787 |
+| `npm run dev` | 开发模式（server + vite） |
+| `npm run typecheck` | 前端 + 服务端/网关/测试全量 TS 类型检查 |
+| `npm run test:server` | 服务端 / 状态机 / API / WS / 网关 **45 项**单元与集成测试 |
+| `npm run test:e2e` | Playwright + Edge 浏览器端到端（20 项断言，含断线续传，自动截图到 `deliverables/qa/e2e/`） |
+| `npm run shots` | 重新生成 `deliverables/renders/` 的 2400×1500 成图（约 4 分钟） |
+| `npm run gateway -- --dry-run` | 校验 `plcs.yaml` 与 `devices.yaml`（12 PLC / 176 点位） |
+| `npm run gateway -- --simulate --duration 12` | 不连 PLC，验证边缘事件化 → outbox → HTTP 全链路 |
+| `npx tsx scripts/smoke.ts` | 全链路冒烟（自起临时端口与临时数据库） |
+| `npm run test:wcs` | WCS RabbitMQ 桥接的字段映射单元测试（5 项） |
+| `npm run wcs:bridge -- --self-test` | 仅验证 WCS 消息映射，不连 broker |
+| `npm run wcs:bridge` | 从 WCS `koms` exchange 的独立队列消费告警 → POST `/api/ingest/events` |
+
+> 浏览器端到端与成图脚本使用本机 `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`；其他机器请改 `scripts/e2e-ui.mjs` / `scripts/final-renders.mjs` 里的 `edge` 路径或 `channel: 'msedge'`。
+
+---
+
+## 2. 交付物导览
+
+| 你想做的事 | 看哪里 |
+| --- | --- |
+| **填写设备配置** | [`config/devices.yaml`](config/devices.yaml) + [`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md) |
+| 填写 PLC / S7 地址 | [`config/plcs.yaml`](config/plcs.yaml) + [`docs/GATEWAY_S7.md`](docs/GATEWAY_S7.md) |
+| 切换数据源 / 端口 / 演练频率 | [`config/pipeline.yaml`](config/pipeline.yaml) |
+| 改站点名称、机位、演练剧本 | [`config/site.yaml`](config/site.yaml) |
+| 看告警方案对比、落选方案、S7/OPC UA 差异、迁移路线 | [`docs/ALARM_ARCHITECTURE.md`](docs/ALARM_ARCHITECTURE.md) |
+| 看接口与 WebSocket 协议口径 | [`docs/API.md`](docs/API.md) |
+| 看 CAD 如何变成场景、哪些是真实坐标、哪些是创作决策 | [`docs/SITE_RECONSTRUCTION.md`](docs/SITE_RECONSTRUCTION.md) |
+| 看堆垛机 256 条真实告警字典（单/双工位） | [`docs/STACKER_ALARM_DICTIONARY.md`](docs/STACKER_ALARM_DICTIONARY.md) |
+| 看 AGV/充电桩 312 条真实告警字典 | [`docs/AGV_ALARM_DICTIONARY.md`](docs/AGV_ALARM_DICTIONARY.md) |
+| 看最终画面、自审与专家意见 | [`deliverables/renders/`](deliverables/renders/) · [`docs/VISUAL_QA.md`](docs/VISUAL_QA.md) |
+| 看模型细节与 Blender 重建管线 | [`deliverables/asset-previews/`](deliverables/asset-previews/) · [`blender/README.md`](blender/README.md) |
+| 回到旧方案问题→新方案的速览 | 本文 §4 + 应用内「数据链路」面板 |
+
+---
+
+## 3. 界面与交互
+
+| 场景 | 预览 |
+| --- | --- |
+| 运行总览：全楼剖视、告警针、设备/库区 KPIs | ![](deliverables/renders/01-overview.png) |
+| 2F 拣选与缠膜层 | ![](deliverables/renders/02-picking-2f.png) |
+| 3F 后道码垛车间（8 台机械臂 + AGV 接驳） | ![](deliverables/renders/03-robotic-palletizing.png) |
+| 1F 出库接驳（AGV / 输送机 / 控制柜 / 围栏） | ![](deliverables/renders/04-agv-outbound.png) |
+| 堆垛机告警定位：设备面板 + 实时遥测 + 巷道视角 | ![](deliverables/renders/05-stacker-focus.png) |
+| 机械臂设备面板：码垛循环 / 今日循环 / 节拍 | ![](deliverables/renders/05b-arm-focus.png) |
+
+- **3D 交互**：左键拖拽旋转、滚轮缩放、右键平移；点击任意设备（堆垛机 / AGV / 机械臂 / 输送线 / 提升机 / 缠膜机）打开右侧设备遥测面板；点击告警列表、3D 告警针或“定位设备”自动飞行到对应设备并切换楼层。
+- **楼层**：`ALL` 全楼剖视 / 1F 出库与缓存 / 2F 拣选与缠膜 / 3F 入库与码垛。切换时隐藏其它楼层的设备与夹层，并飞到对应机位。
+- **机位**：全景总览 / 立体库区 / 2F 拣选 / 3F 码垛 / 1F 接驳 / 俯视；支持自动巡航与重置。
+- **告警处置**：告警中心（全部记录、筛选、搜索、CSV 导出、定位、确认、人工复位）；右侧实时告警面板（最高优先级 spotlight + 队列 + 最近恢复）；设备面板可确认/复位单台设备告警。
+- **演练**：注入 7 种典型场景、突发注入、重复投递、乱序事件、暂停/恢复消费、全部复位；所有操作都走真实后端事件链路，不是只改前端状态。
+- **数据链路**：实时查看模式、seq、吞吐、边缘延迟、去重、乱序、续传、缓冲水位、WS 客户端，以及「旧方案 vs 新方案」与七段链路图。
+- **设备台账**：54 台已接入设备（12 堆垛机 / 22 AGV / 8 机械臂 / 7 输送线 / 2 提升机 / 3 缠膜机），按类型/楼层筛选，搜索并跳转定位。
+- **标注与提示**：3D 告警针（紧急/警告/提示）、告警时 3D 红色/琥珀色光柱与地面呼吸环、选中设备地面环、悬停设备提示、操作 Toast、链路状态。
+
+### 图形与性能
+
+- Three.js r183 + ACES tone mapping + PCF 阴影 + HDRI 环境光（Poly Haven `empty_warehouse_01` 2K，CC0）；所有金属、混凝土、木托、纸箱、缠绕膜等 PBR 贴图由 [`scripts/gen-textures.py`](scripts/gen-textures.py) 程序化生成。
+- **LOD / 实例化**：
+  - 21,600 个货位 → 约 13,700 个在库托盘；货架内托盘使用 5–7 个实例化部件的轻量 LOD；8 个 3F 缓存托盘使用完整 GLB。
+  - 146 台 AGV：1F/2F 在总览使用高模；3F 仅在拉近到码垛区时切换高模；远景使用轻量代理，避免总览被 146×3.2 万三角形拖垮。
+  - 12 台堆垛机 / 8 台机械臂：高模用于主画面，阴影用低面数代理投射（`tools`: `buildEquipment.ts` 中 `addShadowProxy`）。
+  - 输送线 740 段（皮带、纵梁、支腿、护栏）全部按楼层实例化。
+- 实测（Intel Iris Xe / Edge headless / 1600×1000 / DPR1，独立 rAF 计数）：**总览约 8–10 FPS**，`DC≈2.7k / TRI≈8.3M`；这是本机核显 + headless 的真实值（上一版 HUD 因 dt 钳位虚标为 17–22，已修正）。`?quality=low` 会关闭 shadow pass、降 DPR 至 0.8，并进一步简化；要在工控机/大屏上流畅交互，建议独立显卡、降低窗口分辨率或使用 `?quality=low`。成图是静态渲染，不受交互帧率影响。生产工控机请以目标机实测为准（见 §8）。
+- 画面风格：工业黄昏 + 写实材质 + 克制 UI；不是霓虹赛博风。UI 设计 token 在 [`src/styles/global.css`](src/styles/global.css)。
+
+---
+
+## 4. 告警与数据链路：旧方案的问题与新方案
+
+**旧链路**：`S7 采集 → Redis 原始值(global:PLCVAL) → 后端 10s/15s 定时扫描差分 → MySQL → 前端 10s/30s 轮询 /visu/alarm/current`。问题不在于“用了 Redis”，而在于 **把状态当事件存、把流当快照读**：
+
+| 旧方案问题 | 后果 |
+| --- | --- |
+| 10–15s 扫描周期 | 短时异常（<扫描周期）被完全漏掉；真实故障与恢复之间只看到一次状态 |
+| 全量快照 + Redis 与 DB 双状态机 | 扫描任务崩溃/重启丢中间变化；`visu:alarm:state` 30 天 TTL 可产生重复行；`firstRun baseline` 让重启前存量异常不可见 |
+| 状态码变化仍复用同一 state | 堆垛机异常码 A→B 时前台一直显示旧码 |
+| 多实例靠 Redis 锁串行 | 抢不到锁直接跳过；10s 周期实际可能是 20s；异常抖动→重复建/解除或漏解除 |
+| 轮询 + 全量列表 | 面板关闭 30s、打开 10s，端到端最坏 ~45s；每次全量返回，随异常增多线性变差；3D 需全量对比 |
+| 3D 轮询驱动补间 | 页面常驻 tween → 持续渲染；节点查找 `getObjectByName` O(N×设备数) 造成周期性卡顿 |
+| 没有事件 ID / 乱序 / 续传 | 无法判断重复、迟到、丢失；网络抖动只能等下一轮全量 |
+
+**新方案（已实现）**：
+
+```
+现场设备(S7/AGV/机械臂) → 边缘事件化(边沿检测+去抖+本地 outbox) → 事件流(MQTT / Redis Streams / HTTP)
+  → 幂等状态机(eventId 去重、设备+code 实例、时间戳/edgeSeq 乱序处理) → SQLite(WAL 事实库 + seq)
+  → WebSocket 增量推送(心跳、lastSeq 续传、越界回退 snapshot) → 3D 增量更新
+```
+
+- **不丢（已入 Outbox 的事件）**：边缘侧 outbox 持久化 + 至少一次投递 + 服务端 eventId 幂等；链路中断期间事件保留重发；恢复/心跳丢失不会把“读不到”误判为“全恢复”。**S7 本身仍是轮询协议**：网关按 `pollMs`（默认 120ms）读告警块并做 raised/cleared 去抖，短于去抖窗口的脉冲依赖 PLC 侧锁存；这是边缘采集层的物理边界，不是“零延迟”。告警恢复事件到达即广播；`800ms` 是复燃合并窗口（窗口内再次触发合并回原实例），不是清除去抖延迟。
+- **低延迟**：事件生成即推送；本地实测 edge→twin 1–3ms（模拟器）；生产链路延迟由采集周期 + 流 + WS 决定，不再是 10s/30s 轮询叠加。
+- **低开销**：浏览器不轮询告警接口；WS 只推增量 alarm 与紧凑 metrics；遥测 4Hz 独立通道可丢/可合并；3D 仅按 deviceId 更新对应对象，不重建场景。
+- **可恢复**：SQLite WAL 持久化当前/历史告警、ack、审计、seq、已处理 eventId；重连携带 lastSeq，4000 条环形缓冲内增量重放，超界/重启回退 snapshot。
+- **可扩展**：`source.mode = simulator | http | mqtt | redis-streams`；S7 网关只读告警块+心跳+必要位置量，不写全量 Redis；设备/告警映射完全配置驱动，热重载。
+
+**为什么不直接全换 OPC UA / Kafka / MQTT？** 项目文档 [`docs/ALARM_ARCHITECTURE.md`](docs/ALARM_ARCHITECTURE.md) 做了系统对比（含 OPC UA A&C、Sparkplug B、NATS JetStream、Cloudera/Kafka、Redis Streams、轮询/SSE/WS 的适用规模与可靠性）。结论是：
+
+- 若现场 PLC 具备 OPC UA Server 且能改造报警块，**OPC UA Subscriptions + Alarms & Conditions** 是最“原生”的上游，可替代自写 S7 轮询；
+- 当前以 S7 为主、设备品牌杂、现场已有 Redis 的现实约束下，**边缘事件化 + MQTT/Redis Streams + 事件驱动后端 + WS** 是风险最低、迁移最快、能立即消灭“丢数据 + 轮询开销”的组合；
+- Kafka 适合多厂/多消费者/长期留存，但对单三期仓库是过重运维；NATS JetStream 是很好的中间选项；
+- 前端 3D 必须用推送（WS/SSE），不应再回退到轮询。
+
+**安全提醒**：默认为**演示/内网验收配置**：`host: 127.0.0.1`（仅本机）、`site.demo: true`、`source.mode: simulator`。`edgeToken` 是仓库里的演示值，上线前必须轮换为现场专用强随机值；需要车间/大屏局域网访问时把 `host` 改为 `0.0.0.0`，并在反代层加 TLS、IP 白名单与限速，设置 `ADMIN_TOKEN` 保护 `/api/admin/*` 与 `/api/demo/*`。`ack/clear` 默认无鉴权（内网大屏模式），`operator` 目前是前端默认显示名，未做账号归因；生产如需多人处置审计，应接入统一登录/SSO 或在反代层加认证。`source.mode` 等切换需要重启，热重载范围见 API 文档。
+
+### 与既有 `hengan_cq_wcs_backend` 的关系
+
+你提供的 `D:\Work\Program\01_git_project\hengan_cq_wcs_backend` 是既有的 Spring Boot / RuoYi-Vue-Plus **WCS 业务后端**（WES、Lothar AGV 接口、任务/库存/接口配置等），不是本次新增的三维/告警服务，本次**没有修改它**。我们在其中确认到一条现成的 RabbitMQ 告警通道：direct exchange `koms` 上的 routingKey `WEB_SCADA_ALARM_SINGLE_KEY`（队列 `WEB_SCADA_ALARM_SINGLE_Q` 的消费者 `ExceptionRabbitMqConsumer` 当前默认 `observe` 模式，只打印 routingKey/body 并 ack，不解析落库）。这说明现场已有的 WCS 可以把 SCADA 告警投递到 RabbitMQ；本项目的标准接入点是：
+
+```
+WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
+               或 MQTT  → source.mqtt.topic
+               或 Redis Streams → source.redis.stream
+→ 幂等状态机 → SQLite → WS → 3D
+```
+
+为了不让你再改 WCS 的 Java 代码，本次已经实现一个独立桥接：**[`scripts/wcs-rmq-bridge.mjs`](scripts/wcs-rmq-bridge.mjs)** + [`config/wcs-bridge.yaml`](config/wcs-bridge.yaml) + [`docs/WCS_INTEGRATION.md`](docs/WCS_INTEGRATION.md)。它默认新建 `WEB_SCADA_ALARM_TWIN_Q` 并绑定到 `koms`/`WEB_SCADA_ALARM_SINGLE_KEY`，**不跟 WCS 自己的消费者抢同一条队列**；按可配置字段映射转成 `/api/ingest/events` 的 `events[]`，手动 ack、失败重试、毒消息丢弃。已通过 **5/5 映射单测**与 `--self-test`；**但尚未连接真实 RabbitMQ，也未见过该队列的真实消息 body**——字段映射是保守候选，首次联调只需按真实样例改 `mapping`，不用改代码。给我一条样例或一个测试 broker，我可以在 30 分钟内完成真实联调。
+
+---
+
+## 5. 配置化：你只需要改 `config/`
+
+详细字段与示例见 **[`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md)**。四个文件职责：
+
+| 文件 | 你改什么 |
+| --- | --- |
+| [`config/devices.yaml`](config/devices.yaml) | **设备清单与告警字典**：设备 id/名称/类型/楼层/区域/三维场景节点/告警 profile（code/label/severity/advice/s7Value） |
+| [`config/plcs.yaml`](config/plcs.yaml) | S7 PLC 连接（host/rack/slot/pollMs）与每台设备的 DB 地址（alarmFlag/alarmCode/heartbeat/posX/liftY/forkZ…） |
+| [`config/pipeline.yaml`](config/pipeline.yaml) | 数据源模式（simulator/http/mqtt/redis-streams）、端口、去抖、自动演练频率、WS/缓冲参数 |
+| [`config/site.yaml`](config/site.yaml) | 站点品牌、楼层、机位、演练剧本（`scenarios`） |
+
+**只加一台设备的最小示例**（追加到 `devices.yaml` 的 `devices:` 下）：
+
+```yaml
+  - id: AC157
+    name: AC157
+    type: agv                 # stacker | conveyor | agv | arm | lift | wrapper
+    floor: 2F                 # 1F | 2F | 3F
+    zone: B 区 · 拣选接驳
+    sceneNode: AC157          # 三维布局里的节点 id；没有匹配则仍可列表/定位（需配 focus 坐标）但不绑定 3D 模型
+    profile: agv
+    plc: PLC-SRM-01           # 与 plcs.yaml 对应；不接 S7 可省略
+```
+
+- 添加后无需重启：调用 `POST /api/admin/reload`（或保存后文件监听）；WS 会广播 `config.reloaded`，页面自动刷新配置。**建议每次改完先 `npm run gateway -- --dry-run` 校验。**
+- `profile` 不存在时可用 `alarmProfile` 内联；`alarmProfiles` 中的告警项支持 `s7Value` 映射 PLC 原始数字码（详见网关手册）。
+- 3D 场景的 **布局几何** 由 CAD 生成（`src/data/site-layout.json`），通常不需要你改；新增设备若在 CAD 布局节点里不存在，可通过 `focus: [x, y, z]`（世界坐标，米）给出定位点，仍然可弹告警针/飞行定位；若要新增物理模型或生产线，请改 `scripts/build-layout.mjs` 或扩展 `src/three/*`。
+- `plcs.yaml` 当前 12 个 PLC 为**演示占位**（IP/DB 地址均为示例）；接入现场前请逐台替换，并先 `--dry-run`、再 `--simulate`，最后真实连接。
+
+---
+
+## 6. 3D 重建与资产
+
+- **CAD 解析**：原 DWG `AC1032` 共 **2,051,985** 个对象、1,463,633 条 LINE、186,306 条 ARC、7,252 条 MTEXT 等；相关设备层：`0立库设备` 2,144、`TUSK--设备` 10,590、`TUSK--AGV路线` 706、`TUSK--托盘` 450、`TUSK--区域规划` 118；提取到现场标注「成品出库口 / 空托盘入库口 / 拣货区域 / 空托盘跺 / 实托盘 / 上层1分3」。审计结果在 [`docs/cad-audit.json`](docs/cad-audit.json)。
+- **布局**（[`docs/SITE_RECONSTRUCTION.md`](docs/SITE_RECONSTRUCTION.md) 有完整口径与创作决策）：
+  - 12 条巷道 / 24 排货架：X 6.0–66.0 m，50 货格 × 9 层 × 双深 = **21,600 货位**；货架高约 18.3 m；12 台堆垛机（8 单立柱 UL01–04/09–12，4 双立柱 UL05–08），高度 19.5 m。
+  - 三层标高 +0 / +6 / +12 m：1F 56 AGV + 282 段输送线；2F 33 AGV + 273 段输送线 + 1 缠膜机；3F 57 AGV + 185 段输送线 + 8 机械臂 + 2 缠膜机；提升机 2 台；1F 围栏 81 片 + 控制柜 12 台；合计 740 段输送线。
+  - 所有坐标来自 CAD 派生数据；为保证可读性做了少量明确调整（详见文档）：3F 机械臂区 Z 向避让输送线 4.35m、3F 西侧无配套的孤立输送段不建（不建整层夹层）、统一货架层高 1.98m、增加屋面/西墙与剖切等。
+- **Blender 资产**：10 件原创 GLB（crane single/dual、robot_arm、agv_lift、agv_mover、pallet_tissue/kraft/roll、control_cabinet、hmi_pedestal），由 [`blender/build_assets.py`](blender/build_assets.py) 全程序化生成，含 2048² atlas、PBR、独立发光灯、可动画节点（`Carriage`/`Fork`/`J1..J6`/`LiftPlate` 等）；源 `.blend`、校验脚本、13 张 1600×1000 Cycles 渲染与 contact sheet 在 [`deliverables/asset-previews/`](deliverables/asset-previews/)。集成约定见 [`public/models/manifest.json`](public/models/manifest.json)。
+- **场景细节**：货架立柱/横梁/支撑/层板/斜撑/货位标签/端头防撞/巷道灯箱；滚筒/链条输送机（皮带流动贴图、护栏、驱动电机、纸箱）；AGV 高/低 LOD；安全围栏、控制柜 HMI、提升机、缠膜机、托盘堆、锥桶、消防管、屋面桁架、天窗、结构柱、排水沟分缝、地面标线与 CAD 标注字；高窗内置暮色天光。
+- **动画**：堆垛机行走/升降/货叉（遥测驱动 + 指数平滑）、四元数最短路径朝向；机械臂按 manifest 的 6.4s 码垛关键帧（J1..J6），各臂错相；AGV 安全走廊往返；缠膜机转盘旋转；链条纹理流动；告警光柱/呼吸环/标记。
+- **不自称的事情**：现场设备外观（AGV/堆垛机/机械臂的具体品牌型号、涂装、结构细节）暂无现场视频/照片，因此是**原创通用工业设计**，不是对某台实机的精确复刻；见 §8。
+
+---
+
+## 7. 验收与验证
+
+已在当前工作树实际执行：
+
+| 项目 | 结果 |
+| --- | --- |
+| 前端 TS / 服务端 TS / 网关 / 测试 TS | `npm run typecheck` **通过** |
+| 构建 | `npm run build` 通过（前端 + 服务端 bundle） |
+| 服务端测试 | `npm run test:server` **45 / 45 通过** |
+| 网关 + 冒烟 | `npx tsx scripts/smoke.ts` 19/19；`scripts/edge-sim.ts` 10/10；`gateway --dry-run` 12 PLC/176 点通过；`gateway --simulate` + 停后端 outbox 续传实测 |
+| WCS 桥接 | `npm run test:wcs` **5/5 通过**；在本机 RabbitMQ（exchange `koms` / routingKey `WEB_SCADA_ALARM_SINGLE_KEY`，独立队列）上完成 raised→active→cleared 端到端；**未接现场 WCS broker/真实消息** |
+| 浏览器 E2E | `npm run test:e2e` **20 / 20 通过**，控制台 0 error（演练注入、定位、确认、复位、2F/3F 切换、拖拽缩放、告警中心、设备台账搜索选设备、数据链路、重复投递/暂停/恢复、强制断 WS 重连续传） |
+| 连续帧检查 | `deliverables/renders/frames/robot-{0,1,2}.png`（D0.85s）：相邻帧平均像素差 ≈ 1.98/255，变化像素 3.1%，仅限机械臂/AGV 等运动区；没有整帧闪烁/相机跳变（详见 `docs/VISUAL_QA.md`） |
+| 画面 | 17 张 2400×1500 成图 + 13 张 Cycles 资产渲染 + 1366×768 版式 QA 截图（见 `deliverables/renders/`、`deliverables/asset-previews/`、`deliverables/qa/`） |
+| 专家评审 | 独立子代理评审报告与修复记录见 `docs/VISUAL_QA.md` |
+
+> 说明：本次“实时”验收运行在默认 **simulator** 模式；真实 PLC / MQTT / Redis 未连接现场（环境无这些服务），未做真实 broker 集成联调与目标机压测；见 §8。
+
+---
+
+## 8. 已知限制与仍薄弱 / 没检查到的地方
+
+**明确未验证 / 需现场条件**
+
+1. **真实 S7 采集**：`gateway` 按 `nodes7` 真实 API 实现并通过 `--dry-run`/`--simulate` + 断网 outbox 续传测试，但**没有连接过真实 S7-1500/1200 PLC**；DB 块地址、`alarmCode` 的 `s7Value` 映射、心跳标签、轮询周期都需按现场 TIA 项目/点表核对。真实采集建议先小范围灰度、对照 PLC 在线监视验证。
+2. **真实 AGV / Lothar 接入**：AGV 遥测目前由模拟器生成；Lothar 接口坐标/状态/告警码尚未接入实时适配器。需要现场 `robot/status`、映射表与频率限制确认；现场 AGV 告警键已改为 Excel 的 `Axxxx / Cxxxx / Gxxxx` 等 312 条真实码（旧数字码 129–132 已不再使用）。
+3. **真实 KPI**：在库托盘、今日入库/出库、吞吐、MTTR 等是演示估算（占用率/库存随模拟器平滑变化），没有接 WMS / 库存表；现场接入时应替换为真实汇总 SQL（架构已留 `metrics` 层）。
+4. **MQTT / Redis Streams 适配器**：有单测与配置，未连真实 broker 联调。
+5. **目标机性能**：在 Intel Iris Xe 核显 + Edge headless 上，总览独立 rAF 实测约 **8–10 FPS**（1600×1000 DPR1；DC≈2.7k、TRI≈8.3M），成图 2400×1500 需要更强 GPU 或更长等待；未在 4K 大屏、多屏或低配工控机上压测。`?quality=low`（关阴影/DPR0.8）和 `?post=on` 需要按现场硬件验收。上一版 HUD 的 17–22 FPS 是 dt 钳位造成的虚高，已撤回。
+6. **真实设备外观**：无现场视频/照片，模型为原创通用设计；如要“像现场那台”，请提供 AGV、堆垛机、机械臂、输送机/夹具/缠膜机/纸箱规格的视频或照片，可据此重塑（`blender/build_assets.py` 可重建、`manifest.json` 管约定）。
+- **堆垛机告警字典**：`alarmProfiles.stacker`（单工位 1–128）与 `stacker_dual`（双工位 1001–1128）来自《重庆恒安堆垛机故障代码及文本映射表.xlsx》，UL05–08 双立柱使用 `stacker_dual`；`spare/Static` 作为 `info` 预留位保留。重新生成：`python scripts/apply-stacker-dictionary.py`。
+
+**已知薄弱与创作取舍**
+
+- 货架内 1.3 万托盘是轻量 LOD 纸箱/纸卷，不是逐托真实 SKU；近景缓存托盘/缠膜机/机械臂处使用高模 GLB；若镜头贴脸看货架深处，纸箱印刷/封膜不如 GLB 细节。
+- 堆垛机货叉为整体平移 + 三级叉齿外观，不是逐级伸缩铰链；拖链/线缆为静态造型；机械臂夹具是整体 mesh，不能单独驱动夹指开合；AGV 没有逐轮滚动/顶升细动画。
+- 3F 西侧的 3 段孤立输送线（其中 `P02024` 为 2F 重复项，`F3-L3001/02` 无配套设备）不建，3F 不建整层西夹层（否则遮挡 2F）；3F 机械臂南移 4.35m 以防与输送线穿模；这些是**可读性/防穿模决策**，如现场实际并非如此请以视频为准修订。
+- 无南墙、无西侧高架库屋顶，是刻意的剖切展示；东侧后道车间加了屋面/天窗/西墙以获得室内机位；这些建筑外壳是创作补充，不是 CAD 原始实体。
+- 排版/UI 在 1600×1000 与 2400×1500 细看较好；1280 宽与移动端未做逐像素验收；告警中心/数据链路在小屏会换行，需现场分辨率回归。
+- 部分小字号（8–10px）在高 DPI 大屏上可能偏小，现场若坐得远，建议加一个「大屏模式」放大字号（未实现）。
+- 数据链路热重载对 `config/` 是只读的；`source.mode`、端口等切换需重启；`allowAck=false` 只限制 REST，不影响演练 reset。
+- 演练自动注入为演示服务；生产请设 `site.demo:false`、`pipeline.alarm.autoSimulate:false`，并替换 `edgeToken`。
+- 没有实现登录/权限管理与远程控制下发；只读展示 + 确认/本地关闭（演练模式为复位）是当前范围。**真实 S7 模式下，页面上的「本地关闭」不会回写/复位 PLC**：它只关闭本系统告警并记审计；若 PLC 告警位仍为 1，需现场复位或等网关重启 reassert 才会再次出现。界面已按模式显示为「本地关闭」并提示“现场未复位”。真正的远程复位需要另行设计 PLC 写入白名单与安全联锁，本项目未实现、也未冒充实现。
+- 无视频级连续录制；连续帧只做了 3 帧采样与人工对比，未做长时压力/闪烁统计。
+
+---
+
+## 9. 目录结构
+
+```
+scada3d/
+├─ config/                 ★ 你要维护的 4 份 YAML
+├─ docs/                   方案、API、网关、配置指南、CAD 重建、视觉 QA、cad-audit
+├─ src/
+│  ├─ three/               Three.js 场景（hall/racks/conveyors/equipment/props/loads/WarehouseScene…）
+│  ├─ components/          TopBar / LeftRail / AlarmPanel / DevicePanel / OverlayPanels / DemoMenu…
+│  ├─ lib/                 api、WS 客户端、Zustand store、hooks、格式化
+│  ├─ data/site-layout.json  CAD 派生三维布局（由 scripts/build-layout.mjs 生成）
+│  └─ styles/global.css    UI Design System
+├─ server/                 Express 5 + ws + SSE + SQLite(WAL) + 状态机 + 模拟器 + 适配器 + 测试
+├─ gateway/                S7 边缘网关（nodes7 / outbox / 去抖 / 边沿 / 重试）
+├─ shared/protocol.ts      共享协议（类型 + 默认值 + 文案）
+├─ public/models/          10 个 GLB + manifest.json；public/textures、env
+├─ blender/                程序化建模/贴图/预览脚本 + .blend 源 + 校验
+├─ scripts/                build / build-layout / gen-textures / smoke / edge-sim / e2e-ui / final-renders
+├─ deliverables/
+│  ├─ renders/             最终 2400×1500 成图、干净 beauty 图、frames/
+│  ├─ asset-previews/      13 张 1600×1000 Cycles 渲染、contact sheet、README
+│  └─ qa/e2e/              浏览器 E2E 截图与 report.json
+├─ data-source/            CAD 派生的 1F/2F/3F 原始数据（用于重算布局）
+└─ data/runtime/           运行时 SQLite（自动创建；可删除重置）
+```
+
+## 10. 素材与许可
+
+- HDRI：Poly Haven `empty_warehouse_01`（CC0）—— `public/env/warehouse.hdr`；来源 <https://polyhaven.com/a/empty_warehouse_01>。
+- 字体：Manrope / Barlow Condensed / JetBrains Mono / Noto Sans SC Variable，经 Fontsource 本地打包，SIL Open Font License。
+- 全部 3D 模型、Box 印刷、铭牌、贴图由本项目脚本原创生成，不含第三方付费资产；`HENGAN`/`恒安纸业`仅用于本项目甲方场景示意，未复制第三方品牌标识或成品包装设计。
+- CAD 源图及现场资料版权归用户/甲方所有，仅用于本场景重建；仓库中未复制原始 115MB DWG，仅保留 CAD 派生坐标与审计摘要。
+
+---
+
+**下一步建议（按收益）**：1) 用现场点表校准 `plcs.yaml` 与 `alarmProfiles.s7Value`，真实 PLC 灰度；2) 提供设备视频/照片，让模型从“通用写实”变成“这台设备”；3) 接 WMS 真实库存/订单替代演示 KPI；4) 按现场大屏与主机做一次性能/字号验收；5) 生产上线前加反代、TLS、鉴权与 `edgeToken` 轮换。

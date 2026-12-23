@@ -1,0 +1,219 @@
+import * as THREE from 'three';
+import type { SceneMaterials } from './materials';
+import type { SceneTextures } from './textures';
+import { makeSignTexture } from './textures';
+import type { SiteLayout } from './types';
+import { addBox, addInstancedBoxes, type BoxSpec } from './buildHall';
+
+export type PalletVariant = 'tissue' | 'kraft' | 'roll';
+
+export interface PalletSlot {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  variant: PalletVariant;
+  aisle: number;
+  row: string;
+  bay: number;
+  level: number;
+  depth: number;
+  tint: number;
+}
+
+export interface RackBuild {
+  group: THREE.Group;
+  signs: THREE.Mesh[];
+  slots: PalletSlot[];
+  occupied: number;
+  total: number;
+}
+
+function mulberry32(a: number) {
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashStr(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: SceneTextures): RackBuild {
+  const group = new THREE.Group();
+  group.name = 'racks';
+  const signs: THREE.Mesh[] = [];
+
+  const uprights: BoxSpec[] = [];
+  const footplates: BoxSpec[] = [];
+  const beams: BoxSpec[] = [];
+  const ties: BoxSpec[] = [];
+  const supportBars: BoxSpec[] = [];
+  const decks: BoxSpec[] = [];
+  const braces: BoxSpec[] = [];
+  const guardPosts: BoxSpec[] = [];
+  const labelPlates: BoxSpec[] = [];
+
+  const L = layout.site.rack.levels;
+  const B = layout.site.rack.bayCount;
+  const rowH = layout.site.rack.baseY + L * layout.site.rack.levelH + 0.32;
+
+  for (const row of layout.racks) {
+    const bayW = (row.x1 - row.x0) / B;
+    const halfD = row.depth / 2;
+    const zFront = row.z - halfD + 0.09;
+    const zBack = row.z + halfD - 0.09;
+    const aisleDir = row.side === 'N' ? 1 : -1;
+    const aisleFaceZ = row.z + aisleDir * (halfD + 0.02);
+
+    // 立柱
+    for (let i = 0; i <= B; i++) {
+      const x = row.x0 + i * bayW;
+      uprights.push({ p: [x, rowH / 2 + 0.07, zFront], s: [0.135, rowH, 0.16] });
+      uprights.push({ p: [x, rowH / 2 + 0.07, zBack], s: [0.135, rowH, 0.16] });
+      footplates.push({ p: [x, 0.035, zFront], s: [0.34, 0.07, 0.4] });
+      footplates.push({ p: [x, 0.035, zBack], s: [0.34, 0.07, 0.4] });
+    }
+    // 每层横梁 / 拉杆 / 支撑 / 层板 / 标签
+    for (let l = 0; l < L; l++) {
+      const levelBase = row.baseY + 0.13 + l * row.levelH;
+      const beamY = levelBase - 0.06;
+      for (let i = 0; i < B; i++) {
+        const cx = row.x0 + (i + 0.5) * bayW;
+        beams.push({ p: [cx, beamY, row.z - halfD + 0.06], s: [bayW - 0.05, 0.13, 0.07] });
+        beams.push({ p: [cx, beamY, row.z + halfD - 0.06], s: [bayW - 0.05, 0.13, 0.07] });
+        // 货位支撑梁（沿 Z）
+        supportBars.push({ p: [cx - 0.29, levelBase - 0.012, row.z], s: [0.05, 0.045, row.depth - 0.2] });
+        supportBars.push({ p: [cx + 0.29, levelBase - 0.012, row.z], s: [0.05, 0.045, row.depth - 0.2] });
+        // 层板
+        decks.push({ p: [cx, levelBase + 0.008, row.z], s: [bayW - 0.085, 0.022, row.depth - 0.16] });
+        // 小货位标签（贴在朝巷道的横梁上）
+        if (i % 2 === 0) {
+          labelPlates.push({ p: [cx - bayW * 0.28, beamY + 0.01, aisleFaceZ], s: [0.2, 0.085, 0.012] });
+        }
+      }
+      for (let i = 0; i <= B; i += 2) {
+        const x = row.x0 + i * bayW;
+        ties.push({ p: [x, beamY, row.z], s: [0.06, 0.1, row.depth - 0.14] });
+      }
+    }
+    // 背侧交叉斜撑（每 4 跨一组）
+    for (let start = 2; start < B - 4; start += 8) {
+      for (let seg = 0; seg < 2; seg++) {
+        const x1 = row.x0 + (start + seg * 2) * bayW;
+        const x2 = x1 + 2 * bayW;
+        for (const [z, dz] of [
+          [row.z - halfD - 0.015, -0.085],
+          [row.z + halfD + 0.015, 0.085],
+        ] as [number, number][]) {
+          for (const l0 of [0, 3, 6]) {
+            const y1 = row.baseY + 0.35 + l0 * row.levelH;
+            const y2 = y1 + 3 * row.levelH - 0.22;
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const len = Math.hypot(dx, dy);
+            const ang = Math.atan2(dy, dx) * (seg % 2 === 0 ? 1 : -1);
+            braces.push({ p: [(x1 + x2) / 2, (y1 + y2) / 2, z + dz], s: [len, 0.055, 0.05], rz: ang });
+            braces.push({ p: [(x1 + x2) / 2, (y1 + y2) / 2, z + dz], s: [len, 0.055, 0.05], rz: -ang });
+          }
+        }
+      }
+    }
+
+    // 巷道端头防撞护脚
+    for (const z of [zFront, zBack]) {
+      guardPosts.push({ p: [row.x0 - 0.085, 0.42, z], s: [0.2, 0.84, 0.26] });
+      guardPosts.push({ p: [row.x1 + 0.085, 0.42, z], s: [0.2, 0.84, 0.26] });
+    }
+  }
+
+  addInstancedBoxes(group, mats.rackBlue, uprights, { name: 'rack-uprights' });
+  addInstancedBoxes(group, mats.steelDark, footplates, { cast: false, name: 'rack-footplates' });
+  addInstancedBoxes(group, mats.rackOrange, beams, { name: 'rack-beams' });
+  addInstancedBoxes(group, mats.rackOrange, ties, { cast: false, name: 'rack-ties' });
+  addInstancedBoxes(group, mats.rackOrange, supportBars, { cast: false, name: 'rack-support-bars' });
+  addInstancedBoxes(group, mats.wireDeck, decks, { cast: false, name: 'rack-decks' });
+  addInstancedBoxes(group, mats.rackBlueDark, braces, { cast: false, name: 'rack-braces' });
+  addInstancedBoxes(group, mats.safetyYellow, guardPosts, { name: 'rack-guards' });
+  addInstancedBoxes(group, mats.emissiveWarm, labelPlates, { cast: false, receive: false, name: 'rack-labels' });
+
+  // 巷道端头标识牌
+  for (const a of layout.aisles) {
+    const signTex = makeSignTexture(a.id, `${a.craneId}  ·  ${L} LEVELS`, {
+      width: 512,
+      height: 384,
+      bg: '#0E1A2D',
+      fg: '#F5F0E6',
+      accent: '#E8A04A',
+    });
+    const mat = new THREE.MeshBasicMaterial({ map: signTex, toneMapped: true, fog: true });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.16), mat);
+    sign.position.set(5.72, 19.05, a.centerZ);
+    sign.rotation.y = -Math.PI / 2;
+    sign.name = `aisle-sign-${a.id}`;
+    group.add(sign);
+    signs.push(sign);
+    // 细支架
+    addBox(group, mats.structureDark, [0.08, 1.5, 0.08], [5.83, 19.05, a.centerZ - 0.9], { cast: false });
+    addBox(group, mats.structureDark, [0.08, 1.5, 0.08], [5.83, 19.05, a.centerZ + 0.9], { cast: false });
+    addBox(group, mats.structureDark, [0.08, 0.08, 1.9], [5.83, 19.72, a.centerZ], { cast: false });
+  }
+
+  // 顶部导向轨 / 天轨（位于堆垛机顶）
+  for (const a of layout.aisles) {
+    addBox(group, mats.steelDark, [64.6, 0.12, 0.16], [35.7, 19.72, a.centerZ], { cast: false });
+    addBox(group, mats.structureDark, [0.12, 0.5, 0.12], [4.2, 19.5, a.centerZ], { cast: false });
+    addBox(group, mats.structureDark, [0.12, 0.5, 0.12], [67.2, 19.5, a.centerZ], { cast: false });
+  }
+
+  /* ---------------- 货位占用与装载 ---------------- */
+  const slots: PalletSlot[] = [];
+  const aisleFill = [0.76, 0.81, 0.72, 0.64, 0.59, 0.67, 0.74, 0.61, 0.69, 0.77, 0.65, 0.83];
+  for (const row of layout.racks) {
+    const bayW = (row.x1 - row.x0) / B;
+    const rnd = mulberry32(hashStr(row.id) ^ 0x51ed270b);
+    const fill = aisleFill[(row.aisle - 1) % aisleFill.length];
+    for (let bay = 0; bay < B; bay++) {
+      for (let l = 0; l < L; l++) {
+        for (let depth = 0; depth < 2; depth++) {
+          const override = rnd();
+          // 端头两跨略空，画面有呼吸感；高层略空
+          const endFactor = bay < 1 || bay > B - 2 ? 0.72 : 1;
+          const levelFactor = l === 0 ? 1.04 : l >= 7 ? 0.84 : 1;
+          const occupied = override < fill * endFactor * levelFactor;
+          if (!occupied) continue;
+          const r = rnd();
+          // 成品混码：抽纸箱 / 牛皮纸箱 / 卷纸 约 42% / 38% / 20%，打散蓝白色块的重复感
+          const variant: PalletVariant = r < 0.42 ? 'tissue' : r < 0.8 ? 'kraft' : 'roll';
+          const y = row.baseY + 0.13 + l * row.levelH + 0.052;
+          const z = row.z + (depth === 0 ? -0.555 : 0.555);
+          const x = row.x0 + (bay + 0.5) * bayW;
+          slots.push({
+            x: x + (rnd() - 0.5) * 0.045,
+            y,
+            z: z + (rnd() - 0.5) * 0.03,
+            yaw: (rnd() - 0.5) * 0.045,
+            variant,
+            aisle: row.aisle,
+            row: row.id,
+            bay,
+            level: l,
+            depth,
+            tint: 0.82 + rnd() * 0.24,
+          });
+        }
+      }
+    }
+  }
+
+  return { group, signs, slots, occupied: slots.length, total: layout.racks.length * B * L * 2 };
+}

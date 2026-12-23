@@ -1,0 +1,130 @@
+# =============================================================================
+#  恒安纸业 · 重庆三期 | 站点与展示配置
+#  修改本文件后无需重启：保存后在「系统 / 配置」中点击重载，或调用 POST /api/admin/reload
+#  设备、PLC 与告警定义请编辑 config/devices.yaml 与 config/plcs.yaml
+# =============================================================================
+site:
+  id: hengan-cq-phase3
+  brand: HENGAN
+  name: 恒安纸业 · 重庆三期
+  shortName: 恒安重庆三期
+  subtitle: 纸品智能立体库
+  phase: CHONGQING · PHASE III
+  timezone: Asia/Shanghai
+  demo: true
+  contact: 数字孪生运维中心
+
+# 三层作业面：+0 m / +6 m / +12 m，堆垛机与货架贯穿三层。
+floors:
+  - id: 1F
+    label: 1F
+    name: 出库与缓存层
+    elevation: 0
+    description: 成品出库、空托盘回收与 AGV 接驳
+    accent: '#E8A04A'
+  - id: 2F
+    label: 2F
+    name: 拣选与缠膜层
+    elevation: 6
+    description: 多穿拣选、输送合流与自动缠膜
+    accent: '#57C7E8'
+  - id: 3F
+    label: 3F
+    name: 入库与码垛层
+    elevation: 12
+    description: 机械臂码垛、AGV 入库与缓存
+    accent: '#F0C45A'
+
+# 相机机位：坐标为 three.js 世界坐标（米，Y 向上）。
+# position = 相机位置，target = 注视点，fov = 垂直视场角。
+cameras:
+  - id: overview
+    label: 全景总览
+    description: 三期立体库 · 全楼剖视
+    position: [-38, 26, 84]
+    target: [14, 8.2, 30]
+    fov: 44
+    floor: all
+  - id: asrs
+    label: 立体库区
+    description: 12 巷道 · 12 台堆垛机
+    position: [-36, 25, 86]
+    target: [32, 9, 22]
+    fov: 40
+    floor: all
+  - id: picking
+    label: 2F 拣选
+    description: 拣选输送线与缠膜工位
+    position: [-28, 15.5, 64]
+    target: [-13, 6.6, 27]
+    fov: 43
+    floor: 2F
+  - id: inbound
+    label: 3F 码垛
+    description: 机械臂码垛与成品入库
+    position: [148, 17.2, 88]
+    target: [180, 14.5, 57]
+    fov: 36
+    floor: 3F
+  - id: agv
+    label: 1F 接驳
+    description: AGV 接驳与出库输送
+    position: [-31, 10.5, 70]
+    target: [2, 2.2, 46]
+    fov: 42
+    floor: 1F
+  - id: top
+    label: 俯视
+    description: 总平面 · 货位俯瞰
+    position: [28, 112, 30]
+    target: [34, 0, 14]
+    fov: 36
+    floor: all
+
+zones:
+  - id: ASRS
+    label: A 区 · 高架立体库
+    color: '#7AA2FF'
+  - id: PICK
+    label: B 区 · 拣选输送
+    color: '#57C7E8'
+  - id: INBOUND
+    label: C 区 · 成品入库
+    color: '#F0C45A'
+  - id: OUTBOUND
+    label: D 区 · 成品出库 / 缓存
+    color: '#E8A04A'
+  - id: EAST
+    label: E 区 · 后道码垛车间
+    color: '#F0C45A'
+
+# 演示场景（仅用于演练与验收，可在界面右上角「演练」中触发）。
+scenarios:
+  - id: crane-fork
+    label: 堆垛机短叉出叉超时
+    deviceId: UL03
+    code: '20'
+  - id: agv-estop
+    label: AGV 急停
+    deviceId: AL312
+    code: 'G1000'
+  - id: arm-servo
+    label: 机械臂伺服报警
+    deviceId: PL34
+    code: ARM-310
+  - id: conveyor-jam
+    label: 输送机堵包
+    deviceId: CP33
+    code: CONV-210
+  - id: lift-door
+    label: 提升机安全门联锁
+    deviceId: D-LF01
+    code: LIFT-410
+  - id: wrapper-film
+    label: 缠膜机断膜
+    deviceId: F3-WRAP1
+    code: WRAP-510
+  - id: comm-loss
+    label: 通讯抖动（质量不良）
+    deviceId: AC201
+    code: LINK-001

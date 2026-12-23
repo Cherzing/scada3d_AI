@@ -1,0 +1,64 @@
+# =============================================================================
+#  恒安纸业 · 重庆三期 | 数据链路与运行时配置
+#  旧方案：S7 采集→写 Redis 原始值→后端定时扫描→数据库→前端 10s/30s 轮询
+#  新方案：边缘事件化→持久化事件流→幂等状态机→SQLite 事实库→WebSocket 推送
+# -----------------------------------------------------------------------------
+#  source.mode 说明：
+#    simulator     内置演练数据源（默认；无需 PLC，适合验收 / 演示 / 培训）
+#    http          接收 gateway 通过 POST /api/ingest/events 提交的事件（S7 边缘网关）
+#    mqtt          订阅 MQTT 主题（Sparkplug-like JSON，默认 QoS 1）
+#    redis-streams 通过 Redis Streams 消费组读取边缘事件（幂等、ACK、Pending 重试）
+#  切换为现场模式：把 source.mode 改为 http，并同步填写 plcs.yaml
+# =============================================================================
+server:
+  port: 8787
+  # 安全默认：仅本机监听。需要车间/大屏局域网访问时改为 0.0.0.0，并在反代层加 TLS + IP 白名单。
+  host: 127.0.0.1
+  publicUrl: http://127.0.0.1:8787
+
+storage:
+  dir: data/runtime
+  # 事件日志 + 告警事实当前状态；SQLite WAL 模式保证进程崩溃后可恢复
+  sqliteFile: paperflow.sqlite
+  # 已恢复告警的保留天数
+  retentionDays: 30
+
+alarm:
+  # 抖动抑制：同一设备同一码在 cleared 后 X ms 内再次 raised 视为复燃（恢复原实例）
+  clearDebounceMs: 800
+  # 同一实例重复 raised 合并窗口（ms）
+  repeatMergeMs: 5000
+  # 演练模式：告警持续时长范围（秒），到点自动恢复并推送 cleared
+  autoClearMinSeconds: 18
+  autoClearMaxSeconds: 42
+  # 是否自动产生演练告警；关闭后只能通过「演练」按钮或边缘接入触发
+  autoSimulate: true
+  # 每个设备每秒被随机注入故障的概率（仅在 autoSimulate=true 时生效）
+  injectRatePerDevice: 0.0018
+  # 是否允许通过 REST 确认 / 复位（生产可按需关闭）
+  allowAck: true
+
+push:
+  wsPath: /ws
+  heartbeatMs: 15000
+  # 断线续传环形缓冲容量（条）；超出后要求客户端重新拉取 snapshot
+  replayBufferSize: 4000
+  telemetryHz: 4
+  metricsHz: 1
+
+source:
+  mode: simulator
+  # 边缘网关 HTTP 接入令牌：请求头 x-edge-token；上线前务必轮换为现场专用强随机值
+  edgeToken: ha-edge-2026-7Qm4v9K2xT8pL3nR6wZ1sB5cD0fG8hJ2
+  mqtt:
+    url: mqtt://127.0.0.1:1883
+    topic: hengan/cq3/alarm/events
+    clientId: paperflow-twin
+    qos: 1
+  redis:
+    url: redis://127.0.0.1:6379/0
+    stream: hengan:alarm:events
+    group: paperflow-twin
+    consumer: twin-01
+    blockMs: 5000
+    batch: 200

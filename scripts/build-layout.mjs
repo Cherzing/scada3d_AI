@@ -1,0 +1,439 @@
+#!/usr/bin/env node
+/**
+ * 由 CAD 派生数据生成三维场景布局。
+ *
+ * 数据来源（已归档在 data-source/）：
+ *  - cad_1f_floorplan.html  : 由现场 DWG《重庆恒安编号图纸.dwg》提取的 1F 设备/托盘/提升机坐标；
+ *  - hengan_2f.json / hengan_3f.json : 2F、3F 的设备坐标（Y 为楼面标高 6m / 12m）。
+ *
+ * 处理策略：
+ *  - 以 2F/3F 共有的 24 条货架、12 条轨道、12 台堆垛机作为全场统一的核心坐标；
+ *  - 1F 的 282 段输送线、56 台 AGV、围栏、控制柜来自 CAD 提取的 1F 布局；
+ *  - 2F/3F 的输送线、AGV、机械臂、缠膜机、提升机来自各自楼层；
+ *  - 同一核心对象（货架/堆垛机/轨道）只保留一份，按三层结构复用。
+ * 输出：src/data/site-layout.json
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const SRC = path.join(ROOT, 'data-source');
+const OUT = path.join(ROOT, 'src', 'data', 'site-layout.json');
+const CAD_AUDIT = path.join(ROOT, 'docs', 'cad-audit.json');
+
+const round = (n, p = 2) => Math.round(n * 10 ** p) / 10 ** p;
+const uniq = (arr) => [...new Set(arr)];
+const DEG = Math.PI / 180;
+
+function loadJson(p) {
+  return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. 读取三份原始数据                                                  */
+/* ------------------------------------------------------------------ */
+
+const html1 = fs.readFileSync(path.join(SRC, 'cad_1f_floorplan.html'), 'utf8');
+const m1 = html1.match(/const M\s*=\s*(\[[\s\S]*?\]);/);
+if (!m1) throw new Error('1F CAD data not found in cad_1f_floorplan.html');
+const raw1 = JSON.parse(m1[1]);
+const raw2 = loadJson(path.join(SRC, 'hengan_2f.json')).prefabList;
+const raw3 = loadJson(path.join(SRC, 'hengan_3f.json')).prefabList;
+const rawCore = raw3.filter((p) => p?.position && p.category !== 'device' && p.category !== 'conveyor_straight' && p.category !== 'static');
+
+/* ------------------------------------------------------------------ */
+/* 2. 核心：货架 / 巷道 / 堆垛机 / 轨道                                 */
+/* ------------------------------------------------------------------ */
+
+const rackRaw = raw3
+  .filter((p) => p.category === 'rack')
+  .map((p) => ({ id: p.name, z: p.position[2], dim: p.dim || [99, 9, 2] }))
+  .sort((a, b) => a.z - b.z);
+
+if (rackRaw.length !== 24) throw new Error(`expected 24 rack rows, got ${rackRaw.length}`);
+
+const RACK_X0 = 6.0;
+const RACK_X1 = 66.0;
+const RACK_BAYS = 50;
+const RACK_LEVELS = 9;
+const RACK_DEPTH = 2.2;
+const RACK_BASE_Y = 0.16;
+// 9 层纸品托盘：1.98m 层高既保证 1.4–1.5m 托盘+货叉净空，也让 19.5m 堆垛机
+// 在各层满载时仍可高出货架顶部约 1.2m（从剖视角度可辨认、可定位）。
+const RACK_LEVEL_H = 1.98;
+const RACK_BEAM_H = 0.14;
+
+const aislePairs = [];
+for (let i = 0; i < rackRaw.length; i += 2) {
+  const a = rackRaw[i];
+  const b = rackRaw[i + 1];
+  aislePairs.push({
+    centerZ: round((a.z + b.z) / 2, 3),
+    rows: [
+      { ...a, side: 'N' },
+      { ...b, side: 'S' },
+    ],
+  });
+}
+// 由南到北（Z 最大 → 最小）对应 UL01..UL12，与现场编号一致
+aislePairs.sort((a, b) => b.centerZ - a.centerZ);
+
+const aisles = aislePairs.map((pair, idx) => {
+  const no = String(idx + 1).padStart(2, '0');
+  return {
+    id: `A${no}`,
+    no: idx + 1,
+    craneId: `UL${no}`,
+    centerZ: round(pair.centerZ, 3),
+    x0: RACK_X0,
+    x1: RACK_X1,
+    rows: pair.rows.map((r, j) => ({
+      id: r.id,
+      side: r.side,
+      x0: RACK_X0,
+      x1: RACK_X1,
+      z: round(r.z, 3),
+      bayCount: RACK_BAYS,
+      levels: RACK_LEVELS,
+      depth: RACK_DEPTH,
+      baseY: RACK_BASE_Y,
+      levelH: RACK_LEVEL_H,
+      beamH: RACK_BEAM_H,
+    })),
+  };
+});
+
+const cranes = aisles.map((a, idx) => ({
+  id: a.craneId,
+  aisle: a.no,
+  kind: ['UL05', 'UL06', 'UL07', 'UL08'].includes(a.craneId) ? 'dual' : 'single',
+  z: round(a.centerZ, 3),
+  x: 8.2,
+  x0: 8.0,
+  x1: 61.4,
+  height: 19.4,
+  mastHeight: 19.2,
+}));
+
+// 顶部轨道/天轨（与巷道同高）；底部导轨由 scene 根据 aisle 生成。
+const rails = aisles.map((a, idx) => ({
+  id: `RAIL-${String(idx + 1).padStart(2, '0')}`,
+  aisle: a.no,
+  z: round(a.centerZ, 3),
+  x0: 3.4,
+  x1: 68.0,
+  y: 0.04,
+  gantryY: 19.55,
+}));
+
+/* ------------------------------------------------------------------ */
+/* 3. 楼层作业设备                                                      */
+/* ------------------------------------------------------------------ */
+
+const conveyors = [];
+const agvs = [];
+const fences = [];
+const controlCases = [];
+const arms = [];
+const wrappers = [];
+const seen = new Set();
+
+function addConveyor(c) {
+  const key = `${c.floor}:${c.id}`;
+  if (seen.has(key)) return;
+  seen.add(key);
+  conveyors.push(c);
+}
+
+// --- 1F: CAD 提取数据（M）---
+for (const p of raw1) {
+  if (p.type === 'Chain' || p.type === 'Roller') {
+    addConveyor({
+      id: p.name,
+      floor: '1F',
+      x: round(p.x),
+      z: round(p.z),
+      y: 0,
+      length: round(p.length ?? 2),
+      width: round(p.width ?? 1),
+      yaw: round((p.rot_deg ?? 0) * DEG, 4),
+      kind: p.type === 'Roller' ? 'roller' : 'chain',
+      deckHeight: 0.68,
+      zone: p.x > 0 ? 'ASRS-APRON' : 'OUTBOUND',
+    });
+  } else if (p.type === 'agvmover' || p.type === 'agvlift') {
+    agvs.push({
+      id: p.name,
+      kind: p.type === 'agvlift' ? 'lift' : 'mover',
+      floor: '1F',
+      x: round(p.x),
+      z: round(p.z),
+      y: 0,
+      yaw: round((p.rot_deg ?? 0) * DEG, 4),
+      zone: 'OUTBOUND',
+    });
+  } else if (p.type === 'fence') {
+    fences.push({
+      id: p.name,
+      floor: '1F',
+      x: round(p.x),
+      z: round(p.z),
+      yaw: round((p.rot_deg ?? 0) * DEG, 4),
+      length: round(p.length ?? 1),
+      height: p.extra?.height ?? 2,
+    });
+  } else if (p.type === 'controlcase') {
+    controlCases.push({
+      id: p.name,
+      floor: '1F',
+      x: round(p.x),
+      z: round(p.z),
+      yaw: round((p.rot_deg ?? 0) * DEG, 4),
+    });
+  }
+}
+
+// --- 2F / 3F: 场景原数据 ---
+function addFloor(floor, raw, elevation, opts = {}) {
+  for (const p of raw) {
+    if (!p.position || p.position[0] == null) continue;
+    const [px, py, pz] = p.position;
+    const yaw = p.rotation?.[1] ?? 0;
+
+    if (p.category === 'conveyor_straight') {
+      // 2F 数据中有 1 段 y=0 的残留，3F 中有 P02024 的重复项（y=6），忽略
+      if (floor === '2F' && Math.abs(py - elevation) > 0.5) continue;
+      if (floor === '3F' && (Math.abs(py - elevation) > 0.5 || p.name === 'P02024')) continue;
+      // 3F 西侧仅有 2 段孤立短输送（F3-L3001/02），无 AGV/机械臂配套；3F 实际作业面在东侧
+      // 后道车间（x>=112）。不为孤立线体建整层西侧夹层，避免遮挡 2F 拣选层并保持剖视可读性。
+      if (floor === '3F' && px < 100) continue;
+      addConveyor({
+        id: p.name,
+        floor,
+        x: round(px),
+        z: round(pz),
+        y: elevation,
+        length: round(p.length ?? 1.2),
+        width: round(p.width ?? 1),
+        yaw: round(yaw, 4),
+        kind: p.type === 'Roller' ? 'roller' : 'chain',
+        deckHeight: Math.max(0.5, Math.min(1.15, p.height ?? 0.8)),
+        zone: px > 80 ? 'EAST' : floor === '2F' ? 'PICK' : 'INBOUND',
+      });
+    } else if (p.category === 'device' && p.type === 'agvmover') {
+      if (Math.abs(py - elevation) > 0.5) continue;
+      agvs.push({
+        id: p.name,
+        kind: 'mover',
+        floor,
+        x: round(px),
+        z: round(pz),
+        y: elevation,
+        yaw: round(yaw, 4),
+        zone: px > 80 ? 'EAST' : floor === '2F' ? 'PICK' : 'INBOUND',
+      });
+    } else if (p.category === 'device' && p.type === 'agvlift') {
+      if (Math.abs(py - elevation) > 0.5) continue;
+      agvs.push({
+        id: p.name,
+        kind: 'lift',
+        floor,
+        x: round(px),
+        z: round(pz),
+        y: elevation,
+        yaw: round(yaw, 4),
+        zone: px > 80 ? 'EAST' : 'INBOUND',
+      });
+    } else if (p.type === 'robotarm' && floor === '3F') {
+      arms.push({ id: p.name, floor, x: round(px), z: round(pz), y: elevation, yaw: 0 });
+    } else if (p.type === 'palletwrapper') {
+      wrappers.push({
+        id: p.name,
+        floor,
+        x: round(px),
+        z: round(pz),
+        y: elevation,
+        yaw: round(yaw, 4),
+      });
+    }
+    // 2F/3F 的围栏、控制柜与 1F 重复（同一现场设施在每层场景里被复制），不重复采集。
+  }
+  void opts;
+}
+addFloor('2F', raw2, 6);
+addFloor('3F', raw3, 12);
+
+// 2F 数据中 1F 已有的 F2-C2001 等无重复；AGV 唯一化
+const agvSeen = new Set();
+const agvsUniq = agvs.filter((a) => {
+  if (agvSeen.has(a.id)) return false;
+  agvSeen.add(a.id);
+  return true;
+});
+
+// 缠膜机去重（2F 的 F2-WRAP1 与 3F 的 F3-WRAP1 坐标相同但属于不同楼层）
+const wrapperSeen = new Set();
+const wrappersUniq = wrappers.filter((w) => {
+  if (wrapperSeen.has(w.id)) return false;
+  wrapperSeen.add(w.id);
+  return true;
+});
+
+const lifts = [
+  { id: 'D-LF01', x: -7.5, z: -2.21, y: 0, top: 12.6, yaw: 0 },
+  { id: 'D-LF02', x: -7.4, z: -74.99, y: 0, top: 12.6, yaw: 0 },
+];
+
+/* ------------------------------------------------------------------ */
+/* 4. 建筑 / 剖切楼板 / 标注                                            */
+/* ------------------------------------------------------------------ */
+
+// 剖视模型：西侧高架库大厅 + 东侧后道车间。只保留结构梁柱、局部夹层平台与背墙，
+// 不封屋顶与南墙，便于从西南侧看清三层作业面。
+const structure = {
+  westHall: { x0: -38, x1: 72, z0: -96, z1: 78, ground: 0, roof: 22.4 },
+  eastHall: { x0: 72, x1: 218, z0: -98, z1: 78, ground: 0, roof: 17.6 },
+  slabs: [
+    // ground floor
+    { level: '1F', y: 0, x0: -38, x1: 218, z0: -98, z1: 78 },
+  ],
+  decks: [
+    { id: '2F-W', floor: '2F', y: 6, x0: -34, x1: 6.2, z0: -84, z1: 76 },
+    { id: '2F-E', floor: '2F', y: 6, x0: 112, x1: 154, z0: -96, z1: -60 },
+    { id: '3F-E', floor: '3F', y: 12, x0: 112, x1: 216, z0: -96, z1: 76 },
+  ],
+  // 结构柱（按 12m 柱距，取与 CAD 轴网相近的排布）
+  columnGrid: {
+    x: [-36, -24, -12, 0, 12, 24, 36, 48, 60, 72, 88, 104, 120, 136, 152, 168, 184, 200, 216],
+    z: [-96, -72, -48, -24, 0, 24, 48, 76],
+  },
+};
+
+// 地面标识文字（来自 CAD 标注：成品出库口 / 空托盘入库口 / 拣货区域）
+const floorLabels = [
+  { id: 'L-OUT-1', text: '成品出库口', floor: '1F', x: -15, z: 34, yaw: 0, tone: 'amber', size: 1.8 },
+  { id: 'L-OUT-2', text: '成品出库口', floor: '1F', x: -18, z: 58, yaw: 0, tone: 'amber', size: 1.7 },
+  { id: 'L-EMPTY-1', text: '空托盘入库口', floor: '1F', x: -20, z: -20, yaw: 0, tone: 'paper', size: 1.6 },
+  { id: 'L-PICK-1', text: '拣货区域', floor: '2F', x: -22, z: 32, yaw: 0, tone: 'cyan', size: 1.6 },
+  { id: 'L-PICK-2', text: '拣货区域', floor: '2F', x: -22, z: -14, yaw: 0, tone: 'cyan', size: 1.6 },
+  { id: 'L-PICK-3', text: '拣货区域', floor: '2F', x: -22, z: -58, yaw: 0, tone: 'cyan', size: 1.6 },
+  { id: 'L-PICK-4', text: '拣货区域', floor: '2F', x: -18.5, z: 52.5, yaw: 0, tone: 'cyan', size: 2.0 },
+  { id: 'L-PICK-5', text: '2F 拣选 / PICKING', floor: '2F', x: -15, z: 63, yaw: 0, tone: 'paper', size: 1.4 },
+  { id: 'L-IN-1', text: '成品入库口', floor: '3F', x: 119, z: 70, yaw: 0, tone: 'amber', size: 1.6 },
+  { id: 'L-PALL-1', text: '码垛工段', floor: '3F', x: 158, z: 34, yaw: 0, tone: 'amber', size: 2.0 },
+  { id: 'L-WRAP-1', text: '缠膜工位', floor: '2F', x: 122, z: -58, yaw: 0, tone: 'paper', size: 1.4 },
+];
+
+// 亮点区域（用于小地图与相机）
+const zones = [
+  { id: 'ASRS', label: '高架立体库', floor: 'all', x0: 0, x1: 72, z0: -57, z1: 76, tone: 'blue' },
+  { id: 'PICK', label: '2F 拣选线', floor: '2F', x0: -36, x1: 8, z0: -84, z1: 76, tone: 'cyan' },
+  { id: 'OUTBOUND', label: '1F 出库接驳', floor: '1F', x0: -34, x1: 8, z0: -84, z1: 76, tone: 'amber' },
+  { id: 'INBOUND', label: '3F 码垛 / 入库', floor: '3F', x0: 112, x1: 216, z0: -96, z1: 76, tone: 'amber' },
+  { id: 'WRAP', label: '2F 缠膜', floor: '2F', x0: 112, x1: 154, z0: -96, z1: -60, tone: 'paper' },
+];
+
+/* ------------------------------------------------------------------ */
+/* 5. 统计与输出                                                        */
+/* ------------------------------------------------------------------ */
+
+const stats = {
+  aisles: aisles.length,
+  rackRows: aisles.reduce((n, a) => n + a.rows.length, 0),
+  rackBays: aisles.reduce((n, a) => n + a.rows.length * RACK_BAYS, 0),
+  positions: aisles.reduce((n, a) => n + a.rows.length * RACK_BAYS * RACK_LEVELS * 2, 0),
+  cranes: cranes.length,
+  singleMast: cranes.filter((c) => c.kind === 'single').length,
+  dualMast: cranes.filter((c) => c.kind === 'dual').length,
+  conveyors: conveyors.length,
+  conveyorsByFloor: Object.fromEntries(['1F', '2F', '3F'].map((f) => [f, conveyors.filter((c) => c.floor === f).length])),
+  agvs: agvsUniq.length,
+  agvsByFloor: Object.fromEntries(['1F', '2F', '3F'].map((f) => [f, agvsUniq.filter((a) => a.floor === f).length])),
+  arms: arms.length,
+  lifts: lifts.length,
+  wrappers: wrappersUniq.length,
+  fences: fences.length,
+  controlCases: controlCases.length,
+  bounds: {
+    x: [Math.min(...conveyors.map((c) => c.x), ...agvsUniq.map((a) => a.x), -38), Math.max(...conveyors.map((c) => c.x), ...agvsUniq.map((a) => a.x), 218)],
+    z: [Math.min(...conveyors.map((c) => c.z), ...agvsUniq.map((a) => a.z), -98), Math.max(...conveyors.map((c) => c.z), ...agvsUniq.map((a) => a.z), 78)],
+  },
+};
+
+const out = {
+  meta: {
+    name: '重庆恒安纸业三期立体库',
+    generatedAt: new Date().toISOString(),
+    units: 'meters',
+    coordinateSystem: 'three.js: +X east, +Y up, +Z south',
+    sources: [
+      'DWG 重庆恒安编号图纸.dwg（2,051,985 objects；核心设备层：0立库设备 / TUSK--设备 / TUSK--AGV路线 / TUSK--托盘 / TUSK--区域规划）',
+      'data-source/cad_1f_floorplan.html（1F CAD 提取：282 段输送线、56 台 AGV、81 片围栏、12 台控制柜）',
+      'data-source/hengan_2f.json（2F：274 段输送线、33 台 AGV、1 台缠膜机）',
+      'data-source/hengan_3f.json（3F：188 段输送线、57 台 AGV、8 台机械臂、2 台缠膜机）',
+    ],
+    notes: [
+      '24 条货架、12 台堆垛机、12 条轨道为三层共用核心，坐标取自 2F/3F 一致数据；',
+      '货架 x 统一为 6.0–66.0 m、50 货格 × 9 层 × 双深，isles 中心由成对货架 z 均值计算；',
+      '堆垛机编号 UL01–UL12 由南向北（Z 大→小）与现场一致，UL05–UL08 为双立柱；',
+      'AGV 名称与坐标保留 CAD 原数据；1F AC101–AC156，2F AC201–AC233，3F AL301–AL341 / AC301–AC316；',
+      '场景为剖切展示模型：保留夹层平台、结构柱与背墙，不封屋顶/南墙。',
+    ],
+  },
+  site: {
+    bounds: { x0: -42, x1: 222, z0: -102, z1: 82 },
+    levels: [0, 6, 12],
+    roof: { west: 22.4, east: 17.6 },
+    rack: {
+      x0: RACK_X0, x1: RACK_X1, bayCount: RACK_BAYS, levels: RACK_LEVELS,
+      depth: RACK_DEPTH, baseY: RACK_BASE_Y, levelH: RACK_LEVEL_H, beamH: RACK_BEAM_H,
+    },
+  },
+  aisles,
+  racks: aisles.flatMap((a) => a.rows.map((r) => ({ ...r, aisle: a.no, centreZ: a.centerZ }))),
+  cranes,
+  rails,
+  lifts,
+  conveyors,
+  agvs: agvsUniq,
+  arms,
+  wrappers: wrappersUniq,
+  fences,
+  controlCases,
+  structure,
+  floorLabels,
+  zones,
+  stats,
+};
+
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.writeFileSync(OUT, JSON.stringify(out));
+fs.mkdirSync(path.dirname(CAD_AUDIT), { recursive: true });
+fs.writeFileSync(
+  CAD_AUDIT,
+  JSON.stringify(
+    {
+      generatedAt: out.meta.generatedAt,
+      dwg: 'D:\\Work\\Program\\01_git_project\\tutorial\\AGV\\重庆恒安编号图纸.dwg',
+      dwgVersion: 'AC1032 (AutoCAD 2018)',
+      dwgObjectsParsed: 2051985,
+      entitiesParsed: {
+        LINE: 1463633, ARC: 186306, SPLINE: 124507, CIRCLE: 58845, LWPOLYLINE: 46451,
+        ELLIPSE: 30340, INSERT: 29688, POINT: 13554, MTEXT: 7252, TEXT: 4563,
+      },
+      warehouseLayers: {
+        '0立库设备': 2144, 'TUSK--设备': 10590, 'TUSK--AGV路线': 706, 'TUSK--托盘': 450,
+        'TUSK--区域规划': 118, '原点侧设备': 16, '库设备': 13, 'ROBO-设备': 2,
+      },
+      extractedLabels: ['成品出库口', '空托盘入库口', '拣货区域', '空托盘跺', '实托盘', '上层1分3'],
+      layoutStats: stats,
+    },
+    null,
+    2,
+  ),
+);
+
+console.log('site-layout written:', path.relative(ROOT, OUT));
+console.log(JSON.stringify(stats, null, 2));

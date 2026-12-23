@@ -1,0 +1,3573 @@
+{
+  "schema": "hengan-asset-manifest/1.0",
+  "project": "恒安纸业重庆三期纸品立体库 · 高端写实数字孪生",
+  "generatedAt": "2026-12-22T03:15:47+00:00",
+  "units": "m",
+  "upAxis": "+Y",
+  "handedness": "right-handed glTF 2.0",
+  "axisConvention": {
+    "gltf": "+Y up; +X forward / travel; +Z right (Blender: +X, +Z, -Y respectively)",
+    "crane": "root at track plane + mast center; travel +X; carriage lifts +Y; fork extends ±Z",
+    "robot_arm": "ArmRoot at ground center; forward +X; J1 rotates about +Y; J2,J3,J5 about local +Z; J4,J6 about local +X",
+    "agv": "Root at ground center; forward +X",
+    "pallet": "root at bottom center; 1.15 m long edge along X"
+  },
+  "performanceBudgets": {
+    "crane": 90000,
+    "robot_arm": 70000,
+    "agv": 35000,
+    "pallet": 15000,
+    "singleFileMB": 8.0
+  },
+  "usage": {
+    "threejs": "Use GLTFLoader; models already carry node names and local pivots. Do not call recenter() for animated assets. For instancing pallets, clone or use InstancedMesh per primitive/material; hide WrapFilm or keep its alpha blend/depthWrite=false.",
+    "materials": "PBR metallic-roughness with embedded JPEG textures; emissive nodes have dedicated materials (Beacon*, WorkLight, AGVBeacon). Adjust material.emissive / emissiveIntensity at runtime.",
+    "previewImages": "../deliverables/asset-previews/",
+    "contactSheet": "../deliverables/asset-previews/contact-sheet.png",
+    "previewReadme": "../deliverables/asset-previews/README.md"
+  },
+  "models": {
+    "crane_single": {
+      "file": "crane_single.glb",
+      "description": "SC-01 单立柱巷道堆垛机 / single-mast aisle stacker crane",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "轨道安装平面、立柱中心线（base center / track plane, y=0）",
+      "forwardAxis": "+X（沿地轨行进方向 / crane travel）",
+      "forkAxis": "±Z（glTF）；+Z 对应 Blender -Y、在现场可由场景绕 Y 旋转对齐货架",
+      "height": 19.5,
+      "root": "CraneSingle",
+      "staticNodes": [
+        "FloorRail",
+        "CraneStructure"
+      ],
+      "performance": {
+        "staticPrimitives": 20,
+        "staticMaterials": 12,
+        "totalPrimitives": 44,
+        "totalMaterials": 17,
+        "note": "静态优化后：CraneStructure 12 prims + FloorRail 8 prims（材质并集 12）；原版 69 prims / 31 mats。标签合并至 2048² CraneLabels atlas，少量小材质映射到既有 PBR 材质；Beacon*/WorkLight 保持独立。"
+      },
+      "animatedNodes": {
+        "Carriage": {
+          "path": "Carriage.position.y",
+          "initial": [
+            0.0,
+            1.56,
+            0.0
+          ],
+          "range": [
+            1.2,
+            17.8
+          ],
+          "initialLocalY": 1.56,
+          "units": "m",
+          "motion": "沿世界 +Y 上下升降（局部 Y）。Carriage 原点是载货台下框架参考面（lower frame reference），载货台顶栏约高出 +1.2 m。",
+          "telemetryMapping": "worldY = 1.20 + (lift_m - 1.0) / 16.5 * 16.60；即 lift 1.0..17.5 m 映射到 Y 1.20..17.80 m。若直接以初始位置 1.56 为基准：worldY = clamp(1.56 + (lift_m - 1.56), 1.20, 17.80)。",
+          "telemetryRangeM": [
+            1.0,
+            17.5
+          ],
+          "suggestedEasing": "按物理速度限幅（建议 0.6–0.9 m/s，加减速 0.6 m/s²），不要线性瞬移。"
+        },
+        "Fork": {
+          "path": "Fork.position.z",
+          "parent": "Carriage",
+          "initial": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "range": [
+            -1.6,
+            1.6
+          ],
+          "units": "m",
+          "motion": "沿父节点 Carriage 的局部 Z 平移。Fork 初始与 Carriage 同原点；tines 为双端伸缩结构，Z=0 收拢，+Z 向一侧伸出 1.6 m，-Z 向另一侧伸出 1.6 m。",
+          "telemetryMapping": "fork_m ∈ [-1.0, 1.0] 可直接作为归一化值乘以 1.6 得到 position.z；或 clamp 到 ±1.6。",
+          "suggestedEasing": "取货/放货时先升到货位层再伸叉；建议行程 1.2–2.2 s，取出后先收叉回 0 再升降/行走。"
+        },
+        "BeaconRed": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "BeaconRed",
+          "initial": "on (emissive)",
+          "nodeType": "mesh",
+          "suggestedUse": "故障 / 急停 / 超限（红）"
+        },
+        "BeaconAmber": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "BeaconAmber",
+          "initial": "off / dim",
+          "nodeType": "mesh",
+          "suggestedUse": "自动运行 / 注意（黄）"
+        },
+        "BeaconGreen": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "BeaconGreen",
+          "initial": "off / dim",
+          "nodeType": "mesh",
+          "suggestedUse": "就绪 / 正常（绿）"
+        },
+        "WorkLight": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "WorkLight",
+          "nodeType": "mesh",
+          "suggestedUse": "载货台前部作业灯带，可与 Carriage 升降联动开关或始终保持常亮。"
+        }
+      },
+      "nodesOfInterest": {
+        "Carriage": "载货台整体（网架、导轨、电控箱、护栏、行走/升降驱动细节）；可整体上下移动。",
+        "Fork": "双端伸缩货叉（每侧两根三级伸缩叉齿）。独立节点，可沿局部 Z 动画；tines 初始收拢在载货台上。",
+        "BeaconRed/Amber/Green": "独立发光网格节点，各自只有一种材质（BeaconRed / BeaconAmber / BeaconGreen），三色位置沿 +Y 自上而下: Red 1.490, Amber 1.390, Green 1.290（Carriage 局部 Z）。",
+        "WorkLight": "作业灯带独立网格，材质 WorkLight。",
+        "FloorRail": "地轨、压板、化学锚栓与端部缓冲挡块；如现场由场景统一铺设轨道，可 hide 此节点。",
+        "CraneStructure": "静态合并网格：地轨行走底梁/轮组/驱动器/缓冲器/电控箱/安全激光扫描器、立柱主体/加劲肋/拼接板/编码条/拖链/提升带/品牌与警示牌/护柱、顶部横梁/天轨导向轮/起升电机/卷筒、检修爬梯与护笼。"
+      },
+      "notes": [
+        "Y-up；长度单位米。行走方向 +X；载货台沿 +Y 升降；货叉沿 ±Z 伸缩。",
+        "初始 Carriage 处于低位：position=(0, 1.56, 0)；Carriage 是一个 Mesh 节点，原点在载货台下框架参考面（世界 Y=1.56 m）。",
+        "Fork 是 Carriage 的直接子节点且初始局部变换为单位变换；直接对 Fork.position.z 赋值即可（Three.js 中无需再换算轴）。",
+        "本模型是双端伸缩货叉：收拢时 tines 两端各露出载货台边缘约 0.2 m；朝 +Z 移动时 +Z 端伸出并搭到货位，反向同理。",
+        "性能优化：静态部分 CraneStructure+FloorRail 已合并到 20 primitives / 12 材质（整机 44 prims / 17 mats）；12 台克隆时请共享材质并复用几何缓存。若还需再减 draw call，可将 FloorRail 合并进 CraneStructure（−8 prims，轨道不可单独隐藏）。",
+        "所有警示灯/工作灯网格与本体分离且材质独立；若要切换灯光，请改 node.material.emissive / emissiveIntensity，并把其他灯调暗（材质不会自动互斥）。",
+        "建议材质的 envMapIntensity 约 1.0；涂漆钢 metallic≈0.2–0.3、粗糙度≈0.4；金属件 metallic≈1.0、粗糙度≈0.25–0.42；橡胶粗糙度≈0.8。"
+      ],
+      "measured": {
+        "bytes": 5346508,
+        "sizeMB": 5.1,
+        "triangles": 81804,
+        "vertices": 100918,
+        "meshCount": 8,
+        "meshDefinitions": 8,
+        "primitiveCount": 44,
+        "nodeCount": 9,
+        "materialCount": 17,
+        "textureCount": 19,
+        "imageCount": 12,
+        "materials": [
+          "BeaconAmber",
+          "BeaconGreen",
+          "BeaconRed",
+          "PaintYellow",
+          "DarkSteel",
+          "PaintOrange",
+          "RubberBlack",
+          "PaintLightGray",
+          "SteelBrushed",
+          "Chevron",
+          "WorkLight",
+          "PaintGraphite",
+          "DeckPlate",
+          "LedBlue",
+          "EStopRed",
+          "CraneLabels",
+          "Galvanized"
+        ],
+        "bbox": {
+          "min": [
+            -3.35,
+            -0.03,
+            -1.2836
+          ],
+          "max": [
+            3.35,
+            19.5196,
+            1.317
+          ],
+          "size": [
+            6.7,
+            19.5496,
+            2.6006
+          ]
+        },
+        "nodes": {
+          "BeaconAmber": {
+            "parent": "Carriage",
+            "path": "CraneSingle/Carriage/BeaconAmber",
+            "type": "mesh",
+            "worldPosition": [
+              0.975,
+              2.95,
+              0.735
+            ],
+            "localTranslation": [
+              0.975,
+              1.39,
+              0.735
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 184,
+            "vertices": 196,
+            "primitiveCount": 1,
+            "materials": [
+              "BeaconAmber"
+            ],
+            "bboxWorld": {
+              "min": [
+                0.921,
+                2.909,
+                0.681
+              ],
+              "max": [
+                1.029,
+                2.996,
+                0.789
+              ]
+            }
+          },
+          "BeaconGreen": {
+            "parent": "Carriage",
+            "path": "CraneSingle/Carriage/BeaconGreen",
+            "type": "mesh",
+            "worldPosition": [
+              0.975,
+              2.85,
+              0.735
+            ],
+            "localTranslation": [
+              0.975,
+              1.29,
+              0.735
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 184,
+            "vertices": 196,
+            "primitiveCount": 1,
+            "materials": [
+              "BeaconGreen"
+            ],
+            "bboxWorld": {
+              "min": [
+                0.921,
+                2.809,
+                0.681
+              ],
+              "max": [
+                1.029,
+                2.896,
+                0.789
+              ]
+            }
+          },
+          "BeaconRed": {
+            "parent": "Carriage",
+            "path": "CraneSingle/Carriage/BeaconRed",
+            "type": "mesh",
+            "worldPosition": [
+              0.975,
+              3.05,
+              0.735
+            ],
+            "localTranslation": [
+              0.975,
+              1.49,
+              0.735
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 184,
+            "vertices": 196,
+            "primitiveCount": 1,
+            "materials": [
+              "BeaconRed"
+            ],
+            "bboxWorld": {
+              "min": [
+                0.921,
+                3.009,
+                0.681
+              ],
+              "max": [
+                1.029,
+                3.096,
+                0.789
+              ]
+            }
+          },
+          "Fork": {
+            "parent": "Carriage",
+            "path": "CraneSingle/Carriage/Fork",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              1.56,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 4288,
+            "vertices": 4872,
+            "primitiveCount": 7,
+            "materials": [
+              "PaintYellow",
+              "DarkSteel",
+              "PaintOrange",
+              "RubberBlack",
+              "PaintLightGray",
+              "SteelBrushed",
+              "Chevron"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.49,
+                1.932,
+                -1.2836
+              ],
+              "max": [
+                0.49,
+                2.0575,
+                1.2836
+              ]
+            }
+          },
+          "WorkLight": {
+            "parent": "Carriage",
+            "path": "CraneSingle/Carriage/WorkLight",
+            "type": "mesh",
+            "worldPosition": [
+              -0.34,
+              2.795,
+              1.15
+            ],
+            "localTranslation": [
+              -0.34,
+              1.235,
+              1.15
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 44,
+            "vertices": 56,
+            "primitiveCount": 1,
+            "materials": [
+              "WorkLight"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.63,
+                2.7775,
+                1.132
+              ],
+              "max": [
+                -0.05,
+                2.8125,
+                1.168
+              ]
+            }
+          },
+          "Carriage": {
+            "parent": "CraneSingle",
+            "path": "CraneSingle/Carriage",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              1.56,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              1.56,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 14314,
+            "vertices": 16181,
+            "primitiveCount": 13,
+            "materials": [
+              "PaintGraphite",
+              "DeckPlate",
+              "Chevron",
+              "PaintOrange",
+              "RubberBlack",
+              "SteelBrushed",
+              "DarkSteel",
+              "PaintYellow",
+              "PaintLightGray",
+              "LedBlue",
+              "EStopRed",
+              "CraneLabels",
+              "Galvanized"
+            ],
+            "bboxWorld": {
+              "min": [
+                -1.04,
+                1.5962,
+                -1.1375
+              ],
+              "max": [
+                1.047,
+                3.1519,
+                1.317
+              ]
+            }
+          },
+          "CraneStructure": {
+            "parent": "CraneSingle",
+            "path": "CraneSingle/CraneStructure",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 59358,
+            "vertices": 74177,
+            "primitiveCount": 12,
+            "materials": [
+              "PaintGraphite",
+              "PaintOrange",
+              "DarkSteel",
+              "Chevron",
+              "SteelBrushed",
+              "Galvanized",
+              "PaintYellow",
+              "RubberBlack",
+              "PaintLightGray",
+              "CraneLabels",
+              "EStopRed",
+              "LedBlue"
+            ],
+            "bboxWorld": {
+              "min": [
+                -2.615,
+                -0.03,
+                -0.796
+              ],
+              "max": [
+                2.615,
+                19.5196,
+                0.851
+              ]
+            }
+          },
+          "FloorRail": {
+            "parent": "CraneSingle",
+            "path": "CraneSingle/FloorRail",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 3248,
+            "vertices": 5044,
+            "primitiveCount": 8,
+            "materials": [
+              "SteelBrushed",
+              "DarkSteel",
+              "Galvanized",
+              "Chevron",
+              "PaintOrange",
+              "RubberBlack",
+              "PaintLightGray",
+              "CraneLabels"
+            ],
+            "bboxWorld": {
+              "min": [
+                -3.35,
+                -0.001,
+                -0.36
+              ],
+              "max": [
+                3.35,
+                0.34,
+                0.36
+              ]
+            }
+          },
+          "CraneSingle": {
+            "parent": null,
+            "path": "CraneSingle",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "crane_dual": {
+      "file": "crane_dual.glb",
+      "description": "SC-03 双立柱巷道堆垛机 / dual-mast aisle stacker crane",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "轨道安装平面、立柱中心线（base center / track plane, y=0）",
+      "forwardAxis": "+X（沿地轨行进方向 / crane travel）",
+      "forkAxis": "±Z（glTF）；+Z 对应 Blender -Y、在现场可由场景绕 Y 旋转对齐货架",
+      "height": 19.5,
+      "root": "CraneDual",
+      "staticNodes": [
+        "FloorRail",
+        "CraneStructure"
+      ],
+      "performance": {
+        "staticPrimitives": 20,
+        "staticMaterials": 12,
+        "totalPrimitives": 44,
+        "totalMaterials": 17,
+        "note": "静态优化后：CraneStructure 12 prims + FloorRail 8 prims（材质并集 12）；原版 69 prims / 31 mats。标签合并至 2048² CraneLabels atlas，少量小材质映射到既有 PBR 材质；Beacon*/WorkLight 保持独立。"
+      },
+      "animatedNodes": {
+        "Carriage": {
+          "path": "Carriage.position.y",
+          "initial": [
+            0.0,
+            1.56,
+            0.0
+          ],
+          "range": [
+            1.2,
+            17.8
+          ],
+          "initialLocalY": 1.56,
+          "units": "m",
+          "motion": "沿世界 +Y 上下升降（局部 Y）。Carriage 原点是载货台下框架参考面（lower frame reference），载货台顶栏约高出 +1.2 m。",
+          "telemetryMapping": "worldY = 1.20 + (lift_m - 1.0) / 16.5 * 16.60；即 lift 1.0..17.5 m 映射到 Y 1.20..17.80 m。若直接以初始位置 1.56 为基准：worldY = clamp(1.56 + (lift_m - 1.56), 1.20, 17.80)。",
+          "telemetryRangeM": [
+            1.0,
+            17.5
+          ],
+          "suggestedEasing": "按物理速度限幅（建议 0.6–0.9 m/s，加减速 0.6 m/s²），不要线性瞬移。"
+        },
+        "Fork": {
+          "path": "Fork.position.z",
+          "parent": "Carriage",
+          "initial": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "range": [
+            -1.6,
+            1.6
+          ],
+          "units": "m",
+          "motion": "沿父节点 Carriage 的局部 Z 平移。Fork 初始与 Carriage 同原点；tines 为双端伸缩结构，Z=0 收拢，+Z 向一侧伸出 1.6 m，-Z 向另一侧伸出 1.6 m。",
+          "telemetryMapping": "fork_m ∈ [-1.0, 1.0] 可直接作为归一化值乘以 1.6 得到 position.z；或 clamp 到 ±1.6。",
+          "suggestedEasing": "取货/放货时先升到货位层再伸叉；建议行程 1.2–2.2 s，取出后先收叉回 0 再升降/行走。"
+        },
+        "BeaconRed": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "BeaconRed",
+          "initial": "on (emissive)",
+          "nodeType": "mesh",
+          "suggestedUse": "故障 / 急停 / 超限（红）"
+        },
+        "BeaconAmber": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "BeaconAmber",
+          "initial": "off / dim",
+          "nodeType": "mesh",
+          "suggestedUse": "自动运行 / 注意（黄）"
+        },
+        "BeaconGreen": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "BeaconGreen",
+          "initial": "off / dim",
+          "nodeType": "mesh",
+          "suggestedUse": "就绪 / 正常（绿）"
+        },
+        "WorkLight": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "WorkLight",
+          "nodeType": "mesh",
+          "suggestedUse": "载货台前部作业灯带，可与 Carriage 升降联动开关或始终保持常亮。"
+        }
+      },
+      "nodesOfInterest": {
+        "Carriage": "载货台整体（网架、导轨、电控箱、护栏、行走/升降驱动细节）；可整体上下移动。",
+        "Fork": "双端伸缩货叉（每侧两根三级伸缩叉齿）。独立节点，可沿局部 Z 动画；tines 初始收拢在载货台上。",
+        "BeaconRed/Amber/Green": "独立发光网格节点，各自只有一种材质（BeaconRed / BeaconAmber / BeaconGreen），三色位置沿 +Y 自上而下: Red 1.490, Amber 1.390, Green 1.290（Carriage 局部 Z）。",
+        "WorkLight": "作业灯带独立网格，材质 WorkLight。",
+        "FloorRail": "地轨、压板、化学锚栓与端部缓冲挡块；如现场由场景统一铺设轨道，可 hide 此节点。",
+        "CraneStructure": "静态合并网格：地轨行走底梁/轮组/驱动器/缓冲器/电控箱/安全激光扫描器、立柱主体/加劲肋/拼接板/编码条/拖链/提升带/品牌与警示牌/护柱、顶部横梁/天轨导向轮/起升电机/卷筒、检修爬梯与护笼。"
+      },
+      "notes": [
+        "Y-up；长度单位米。行走方向 +X；载货台沿 +Y 升降；货叉沿 ±Z 伸缩。",
+        "初始 Carriage 处于低位：position=(0, 1.56, 0)；Carriage 是一个 Mesh 节点，原点在载货台下框架参考面（世界 Y=1.56 m）。",
+        "Fork 是 Carriage 的直接子节点且初始局部变换为单位变换；直接对 Fork.position.z 赋值即可（Three.js 中无需再换算轴）。",
+        "本模型是双端伸缩货叉：收拢时 tines 两端各露出载货台边缘约 0.2 m；朝 +Z 移动时 +Z 端伸出并搭到货位，反向同理。",
+        "性能优化：静态部分 CraneStructure+FloorRail 已合并到 20 primitives / 12 材质（整机 44 prims / 17 mats）；12 台克隆时请共享材质并复用几何缓存。若还需再减 draw call，可将 FloorRail 合并进 CraneStructure（−8 prims，轨道不可单独隐藏）。",
+        "所有警示灯/工作灯网格与本体分离且材质独立；若要切换灯光，请改 node.material.emissive / emissiveIntensity，并把其他灯调暗（材质不会自动互斥）。",
+        "建议材质的 envMapIntensity 约 1.0；涂漆钢 metallic≈0.2–0.3、粗糙度≈0.4；金属件 metallic≈1.0、粗糙度≈0.25–0.42；橡胶粗糙度≈0.8。"
+      ],
+      "measured": {
+        "bytes": 5625208,
+        "sizeMB": 5.36,
+        "triangles": 86912,
+        "vertices": 108664,
+        "meshCount": 8,
+        "meshDefinitions": 8,
+        "primitiveCount": 44,
+        "nodeCount": 9,
+        "materialCount": 17,
+        "textureCount": 19,
+        "imageCount": 12,
+        "materials": [
+          "BeaconAmber",
+          "BeaconGreen",
+          "BeaconRed",
+          "PaintYellow",
+          "DarkSteel",
+          "PaintOrange",
+          "RubberBlack",
+          "PaintLightGray",
+          "SteelBrushed",
+          "Chevron",
+          "WorkLight",
+          "PaintGraphite",
+          "DeckPlate",
+          "LedBlue",
+          "EStopRed",
+          "CraneLabels",
+          "Galvanized"
+        ],
+        "bbox": {
+          "min": [
+            -3.35,
+            -0.03,
+            -1.2836
+          ],
+          "max": [
+            3.35,
+            19.5196,
+            1.317
+          ],
+          "size": [
+            6.7,
+            19.5496,
+            2.6006
+          ]
+        },
+        "nodes": {
+          "BeaconAmber": {
+            "parent": "Carriage",
+            "path": "CraneDual/Carriage/BeaconAmber",
+            "type": "mesh",
+            "worldPosition": [
+              0.585,
+              2.95,
+              0.735
+            ],
+            "localTranslation": [
+              0.585,
+              1.39,
+              0.735
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 184,
+            "vertices": 196,
+            "primitiveCount": 1,
+            "materials": [
+              "BeaconAmber"
+            ],
+            "bboxWorld": {
+              "min": [
+                0.531,
+                2.909,
+                0.681
+              ],
+              "max": [
+                0.639,
+                2.996,
+                0.789
+              ]
+            }
+          },
+          "BeaconGreen": {
+            "parent": "Carriage",
+            "path": "CraneDual/Carriage/BeaconGreen",
+            "type": "mesh",
+            "worldPosition": [
+              0.585,
+              2.85,
+              0.735
+            ],
+            "localTranslation": [
+              0.585,
+              1.29,
+              0.735
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 184,
+            "vertices": 196,
+            "primitiveCount": 1,
+            "materials": [
+              "BeaconGreen"
+            ],
+            "bboxWorld": {
+              "min": [
+                0.531,
+                2.809,
+                0.681
+              ],
+              "max": [
+                0.639,
+                2.896,
+                0.789
+              ]
+            }
+          },
+          "BeaconRed": {
+            "parent": "Carriage",
+            "path": "CraneDual/Carriage/BeaconRed",
+            "type": "mesh",
+            "worldPosition": [
+              0.585,
+              3.05,
+              0.735
+            ],
+            "localTranslation": [
+              0.585,
+              1.49,
+              0.735
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 184,
+            "vertices": 196,
+            "primitiveCount": 1,
+            "materials": [
+              "BeaconRed"
+            ],
+            "bboxWorld": {
+              "min": [
+                0.531,
+                3.009,
+                0.681
+              ],
+              "max": [
+                0.639,
+                3.096,
+                0.789
+              ]
+            }
+          },
+          "Fork": {
+            "parent": "Carriage",
+            "path": "CraneDual/Carriage/Fork",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              1.56,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 4288,
+            "vertices": 4872,
+            "primitiveCount": 7,
+            "materials": [
+              "PaintYellow",
+              "DarkSteel",
+              "PaintOrange",
+              "RubberBlack",
+              "PaintLightGray",
+              "SteelBrushed",
+              "Chevron"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.49,
+                1.932,
+                -1.2836
+              ],
+              "max": [
+                0.49,
+                2.0575,
+                1.2836
+              ]
+            }
+          },
+          "WorkLight": {
+            "parent": "Carriage",
+            "path": "CraneDual/Carriage/WorkLight",
+            "type": "mesh",
+            "worldPosition": [
+              -0.3,
+              2.795,
+              1.15
+            ],
+            "localTranslation": [
+              -0.3,
+              1.235,
+              1.15
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 44,
+            "vertices": 56,
+            "primitiveCount": 1,
+            "materials": [
+              "WorkLight"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.59,
+                2.7775,
+                1.132
+              ],
+              "max": [
+                -0.01,
+                2.8125,
+                1.168
+              ]
+            }
+          },
+          "Carriage": {
+            "parent": "CraneDual",
+            "path": "CraneDual/Carriage",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              1.56,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              1.56,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 14176,
+            "vertices": 16149,
+            "primitiveCount": 13,
+            "materials": [
+              "PaintGraphite",
+              "DeckPlate",
+              "RubberBlack",
+              "SteelBrushed",
+              "PaintOrange",
+              "DarkSteel",
+              "PaintYellow",
+              "Chevron",
+              "PaintLightGray",
+              "LedBlue",
+              "EStopRed",
+              "CraneLabels",
+              "Galvanized"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.87,
+                1.5962,
+                -1.081
+              ],
+              "max": [
+                0.773,
+                3.1519,
+                1.317
+              ]
+            }
+          },
+          "CraneStructure": {
+            "parent": "CraneDual",
+            "path": "CraneDual/CraneStructure",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 64604,
+            "vertices": 81955,
+            "primitiveCount": 12,
+            "materials": [
+              "PaintGraphite",
+              "PaintOrange",
+              "DarkSteel",
+              "Chevron",
+              "SteelBrushed",
+              "Galvanized",
+              "PaintYellow",
+              "RubberBlack",
+              "PaintLightGray",
+              "CraneLabels",
+              "EStopRed",
+              "LedBlue"
+            ],
+            "bboxWorld": {
+              "min": [
+                -2.615,
+                -0.03,
+                -1.016
+              ],
+              "max": [
+                2.615,
+                19.5196,
+                1.071
+              ]
+            }
+          },
+          "FloorRail": {
+            "parent": "CraneDual",
+            "path": "CraneDual/FloorRail",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 3248,
+            "vertices": 5044,
+            "primitiveCount": 8,
+            "materials": [
+              "SteelBrushed",
+              "DarkSteel",
+              "Galvanized",
+              "Chevron",
+              "PaintOrange",
+              "RubberBlack",
+              "PaintLightGray",
+              "CraneLabels"
+            ],
+            "bboxWorld": {
+              "min": [
+                -3.35,
+                -0.001,
+                -0.36
+              ],
+              "max": [
+                3.35,
+                0.34,
+                0.36
+              ]
+            }
+          },
+          "CraneDual": {
+            "parent": null,
+            "path": "CraneDual",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "robot_arm": {
+      "file": "robot_arm.glb",
+      "description": "HA-410 六轴关节码垛机械臂 / 6-axis palletizing robot (original HENGAN design)",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "底座地面中心（base ground center），y=0；底座脚在 x=0,z=0",
+      "forwardAxis": "+X（零位姿态：大臂/前臂/夹具沿 +X 伸展）；零位时最大水平作业半径（至吸盘工作面）约 3.19 m，初始姿态包络约 3.4 m 宽 × 3.2 m 高",
+      "root": "ArmRoot",
+      "position": "放在林地上/设备基座上时，将 ArmRoot.position 设为地面坐标即可，底座有 8 颗化学锚栓与地脚板。",
+      "heightInitial": "约 3.2 m（初始姿态）；最大高度以初始姿态包围盒为准。",
+      "jointOrder": [
+        "ArmRoot",
+        "J1",
+        "J2",
+        "J3",
+        "J4",
+        "J5",
+        "J6",
+        "Gripper"
+      ],
+      "joints": {
+        "J1": {
+          "label": "底座回转（Yaw）",
+          "parent": "ArmRoot",
+          "localAxis": [
+            0,
+            1,
+            0
+          ],
+          "initialAngleDeg": 0.0,
+          "initialLocalRotationQuat": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "initialLocalTranslation": [
+            0.0,
+            0.45,
+            0.0
+          ],
+          "worldPivot": [
+            0.0,
+            0.45,
+            0.0
+          ],
+          "recommendedRangeDeg": [
+            -170,
+            170
+          ],
+          "description": "绕局部 +Y（竖直轴）旋转；从 +Y 向下看，+ 为逆时针，即零位时工具从 +X 转向 −Z。"
+        },
+        "J2": {
+          "label": "大臂俯仰（Shoulder pitch）",
+          "parent": "J1",
+          "localAxis": [
+            0,
+            0,
+            1
+          ],
+          "initialAngleDeg": 62.0,
+          "initialLocalRotationQuat": [
+            0.0,
+            0.0,
+            0.5,
+            0.866025
+          ],
+          "initialLocalTranslation": [
+            0.0,
+            1.03,
+            0.0
+          ],
+          "worldPivot": [
+            0.0,
+            1.48,
+            0.0
+          ],
+          "recommendedRangeDeg": [
+            -20,
+            78
+          ],
+          "description": "绕局部 +Z 旋转；+ 使大臂向上抬起。初始 +62°（斜上）。"
+        },
+        "J3": {
+          "label": "小臂俯仰（Elbow pitch）",
+          "parent": "J2",
+          "localAxis": [
+            0,
+            0,
+            1
+          ],
+          "initialAngleDeg": -52.0,
+          "initialLocalRotationQuat": [
+            0.0,
+            0.0,
+            -0.438371,
+            0.898794
+          ],
+          "initialLocalTranslation": [
+            1.26,
+            0.0,
+            0.0
+          ],
+          "worldPivot": [
+            0.63,
+            2.5712,
+            0.0
+          ],
+          "recommendedRangeDeg": [
+            -135,
+            15
+          ],
+          "description": "绕局部 +Z 旋转；负值使小臂相对大臂向下折。初始 -52°（前臂微仰 +10°，向前上方）。"
+        },
+        "J4": {
+          "label": "前臂回转（Forearm roll）",
+          "parent": "J3",
+          "localAxis": [
+            1,
+            0,
+            0
+          ],
+          "initialAngleDeg": 0.0,
+          "initialLocalRotationQuat": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "initialLocalTranslation": [
+            1.04,
+            0.0,
+            0.0
+          ],
+          "worldPivot": [
+            1.6599,
+            2.7159,
+            0.0
+          ],
+          "recommendedRangeDeg": [
+            -180,
+            180
+          ],
+          "description": "绕局部 +X（前臂/工具轴）旋转；用于翻转纸箱或姿态对齐。"
+        },
+        "J5": {
+          "label": "腕部俯仰（Wrist pitch）",
+          "parent": "J4",
+          "localAxis": [
+            0,
+            0,
+            1
+          ],
+          "initialAngleDeg": 8.0,
+          "initialLocalRotationQuat": [
+            0.0,
+            0.0,
+            0.069756,
+            0.997564
+          ],
+          "initialLocalTranslation": [
+            0.2,
+            0.0,
+            0.0
+          ],
+          "worldPivot": [
+            1.8579,
+            2.7438,
+            0.0
+          ],
+          "recommendedRangeDeg": [
+            -110,
+            70
+          ],
+          "description": "绕局部 +Z 旋转；+ 使夹爪向上抬。初始 +8°，夹爪朝向约 +16°（前上方）。"
+        },
+        "J6": {
+          "label": "法兰回转（Tool roll）",
+          "parent": "J5",
+          "localAxis": [
+            1,
+            0,
+            0
+          ],
+          "initialAngleDeg": 0.0,
+          "initialLocalRotationQuat": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "initialLocalTranslation": [
+            0.14,
+            0.0,
+            0.0
+          ],
+          "worldPivot": [
+            1.9925,
+            2.7824,
+            0.0
+          ],
+          "recommendedRangeDeg": [
+            -360,
+            360
+          ],
+          "description": "绕局部 +X（工具轴）旋转；驱动夹具/吸盘旋转。"
+        }
+      },
+      "gripper": {
+        "node": "Gripper",
+        "parent": "J6",
+        "worldPivot": [
+          2.0646,
+          2.803,
+          0.0
+        ],
+        "toolTipWorld": [
+          2.502,
+          2.9284,
+          0.0
+        ],
+        "type": "真空吸盘 + 两侧气动夹爪混合夹具（6 吸盘，3×2 阵列 + 侧向夹持臂）"
+      },
+      "initialPoseDeg": {
+        "J1": 0.0,
+        "J2": 62.0,
+        "J3": -52.0,
+        "J4": 0.0,
+        "J5": 8.0,
+        "J6": 0.0
+      },
+      "zeroPose": "所有关节 rotation=(0,0,0,1) 时，大臂沿 +X 水平、前臂沿 +X 水平、夹具朝 +X 伸出；便于用固定关节角插值做码垛循环。",
+      "animationHint": "每帧只需给 J1..J6 设置局部四元数：q_i = Quaternion.setFromAxisAngle(localAxis_i, angle_i)。注意轴是各关节的局部轴：J1=+Y, J2=+Z, J3=+Z, J4=+X, J5=+Z, J6=+X（glTF/Three.js 坐标系）。",
+      "suggestedCycleTipPositions": "按本 manifest 的 suggestedCycle 与节点变换做正向运动学验证：ToolTip 在各关键帧的 (x,y,z) 均有限且高于地面（最低 Y≈0.545 m）；J1>0 时 ToolTip 向 −Z 侧摆动（J1=+36° 时 z≈−1.6 m），请据此决定整臂根节点的朝向/镜像。",
+      "suggestedCycle": {
+        "name": "纸箱码垛循环（示例，可按节拍缩放）",
+        "durationSec": 6.4,
+        "keys": [
+          {
+            "t": 0.0,
+            "J1": 0,
+            "J2": 60,
+            "J3": -52,
+            "J4": 0,
+            "J5": 8,
+            "J6": 0,
+            "label": "初始 / 高位待命"
+          },
+          {
+            "t": 0.8,
+            "J1": -28,
+            "J2": 46,
+            "J3": -42,
+            "J4": 0,
+            "J5": 20,
+            "J6": 0,
+            "label": "取箱准备（转向供料线）"
+          },
+          {
+            "t": 1.6,
+            "J1": -28,
+            "J2": 20,
+            "J3": -78,
+            "J4": 0,
+            "J5": 30,
+            "J6": 0,
+            "label": "下降吸箱"
+          },
+          {
+            "t": 2.0,
+            "J1": -28,
+            "J2": 24,
+            "J3": -76,
+            "J4": 0,
+            "J5": 28,
+            "J6": 0,
+            "label": "吸附 / 夹持"
+          },
+          {
+            "t": 3.0,
+            "J1": 16,
+            "J2": 68,
+            "J3": -50,
+            "J4": 0,
+            "J5": 8,
+            "J6": 0,
+            "label": "抬起并转向码垛位"
+          },
+          {
+            "t": 4.0,
+            "J1": 36,
+            "J2": 42,
+            "J3": -64,
+            "J4": 0,
+            "J5": 12,
+            "J6": 0,
+            "label": "对准垛位"
+          },
+          {
+            "t": 4.8,
+            "J1": 36,
+            "J2": 24,
+            "J3": -78,
+            "J4": 0,
+            "J5": 24,
+            "J6": 0,
+            "label": "下降放置"
+          },
+          {
+            "t": 5.2,
+            "J1": 36,
+            "J2": 22,
+            "J3": -80,
+            "J4": 0,
+            "J5": 26,
+            "J6": 0,
+            "label": "释放"
+          },
+          {
+            "t": 6.4,
+            "J1": 0,
+            "J2": 60,
+            "J3": -52,
+            "J4": 0,
+            "J5": 8,
+            "J6": 0,
+            "label": "回到初始"
+          }
+        ],
+        "note": "该轨迹为建议值，需在目标工位校核碰撞与夹具朝向；实际码垛需要按纸箱尺寸加 J4/J6 旋转与 J1 角度。"
+      },
+      "notes": [
+        "J1..J6 每个节点都是 Mesh 对象且原点位于旋转轴心；父子链：ArmRoot → J1 → J2 → J3 → J4 → J5 → J6 → Gripper。",
+        "初始姿态非零姿态：J2=+60°、J3=-52°、J5=+8°，其余为 0°；初始局部四元数见 joints[*].initialLocalRotationQuat。",
+        "给关节直接赋局部四元数/欧拉角即可；不要用 world 旋转覆盖，除非自行换算父链。",
+        "Gripper 是 J6 的子节点，原点在快换盘中心；ToolTip 空节点位于吸盘工作面中心。整个夹具（6 吸盘 + 侧夹爪 + 气动执行器 + 气管）合并为一个 Gripper Mesh；若需夹指开合动画，请另行拆件或在 Three.js 中以缩放/替换件表达。",
+        "性能：8 个 mesh 节点（ArmRoot + J1..J6 + Gripper），81 primitives / 23 材质；J 节点每级都是独立 Mesh，便于逐关节动画。"
+      ],
+      "measured": {
+        "bytes": 3421216,
+        "sizeMB": 3.26,
+        "triangles": 49592,
+        "vertices": 58325,
+        "meshCount": 8,
+        "meshDefinitions": 8,
+        "primitiveCount": 81,
+        "nodeCount": 9,
+        "materialCount": 23,
+        "textureCount": 24,
+        "imageCount": 17,
+        "materials": [
+          "DarkSteel",
+          "SteelBrushed",
+          "PaintOrange",
+          "PaintLightGray",
+          "PaintGraphite",
+          "PaintArm",
+          "RubberBlack",
+          "Rubber",
+          "Chrome",
+          "RubberBlue",
+          "Galvanized",
+          "BrandAGV",
+          "BeaconAmber",
+          "WarnPinch",
+          "LedGreen",
+          "PaintYellow",
+          "ArmMark",
+          "WarnMech",
+          "Chevron",
+          "PlasticBlack",
+          "LedBlue",
+          "PlateArm",
+          "WarnElectric"
+        ],
+        "bbox": {
+          "min": [
+            -0.8823,
+            -0.055,
+            -0.459
+          ],
+          "max": [
+            2.5484,
+            3.2276,
+            0.459
+          ],
+          "size": [
+            3.4307,
+            3.2826,
+            0.918
+          ]
+        },
+        "nodes": {
+          "ToolTip": {
+            "parent": "Gripper",
+            "path": "ArmRoot/J1/J2/J3/J4/J5/J6/Gripper/ToolTip",
+            "type": "empty",
+            "worldPosition": [
+              2.502,
+              2.9284,
+              0.0
+            ],
+            "localTranslation": [
+              0.455,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "Gripper": {
+            "parent": "J6",
+            "path": "ArmRoot/J1/J2/J3/J4/J5/J6/Gripper",
+            "type": "mesh",
+            "worldPosition": [
+              2.0646,
+              2.803,
+              0.0
+            ],
+            "localTranslation": [
+              0.075,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 12338,
+            "vertices": 13102,
+            "primitiveCount": 14,
+            "materials": [
+              "DarkSteel",
+              "SteelBrushed",
+              "PaintOrange",
+              "PaintLightGray",
+              "PaintGraphite",
+              "PaintArm",
+              "RubberBlack",
+              "Rubber",
+              "Chrome",
+              "RubberBlue",
+              "Galvanized",
+              "BrandAGV",
+              "BeaconAmber",
+              "WarnPinch"
+            ],
+            "bboxWorld": {
+              "min": [
+                1.98,
+                2.5916,
+                -0.459
+              ],
+              "max": [
+                2.5484,
+                3.2276,
+                0.459
+              ]
+            }
+          },
+          "J6": {
+            "parent": "J5",
+            "path": "ArmRoot/J1/J2/J3/J4/J5/J6",
+            "type": "mesh",
+            "worldPosition": [
+              1.9925,
+              2.7824,
+              0.0
+            ],
+            "localTranslation": [
+              0.14,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 1136,
+            "vertices": 1460,
+            "primitiveCount": 6,
+            "materials": [
+              "DarkSteel",
+              "SteelBrushed",
+              "PaintOrange",
+              "Chrome",
+              "Galvanized",
+              "RubberBlack"
+            ],
+            "bboxWorld": {
+              "min": [
+                1.9618,
+                2.6753,
+                -0.121
+              ],
+              "max": [
+                2.124,
+                2.9168,
+                0.121
+              ]
+            }
+          },
+          "J5": {
+            "parent": "J4",
+            "path": "ArmRoot/J1/J2/J3/J4/J5",
+            "type": "mesh",
+            "worldPosition": [
+              1.8579,
+              2.7438,
+              0.0
+            ],
+            "localTranslation": [
+              0.2,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.06976,
+              0.99756
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 1540,
+            "vertices": 1701,
+            "primitiveCount": 7,
+            "materials": [
+              "PaintGraphite",
+              "SteelBrushed",
+              "PaintOrange",
+              "DarkSteel",
+              "PaintArm",
+              "LedGreen",
+              "RubberBlack"
+            ],
+            "bboxWorld": {
+              "min": [
+                1.7194,
+                2.6033,
+                -0.156
+              ],
+              "max": [
+                2.0525,
+                2.9116,
+                0.156
+              ]
+            }
+          },
+          "J4": {
+            "parent": "J3",
+            "path": "ArmRoot/J1/J2/J3/J4",
+            "type": "mesh",
+            "worldPosition": [
+              1.6599,
+              2.7159,
+              0.0
+            ],
+            "localTranslation": [
+              1.04,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 2738,
+            "vertices": 3627,
+            "primitiveCount": 7,
+            "materials": [
+              "PaintGraphite",
+              "PaintOrange",
+              "SteelBrushed",
+              "DarkSteel",
+              "RubberBlack",
+              "PaintYellow",
+              "WarnPinch"
+            ],
+            "bboxWorld": {
+              "min": [
+                1.6071,
+                2.5623,
+                -0.2034
+              ],
+              "max": [
+                2.0164,
+                2.9222,
+                0.2034
+              ]
+            }
+          },
+          "J3": {
+            "parent": "J2",
+            "path": "ArmRoot/J1/J2/J3",
+            "type": "mesh",
+            "worldPosition": [
+              0.63,
+              2.5712,
+              0.0
+            ],
+            "localTranslation": [
+              1.26,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              -0.43837,
+              0.89879
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 5948,
+            "vertices": 7221,
+            "primitiveCount": 10,
+            "materials": [
+              "PaintGraphite",
+              "DarkSteel",
+              "SteelBrushed",
+              "PaintOrange",
+              "PaintArm",
+              "ArmMark",
+              "RubberBlack",
+              "RubberBlue",
+              "PaintYellow",
+              "WarnPinch"
+            ],
+            "bboxWorld": {
+              "min": [
+                0.3228,
+                2.2897,
+                -0.2552
+              ],
+              "max": [
+                1.742,
+                3.1129,
+                0.2552
+              ]
+            }
+          },
+          "J2": {
+            "parent": "J1",
+            "path": "ArmRoot/J1/J2",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              1.48,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              1.03,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.5,
+              0.86603
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 9900,
+            "vertices": 12278,
+            "primitiveCount": 11,
+            "materials": [
+              "PaintGraphite",
+              "DarkSteel",
+              "SteelBrushed",
+              "PaintOrange",
+              "PaintArm",
+              "ArmMark",
+              "PaintYellow",
+              "WarnMech",
+              "RubberBlack",
+              "RubberBlue",
+              "WarnPinch"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.6588,
+                0.7909,
+                -0.2761
+              ],
+              "max": [
+                1.0083,
+                2.981,
+                0.3096
+              ]
+            }
+          },
+          "J1": {
+            "parent": "ArmRoot",
+            "path": "ArmRoot/J1",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.45,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.45,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 8034,
+            "vertices": 9688,
+            "primitiveCount": 14,
+            "materials": [
+              "PaintGraphite",
+              "PaintOrange",
+              "Galvanized",
+              "DarkSteel",
+              "SteelBrushed",
+              "PaintArm",
+              "ArmMark",
+              "Chevron",
+              "PlasticBlack",
+              "LedBlue",
+              "PaintLightGray",
+              "WarnMech",
+              "RubberBlack",
+              "PlateArm"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.4167,
+                0.447,
+                -0.4468
+              ],
+              "max": [
+                0.405,
+                1.839,
+                0.4468
+              ]
+            }
+          },
+          "ArmRoot": {
+            "parent": null,
+            "path": "ArmRoot",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 7958,
+            "vertices": 9248,
+            "primitiveCount": 12,
+            "materials": [
+              "DarkSteel",
+              "PaintGraphite",
+              "Chevron",
+              "SteelBrushed",
+              "Galvanized",
+              "PaintOrange",
+              "PlasticBlack",
+              "PaintLightGray",
+              "PlateArm",
+              "WarnMech",
+              "WarnElectric",
+              "RubberBlack"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.8823,
+                -0.055,
+                -0.4097
+              ],
+              "max": [
+                0.54,
+                0.447,
+                0.4097
+              ]
+            }
+          }
+        }
+      }
+    },
+    "agv_lift": {
+      "file": "agv_lift.glb",
+      "description": "AGV-L03 潜伏顶升式 AGV / latent lifting AGV",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "地面中心（ground center），y=0；前进方向 +X",
+      "forwardAxis": "+X",
+      "root": "Root",
+      "size": {
+        "note": "长 1.35 m（X）× 宽约 0.95 m（Z，含轮毂螺栓外包络 1.02 m）× 高约 0.56 m（Y，顶盘定位帽；顶升 +60 mm 后约 0.62 m）"
+      },
+      "animatedNodes": {
+        "LiftPlate": {
+          "path": "LiftPlate.position.y",
+          "initial": "LiftPlate.position = (-0.02, 0.500, 0.0)（glTF 米），顶盘工作面约 Y=0.533 m，定位帽顶约 Y=0.560 m",
+          "yRangeOffset": [
+            0.0,
+            0.06
+          ],
+          "absoluteYRange": [
+            0.5,
+            0.56
+          ],
+          "units": "m",
+          "motion": "沿世界 +Y 顶升；初始在低位，向上 +0.06 m（LiftPlate.position.y = 0.500 + lift * 0.06）。建议保持 x=-0.02、z=0 不变。",
+          "suggestedEasing": "0.4–0.7 s 顶升/回落，带轻微缓入缓出；顶升完成后才允许行走。",
+          "contains": "顶部圆形防滑顶升盘 + 中央旋转定位/举升头（节点原点在顶盘中心，便于只改 position.y）。"
+        },
+        "Beacon": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "AGVBeacon",
+          "initial": "on (cyan-blue emissive)",
+          "nodeType": "mesh",
+          "suggestedUse": "状态灯带（青蓝=自动/任务、黄=避障、红=故障）"
+        }
+      },
+      "nodesOfInterest": {
+        "Root": "顶层空节点（地面中心），所有几何为其子节点；移动/旋转整个 AGV 请操作 Root。",
+        "Body": "静态合并网格：底盘、轮组、激光雷达、安全触边、急停、充电触点、散热格栅、品牌与铭牌、急停与状态显示等（多材质槽）。",
+        "LiftPlate": "可升降顶盘（独立网格节点，材质独立），初始位于低位；原点在顶盘中心。",
+        "Beacon": "前沿/侧沿状态灯带独立发光网格，材质 AGVBeacon。"
+      },
+      "notes": [
+        "只保留 3 个动画相关节点名：Root / LiftPlate / Beacon；其余全部合并在 Body 内，draw call 数量 = Body 的材质槽数 + 2。",
+        "整机外形约 1.35 × 0.95 × 0.55 m（含顶升盘低位），不含天线；前进方向 +X，原点地面中心。",
+        "LiftPlate 初始 position=(-0.02, 0.500, 0.0)；顶盘工作面 Y≈0.533 m、定位帽顶 Y≈0.560 m；顶升行程 +0.06 m 后约 0.593 / 0.620 m。",
+        "顶面默认可承载托盘；如需与 pallet 组合，将 pallet 放在顶盘上，中心对齐，并随 LiftPlate 的位移叠加。",
+        "Lidar 前方安全扫描器/触边均在 +X 侧；背侧为充电触点与急停。"
+      ],
+      "measured": {
+        "bytes": 2561556,
+        "sizeMB": 2.44,
+        "triangles": 31938,
+        "vertices": 39699,
+        "meshCount": 3,
+        "meshDefinitions": 3,
+        "primitiveCount": 34,
+        "nodeCount": 4,
+        "materialCount": 26,
+        "textureCount": 24,
+        "imageCount": 17,
+        "materials": [
+          "AGVBeacon",
+          "PaintGraphite",
+          "PaintOrange",
+          "DeckPlate",
+          "DarkSteel",
+          "RubberBlack",
+          "Rubber",
+          "SteelBrushed",
+          "PaintLightGray",
+          "SensorGlass",
+          "LedBlue",
+          "AGVDisplay",
+          "LedGreen",
+          "PaintYellow",
+          "WarnPinch",
+          "BrandAGV",
+          "PlateAGVLift",
+          "PlasticBlack",
+          "PlasticGray",
+          "Chrome",
+          "HandlingLabel",
+          "Galvanized",
+          "EStopYellow",
+          "EStopRed",
+          "PlasticWhite",
+          "WarnMech"
+        ],
+        "bbox": {
+          "min": [
+            -0.683,
+            -0.0003,
+            -0.5095
+          ],
+          "max": [
+            0.683,
+            0.558,
+            0.5095
+          ],
+          "size": [
+            1.366,
+            0.5583,
+            1.019
+          ]
+        },
+        "nodes": {
+          "Beacon": {
+            "parent": "Root",
+            "path": "Root/Beacon",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 264,
+            "vertices": 336,
+            "primitiveCount": 1,
+            "materials": [
+              "AGVBeacon"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.6635,
+                0.3275,
+                -0.4585
+              ],
+              "max": [
+                0.6635,
+                0.3525,
+                0.4585
+              ]
+            }
+          },
+          "Body": {
+            "parent": "Root",
+            "path": "Root/Body",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 27678,
+            "vertices": 34281,
+            "primitiveCount": 25,
+            "materials": [
+              "PaintGraphite",
+              "PaintOrange",
+              "DeckPlate",
+              "DarkSteel",
+              "RubberBlack",
+              "Rubber",
+              "SteelBrushed",
+              "PaintLightGray",
+              "SensorGlass",
+              "LedBlue",
+              "AGVDisplay",
+              "LedGreen",
+              "PaintYellow",
+              "WarnPinch",
+              "BrandAGV",
+              "PlateAGVLift",
+              "PlasticBlack",
+              "PlasticGray",
+              "Chrome",
+              "HandlingLabel",
+              "Galvanized",
+              "EStopYellow",
+              "EStopRed",
+              "PlasticWhite",
+              "WarnMech"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.683,
+                -0.0003,
+                -0.5095
+              ],
+              "max": [
+                0.683,
+                0.539,
+                0.5095
+              ]
+            }
+          },
+          "LiftPlate": {
+            "parent": "Root",
+            "path": "Root/LiftPlate",
+            "type": "mesh",
+            "worldPosition": [
+              -0.02,
+              0.5,
+              0.0
+            ],
+            "localTranslation": [
+              -0.02,
+              0.5,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 3996,
+            "vertices": 5082,
+            "primitiveCount": 8,
+            "materials": [
+              "PaintOrange",
+              "DarkSteel",
+              "PaintGraphite",
+              "PaintLightGray",
+              "RubberBlack",
+              "Rubber",
+              "SteelBrushed",
+              "Chrome"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.36,
+                0.442,
+                -0.34
+              ],
+              "max": [
+                0.32,
+                0.558,
+                0.34
+              ]
+            }
+          },
+          "Root": {
+            "parent": null,
+            "path": "Root",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "agv_mover": {
+      "file": "agv_mover.glb",
+      "description": "AGV-M07 辊筒托盘搬运 AGV / roller pallet mover",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "地面中心（ground center），y=0；前进方向 +X",
+      "forwardAxis": "+X",
+      "root": "Root",
+      "size": {
+        "note": "长 1.81 m（X）× 宽 1.19 m（Z）× 高 0.56 m（Y）；顶面辊筒线约在 Y=0.532 m"
+      },
+      "rollerDeck": {
+        "node": "RollerDeck",
+        "rollerCount": 17,
+        "rollerCentersX": [
+          -0.72,
+          -0.63,
+          -0.54,
+          -0.45,
+          -0.36,
+          -0.27,
+          -0.18,
+          -0.09,
+          0.0,
+          0.09,
+          0.18,
+          0.27,
+          0.36,
+          0.45,
+          0.54,
+          0.63,
+          0.72
+        ],
+        "rollerAxis": "Z (glTF) / cylinder axis; rollers span y≈0.52, radius 0.052 m, center height Y=0.480 m",
+        "rollerTopY": 0.532,
+        "pitch": 0.09,
+        "note": "所有辊筒合并为一个 RollerDeck Mesh（静态）。如需旋转动画，可用 shader/贴图滚动，或在 Three.js 按以上 centers 生成独立辊筒；不建议再次拆节点。"
+      },
+      "animatedNodes": {
+        "Beacon": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "material": "AGVBeacon",
+          "initial": "on (cyan-blue emissive)",
+          "nodeType": "mesh",
+          "suggestedUse": "状态灯带"
+        }
+      },
+      "nodesOfInterest": {
+        "Root": "顶层空节点（地面中心）。",
+        "Body": "静态合并网格：低矮宽体底盘、橙色防撞包边、轮组、激光雷达、急停、充电触点、品牌/铭牌、急停与气动/电控细节。",
+        "RollerDeck": "顶部辊筒输送床（独立节点，含 17 根不锈钢辊筒、侧导轨、挡停块与链条护罩），可单独显示或整体替换；若需逐根辊筒旋转，可按 rollerDeck.rollerCentersX 生成动画或用 shader 法线/UV 流动替代。",
+        "Beacon": "前后灯带独立发光网格，材质 AGVBeacon。"
+      },
+      "notes": [
+        "与 AGV-L03 同一设计语言（深灰机身 + 安全橙 + 青色状态灯 + 激光雷达），但轮廓明显不同：更长、更宽、更低的辊筒输送台面。",
+        "顶面辊筒中心高度 Y=0.480 m、辊顶 Y=0.532 m；托盘（pallet_*）可置于辊筒面上，中心对齐（请以实际包围盒为准微调）。",
+        "前进方向 +X，原点地面中心；与 AGV-L03 共用控制/材质约定。"
+      ],
+      "measured": {
+        "bytes": 2535812,
+        "sizeMB": 2.42,
+        "triangles": 31170,
+        "vertices": 38752,
+        "meshCount": 3,
+        "meshDefinitions": 3,
+        "primitiveCount": 37,
+        "nodeCount": 4,
+        "materialCount": 26,
+        "textureCount": 21,
+        "imageCount": 16,
+        "materials": [
+          "AGVBeacon",
+          "PaintGraphite",
+          "PaintOrange",
+          "DarkSteel",
+          "RubberBlack",
+          "Rubber",
+          "SteelBrushed",
+          "PaintLightGray",
+          "SensorGlass",
+          "LedBlue",
+          "AGVDisplay",
+          "LedGreen",
+          "BrandAGV",
+          "PlateAGVMover",
+          "PlasticBlack",
+          "PlasticGray",
+          "Chevron",
+          "Chrome",
+          "PaintYellow",
+          "HandlingLabel",
+          "WarnElectric",
+          "EStopYellow",
+          "EStopRed",
+          "PlasticWhite",
+          "WarnPinch",
+          "WarnMech"
+        ],
+        "bbox": {
+          "min": [
+            -0.949,
+            -0.0004,
+            -0.604
+          ],
+          "max": [
+            0.949,
+            0.573,
+            0.604
+          ],
+          "size": [
+            1.898,
+            0.5734,
+            1.208
+          ]
+        },
+        "nodes": {
+          "Beacon": {
+            "parent": "Root",
+            "path": "Root/Beacon",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 264,
+            "vertices": 336,
+            "primitiveCount": 1,
+            "materials": [
+              "AGVBeacon"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.924,
+                0.36,
+                -0.594
+              ],
+              "max": [
+                0.924,
+                0.384,
+                0.594
+              ]
+            }
+          },
+          "Body": {
+            "parent": "Root",
+            "path": "Root/Body",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 19406,
+            "vertices": 24586,
+            "primitiveCount": 24,
+            "materials": [
+              "PaintGraphite",
+              "PaintOrange",
+              "DarkSteel",
+              "RubberBlack",
+              "Rubber",
+              "SteelBrushed",
+              "PaintLightGray",
+              "SensorGlass",
+              "LedBlue",
+              "AGVDisplay",
+              "LedGreen",
+              "BrandAGV",
+              "PlateAGVMover",
+              "PlasticBlack",
+              "PlasticGray",
+              "Chevron",
+              "Chrome",
+              "PaintYellow",
+              "HandlingLabel",
+              "WarnElectric",
+              "EStopYellow",
+              "EStopRed",
+              "PlasticWhite",
+              "WarnPinch"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.949,
+                -0.0004,
+                -0.604
+              ],
+              "max": [
+                0.949,
+                0.558,
+                0.604
+              ]
+            }
+          },
+          "RollerDeck": {
+            "parent": "Root",
+            "path": "Root/RollerDeck",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 11500,
+            "vertices": 13830,
+            "primitiveCount": 12,
+            "materials": [
+              "DarkSteel",
+              "PaintGraphite",
+              "PaintOrange",
+              "SteelBrushed",
+              "Chrome",
+              "RubberBlack",
+              "PlasticBlack",
+              "SensorGlass",
+              "LedBlue",
+              "PaintLightGray",
+              "WarnMech",
+              "HandlingLabel"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.8345,
+                0.3648,
+                -0.544
+              ],
+              "max": [
+                0.8345,
+                0.573,
+                0.579
+              ]
+            }
+          },
+          "Root": {
+            "parent": null,
+            "path": "Root",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "pallet_tissue": {
+      "file": "pallet_tissue.glb",
+      "description": "纸品托盘 · 抽纸成品（云感柔肤 / 茶语 / 纯棉 / 清新） / stretch-wrapped pallet load",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "托盘底面中心（bottom center），y=0；可 90° 旋转贴靠货架",
+      "root": "PalletTissue",
+      "contents": "HENGAN 抽纸印刷箱 + 透明拉伸缠绕膜",
+      "nodesOfInterest": {
+        "PalletTissue": "顶层空节点（底面中心）。",
+        "Load": "静态合并网格：木托盘、纸箱/纸卷、胶带、标签、钉头等（多材质槽，单网格节点）。可 InstancedMesh 化，按材质槽拆分为多个实例批。",
+        "WrapFilm": "透明拉伸缠绕膜（独立网格节点、材质 Film，alpha 混合、双面）；可隐藏以展示未包膜状态，或替换为自定义材质。"
+      },
+      "notes": [
+        "每个托盘仅 2 个 mesh 节点（Load、WrapFilm）；材质 primitive 数：tissue 7、kraft 8、roll 8（含 Film），InstancedMesh 时请按每个 primitive/material 拆分批次。",
+        "WrapFilm 使用 glTF alphaMode=BLEND、双面，半透明高光 + 法线褶皱；Three.js 中建议 material.transparent=true, depthWrite=false，并按需提高 envMapIntensity=1.0–1.4，或使用 transmission/clearcoat 增强。",
+        "托盘木纹、纸箱印刷、标签、薄膜法线/粗糙度均内嵌在 GLB 中；若做近景可开启各向异性过滤（renderer.capabilities.getMaxAnisotropy()）。",
+        "所有 pallet 变体的旋转对称方向沿 X（1.15 m 长边），可旋转 90° 摆放；原点在底面中心。"
+      ],
+      "measured": {
+        "bytes": 4155852,
+        "sizeMB": 3.96,
+        "triangles": 8214,
+        "vertices": 11562,
+        "meshCount": 2,
+        "meshDefinitions": 2,
+        "primitiveCount": 7,
+        "nodeCount": 3,
+        "materialCount": 7,
+        "textureCount": 11,
+        "imageCount": 11,
+        "materials": [
+          "Wood",
+          "SteelBrushed",
+          "CardboardKraft",
+          "CardboardWhite",
+          "TissueAtlas",
+          "Tape",
+          "Film"
+        ],
+        "bbox": {
+          "min": [
+            -0.579,
+            0.0,
+            -0.4965
+          ],
+          "max": [
+            0.579,
+            1.437,
+            0.504
+          ],
+          "size": [
+            1.158,
+            1.437,
+            1.0005
+          ]
+        },
+        "nodes": {
+          "Load": {
+            "parent": "PalletTissue",
+            "path": "PalletTissue/Load",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 6644,
+            "vertices": 10704,
+            "primitiveCount": 6,
+            "materials": [
+              "Wood",
+              "SteelBrushed",
+              "CardboardKraft",
+              "CardboardWhite",
+              "TissueAtlas",
+              "Tape"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.579,
+                0.0,
+                -0.4965
+              ],
+              "max": [
+                0.579,
+                1.4169,
+                0.5015
+              ]
+            }
+          },
+          "WrapFilm": {
+            "parent": "PalletTissue",
+            "path": "PalletTissue/WrapFilm",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 1570,
+            "vertices": 858,
+            "primitiveCount": 1,
+            "materials": [
+              "Film"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.5735,
+                0.146,
+                -0.4882
+              ],
+              "max": [
+                0.5737,
+                1.437,
+                0.504
+              ]
+            }
+          },
+          "PalletTissue": {
+            "parent": null,
+            "path": "PalletTissue",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "pallet_kraft": {
+      "file": "pallet_kraft.glb",
+      "description": "牛皮纸品托盘 · 牛皮纸箱 + 牛皮纸卷 / stretch-wrapped pallet load",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "托盘底面中心（bottom center），y=0；可 90° 旋转贴靠货架",
+      "root": "PalletKraft",
+      "contents": "牛皮纸箱 / 牛皮纸卷 + 透明拉伸缠绕膜",
+      "nodesOfInterest": {
+        "PalletKraft": "顶层空节点（底面中心）。",
+        "Load": "静态合并网格：木托盘、纸箱/纸卷、胶带、标签、钉头等（多材质槽，单网格节点）。可 InstancedMesh 化，按材质槽拆分为多个实例批。",
+        "WrapFilm": "透明拉伸缠绕膜（独立网格节点、材质 Film，alpha 混合、双面）；可隐藏以展示未包膜状态，或替换为自定义材质。"
+      },
+      "notes": [
+        "每个托盘仅 2 个 mesh 节点（Load、WrapFilm）；材质 primitive 数：tissue 7、kraft 8、roll 8（含 Film），InstancedMesh 时请按每个 primitive/material 拆分批次。",
+        "WrapFilm 使用 glTF alphaMode=BLEND、双面，半透明高光 + 法线褶皱；Three.js 中建议 material.transparent=true, depthWrite=false，并按需提高 envMapIntensity=1.0–1.4，或使用 transmission/clearcoat 增强。",
+        "托盘木纹、纸箱印刷、标签、薄膜法线/粗糙度均内嵌在 GLB 中；若做近景可开启各向异性过滤（renderer.capabilities.getMaxAnisotropy()）。",
+        "所有 pallet 变体的旋转对称方向沿 X（1.15 m 长边），可旋转 90° 摆放；原点在底面中心。"
+      ],
+      "measured": {
+        "bytes": 4438480,
+        "sizeMB": 4.23,
+        "triangles": 14642,
+        "vertices": 16588,
+        "meshCount": 2,
+        "meshDefinitions": 2,
+        "primitiveCount": 8,
+        "nodeCount": 3,
+        "materialCount": 8,
+        "textureCount": 11,
+        "imageCount": 11,
+        "materials": [
+          "Wood",
+          "SteelBrushed",
+          "CardboardKraft",
+          "KraftAtlas",
+          "Tape",
+          "KraftWrap",
+          "PaperCore",
+          "Film"
+        ],
+        "bbox": {
+          "min": [
+            -0.579,
+            0.0,
+            -0.5247
+          ],
+          "max": [
+            0.579,
+            1.4995,
+            0.541
+          ],
+          "size": [
+            1.158,
+            1.4995,
+            1.0657
+          ]
+        },
+        "nodes": {
+          "Load": {
+            "parent": "PalletKraft",
+            "path": "PalletKraft/Load",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 12768,
+            "vertices": 15450,
+            "primitiveCount": 7,
+            "materials": [
+              "Wood",
+              "SteelBrushed",
+              "CardboardKraft",
+              "KraftAtlas",
+              "Tape",
+              "KraftWrap",
+              "PaperCore"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.579,
+                0.0,
+                -0.512
+              ],
+              "max": [
+                0.579,
+                1.472,
+                0.512
+              ]
+            }
+          },
+          "WrapFilm": {
+            "parent": "PalletKraft",
+            "path": "PalletKraft/WrapFilm",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 1874,
+            "vertices": 1138,
+            "primitiveCount": 1,
+            "materials": [
+              "Film"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.5772,
+                0.148,
+                -0.5247
+              ],
+              "max": [
+                0.5771,
+                1.4995,
+                0.541
+              ]
+            }
+          },
+          "PalletKraft": {
+            "parent": null,
+            "path": "PalletKraft",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "pallet_roll": {
+      "file": "pallet_roll.glb",
+      "description": "卷纸托盘 · 大卷纸 / stretch-wrapped pallet load",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "托盘底面中心（bottom center），y=0；可 90° 旋转贴靠货架",
+      "root": "PalletRoll",
+      "contents": "4 卷立式大卷纸 + HENGAN 装饰/说明围带 + 透明拉伸缠绕膜",
+      "nodesOfInterest": {
+        "PalletRoll": "顶层空节点（底面中心）。",
+        "Load": "静态合并网格：木托盘、纸箱/纸卷、胶带、标签、钉头等（多材质槽，单网格节点）。可 InstancedMesh 化，按材质槽拆分为多个实例批。",
+        "WrapFilm": "透明拉伸缠绕膜（独立网格节点、材质 Film，alpha 混合、双面）；可隐藏以展示未包膜状态，或替换为自定义材质。"
+      },
+      "notes": [
+        "每个托盘仅 2 个 mesh 节点（Load、WrapFilm）；材质 primitive 数：tissue 7、kraft 8、roll 8（含 Film），InstancedMesh 时请按每个 primitive/material 拆分批次。",
+        "WrapFilm 使用 glTF alphaMode=BLEND、双面，半透明高光 + 法线褶皱；Three.js 中建议 material.transparent=true, depthWrite=false，并按需提高 envMapIntensity=1.0–1.4，或使用 transmission/clearcoat 增强。",
+        "托盘木纹、纸箱印刷、标签、薄膜法线/粗糙度均内嵌在 GLB 中；若做近景可开启各向异性过滤（renderer.capabilities.getMaxAnisotropy()）。",
+        "所有 pallet 变体的旋转对称方向沿 X（1.15 m 长边），可旋转 90° 摆放；原点在底面中心。"
+      ],
+      "measured": {
+        "bytes": 3914796,
+        "sizeMB": 3.73,
+        "triangles": 13650,
+        "vertices": 15334,
+        "meshCount": 2,
+        "meshDefinitions": 2,
+        "primitiveCount": 8,
+        "nodeCount": 3,
+        "materialCount": 8,
+        "textureCount": 12,
+        "imageCount": 12,
+        "materials": [
+          "Wood",
+          "SteelBrushed",
+          "CardboardKraft",
+          "RollPaper",
+          "RollBand",
+          "PaperCore",
+          "Tape",
+          "Film"
+        ],
+        "bbox": {
+          "min": [
+            -0.579,
+            0.0,
+            -0.4965
+          ],
+          "max": [
+            0.579,
+            1.408,
+            0.508
+          ],
+          "size": [
+            1.158,
+            1.408,
+            1.0045
+          ]
+        },
+        "nodes": {
+          "Load": {
+            "parent": "PalletRoll",
+            "path": "PalletRoll/Load",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 12336,
+            "vertices": 14608,
+            "primitiveCount": 7,
+            "materials": [
+              "Wood",
+              "SteelBrushed",
+              "CardboardKraft",
+              "RollPaper",
+              "RollBand",
+              "PaperCore",
+              "Tape"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.579,
+                0.0,
+                -0.4965
+              ],
+              "max": [
+                0.579,
+                1.408,
+                0.5015
+              ]
+            }
+          },
+          "WrapFilm": {
+            "parent": "PalletRoll",
+            "path": "PalletRoll/WrapFilm",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 1314,
+            "vertices": 726,
+            "primitiveCount": 1,
+            "materials": [
+              "Film"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.5013,
+                0.148,
+                -0.4925
+              ],
+              "max": [
+                0.503,
+                1.4055,
+                0.508
+              ]
+            }
+          },
+          "PalletRoll": {
+            "parent": null,
+            "path": "PalletRoll",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "control_cabinet": {
+      "file": "control_cabinet.glb",
+      "description": "CP-03 智能立库现场控制柜 / local control cabinet (optional asset)",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "底面中心（地面），y=0；正面朝 +X（HMI 侧）",
+      "forwardAxis": "+X",
+      "root": "CabinetRoot",
+      "notes": [
+        "约 1.08 m 宽（Y）× 0.91 m 深（X，含门把/侧把手与后部电缆）× 2.12 m 高（Y，含屋顶电缆接头）；落地安装，正面朝 +X。",
+        "节点：CabinetRoot（空）→ CabinetBody（静态合并网格）+ HMI（独立屏幕平面 Mesh，材质 HMI，可替换为动态 CanvasTexture）；2 个 mesh 节点；22 primitives / 22 材质（含多块铭牌/警示牌）；可选资产，未按实例化优化。"
+      ],
+      "measured": {
+        "bytes": 1709656,
+        "sizeMB": 1.63,
+        "triangles": 12786,
+        "vertices": 14032,
+        "meshCount": 2,
+        "meshDefinitions": 2,
+        "primitiveCount": 22,
+        "nodeCount": 3,
+        "materialCount": 22,
+        "textureCount": 19,
+        "imageCount": 13,
+        "materials": [
+          "PaintGraphite",
+          "DarkSteel",
+          "SteelBrushed",
+          "PaintLightGray",
+          "Galvanized",
+          "PlasticBlack",
+          "Chrome",
+          "BrandAGV",
+          "LedGreen",
+          "BeaconAmber",
+          "LedBlue",
+          "PlasticWhite",
+          "EStopYellow",
+          "EStopRed",
+          "PlasticGray",
+          "PlateCabinet",
+          "PaintYellow",
+          "WarnElectric",
+          "WarnMech",
+          "PaintOrange",
+          "RubberBlack",
+          "HMI"
+        ],
+        "bbox": {
+          "min": [
+            -0.5426,
+            -0.0056,
+            -0.5381
+          ],
+          "max": [
+            0.368,
+            2.1159,
+            0.5425
+          ],
+          "size": [
+            0.9106,
+            2.1215,
+            1.0806
+          ]
+        },
+        "nodes": {
+          "CabinetBody": {
+            "parent": "CabinetRoot",
+            "path": "CabinetRoot/CabinetBody",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 12784,
+            "vertices": 14028,
+            "primitiveCount": 21,
+            "materials": [
+              "PaintGraphite",
+              "DarkSteel",
+              "SteelBrushed",
+              "PaintLightGray",
+              "Galvanized",
+              "PlasticBlack",
+              "Chrome",
+              "BrandAGV",
+              "LedGreen",
+              "BeaconAmber",
+              "LedBlue",
+              "PlasticWhite",
+              "EStopYellow",
+              "EStopRed",
+              "PlasticGray",
+              "PlateCabinet",
+              "PaintYellow",
+              "WarnElectric",
+              "WarnMech",
+              "PaintOrange",
+              "RubberBlack"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.5426,
+                -0.0056,
+                -0.5381
+              ],
+              "max": [
+                0.368,
+                2.1159,
+                0.5425
+              ]
+            }
+          },
+          "HMI": {
+            "parent": "CabinetRoot",
+            "path": "CabinetRoot/HMI",
+            "type": "mesh",
+            "worldPosition": [
+              0.3455,
+              1.475,
+              0.0
+            ],
+            "localTranslation": [
+              0.3455,
+              1.475,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 2,
+            "vertices": 4,
+            "primitiveCount": 1,
+            "materials": [
+              "HMI"
+            ],
+            "bboxWorld": {
+              "min": [
+                0.3455,
+                1.341,
+                -0.215
+              ],
+              "max": [
+                0.3455,
+                1.609,
+                0.215
+              ]
+            }
+          },
+          "CabinetRoot": {
+            "parent": null,
+            "path": "CabinetRoot",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "hmi_pedestal": {
+      "file": "hmi_pedestal.glb",
+      "description": "HMI-P02 工位操作终端 / stainless HMI pedestal (optional asset)",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "底座地面中心，y=0；屏幕正面朝 +X",
+      "forwardAxis": "+X",
+      "root": "HMIRoot",
+      "notes": [
+        "约 0.60 m 宽（Z）× 0.64 m 深（X）× 1.55 m 高（Y）；正面朝 +X，底面中心为原点；1.2 cm 厚钢底板 + 4 颗地脚螺栓。",
+        "节点：HMIRoot（空）→ HMIBody（静态合并）+ HMI（独立屏幕 Mesh，材质 HMI）；约 18 primitives / 18 材质。",
+        "不锈钢方管立柱 + 倾斜 15″ HMI + 3 按钮 + 旋钮 + 急停 + 读卡器 + 推手；HMI 节点局部带 −0.34 rad 的 Y 轴俯仰旋转。"
+      ],
+      "measured": {
+        "bytes": 1226944,
+        "sizeMB": 1.17,
+        "triangles": 7872,
+        "vertices": 8191,
+        "meshCount": 2,
+        "meshDefinitions": 2,
+        "primitiveCount": 18,
+        "nodeCount": 3,
+        "materialCount": 18,
+        "textureCount": 15,
+        "imageCount": 10,
+        "materials": [
+          "HMI",
+          "DarkSteel",
+          "PaintGraphite",
+          "SteelBrushed",
+          "PaintOrange",
+          "Galvanized",
+          "Chrome",
+          "RubberBlack",
+          "PaintLightGray",
+          "PlasticBlack",
+          "BrandAGV",
+          "LedGreen",
+          "LedBlue",
+          "BeaconAmber",
+          "EStopYellow",
+          "EStopRed",
+          "SensorGlass",
+          "WarnElectric"
+        ],
+        "bbox": {
+          "min": [
+            -0.28,
+            -0.0045,
+            -0.321
+          ],
+          "max": [
+            0.3225,
+            1.5429,
+            0.321
+          ],
+          "size": [
+            0.6025,
+            1.5474,
+            0.642
+          ]
+        },
+        "nodes": {
+          "HMI": {
+            "parent": "HMIRoot",
+            "path": "HMIRoot/HMI",
+            "type": "mesh",
+            "worldPosition": [
+              0.1105,
+              1.3023,
+              0.0
+            ],
+            "localTranslation": [
+              0.1105,
+              1.3023,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.16918,
+              0.98558
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 2,
+            "vertices": 4,
+            "primitiveCount": 1,
+            "materials": [
+              "HMI"
+            ],
+            "bboxWorld": {
+              "min": [
+                0.0642,
+                1.1712,
+                -0.2375
+              ],
+              "max": [
+                0.1569,
+                1.4333,
+                0.2375
+              ]
+            }
+          },
+          "HMIBody": {
+            "parent": "HMIRoot",
+            "path": "HMIRoot/HMIBody",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 7870,
+            "vertices": 8187,
+            "primitiveCount": 17,
+            "materials": [
+              "DarkSteel",
+              "PaintGraphite",
+              "SteelBrushed",
+              "PaintOrange",
+              "Galvanized",
+              "Chrome",
+              "RubberBlack",
+              "PaintLightGray",
+              "PlasticBlack",
+              "BrandAGV",
+              "LedGreen",
+              "LedBlue",
+              "BeaconAmber",
+              "EStopYellow",
+              "EStopRed",
+              "SensorGlass",
+              "WarnElectric"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.28,
+                -0.0045,
+                -0.321
+              ],
+              "max": [
+                0.3225,
+                1.5429,
+                0.321
+              ]
+            }
+          },
+          "HMIRoot": {
+            "parent": null,
+            "path": "HMIRoot",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    }
+  }
+}

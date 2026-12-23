@@ -1,0 +1,250 @@
+import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Bot, Boxes, ChevronRight, Container, GitBranch, Layers3, PackageCheck, Radio, ShieldCheck, Truck, Waypoints } from 'lucide-react';
+import { useAppStore } from '@/lib/store';
+import { useNow } from '@/lib/hooks';
+import { elapsedSince, fmtInt, fmtPct, fmtShortDuration } from '@/lib/format';
+import { SITE_LAYOUT } from '@/three/WarehouseScene';
+import type { FloorId } from '@shared/protocol';
+
+const FLOOR_ORDER: FloorId[] = ['1F', '2F', '3F'];
+const FLOOR_SHORT: Record<FloorId, string> = {
+  '1F': '出库与缓存层',
+  '2F': '拣选与缠膜层',
+  '3F': '入库与码垛层',
+};
+const layoutStats = SITE_LAYOUT.stats as { agvsByFloor?: Record<string, number>; conveyorsByFloor?: Record<string, number> };
+
+export function LeftRail() {
+  const now = useNow(1000);
+  const site = useAppStore((s) => s.site);
+  const alarms = useAppStore((s) => s.alarms);
+  const metrics = useAppStore((s) => s.metrics);
+  const floorFilter = useAppStore((s) => s.floorFilter);
+  const wsStatus = useAppStore((s) => s.wsStatus);
+  const goFloor = useAppStore((s) => s.goFloor);
+  const setOverlay = useAppStore((s) => s.setOverlay);
+  const devices = useAppStore((s) => s.devices);
+
+  const active = alarms.filter((a) => a.status === 'active' || a.status === 'acknowledged');
+  const activeOnFloor = (f: FloorId | 'all') => (f === 'all' ? active.length : active.filter((a) => a.floor === f).length);
+
+  const s = metrics?.site;
+  const l = metrics?.link;
+  const stored = s?.palletsStored;
+  const totalPos = s?.positionsTotal ?? 21600;
+  const pct = s?.occupancyPct ?? (stored != null ? (stored / totalPos) * 100 : 0);
+  const R = 26;
+  const C = 2 * Math.PI * R;
+
+  const fleet = [
+    {
+      key: 'stacker', label: '堆垛机', en: 'STACKERS', icon: <Boxes size={15} />,
+      total: 12, active: s?.craneRunning, unit: '台',
+      note: '双立柱 4 · 单立柱 8',
+    },
+    {
+      key: 'agv', label: 'AGV 编队', en: 'FLEET', icon: <Truck size={15} />,
+      total: 146, active: s?.agvActive, unit: '台',
+      note: '顶升 97 · 搬运 49',
+    },
+    {
+      key: 'arm', label: '码垛机械臂', en: 'ROBOTS', icon: <Bot size={15} />,
+      total: 8, active: s?.armWorking, unit: '台',
+      note: '3F 后道码垛工段',
+    },
+    {
+      key: 'conveyor', label: '输送线', en: 'CONVEYORS', icon: <Waypoints size={15} />,
+      total: 740, active: s?.conveyorRunning, unit: '段',
+      note: '1F / 2F / 3F 三层贯通',
+    },
+  ];
+
+  const floorsMeta: Record<FloorId, string> = {
+    '1F': `${layoutStats.agvsByFloor?.['1F'] ?? 56} AGV · ${layoutStats.conveyorsByFloor?.['1F'] ?? 282} 输送段`,
+    '2F': `${layoutStats.agvsByFloor?.['2F'] ?? 33} AGV · ${layoutStats.conveyorsByFloor?.['2F'] ?? 273} 输送段`,
+    '3F': `${layoutStats.agvsByFloor?.['3F'] ?? 57} AGV · ${layoutStats.conveyorsByFloor?.['3F'] ?? 185} 输送段 · 8 机械臂`,
+  };
+
+  return (
+    <aside className="left-rail" aria-label="库区与设备总览">
+      <section className="glass-card floor-card">
+        <div className="eyebrow-row">
+          <span className="eyebrow">
+            空间视图 <i>SPACE</i>
+          </span>
+          <span className="eyebrow-meta">3 LEVELS · 12 AISLES</span>
+        </div>
+        <div className="floor-list">
+          <button className={`floor-row floor-row--all ${floorFilter === 'all' ? 'is-active' : ''}`} onClick={() => goFloor('all')}>
+            <span className="floor-row__code">ALL</span>
+            <span className="floor-row__copy">
+              <b>全楼剖视</b>
+              <small>1F—3F · 0 / +6 / +12 m</small>
+            </span>
+            <span className="floor-row__tail">
+              {activeOnFloor('all') > 0 ? <span className="alarm-count">{activeOnFloor('all')}</span> : <Layers3 size={15} />}
+            </span>
+          </button>
+          {FLOOR_ORDER.map((f) => {
+            const fm = site?.floors.find((x) => x.id === f);
+            return (
+              <button key={f} className={`floor-row ${floorFilter === f ? 'is-active' : ''}`} onClick={() => goFloor(f)}>
+                <span className="floor-row__code">{f}</span>
+                <span className="floor-row__copy">
+                  <b>{fm?.name ?? FLOOR_SHORT[f]}</b>
+                  <small>{floorsMeta[f]}</small>
+                </span>
+                <span className="floor-row__tail">
+                  {activeOnFloor(f) > 0 ? <span className="alarm-count">{activeOnFloor(f)}</span> : <span className="floor-row__ok" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="fleet-note" title={`运行/活跃数为已接入 ${devices.length} 台样本统计；场景共 146 AGV、12 堆垛机、8 机械臂、740 输送段；其余为 CAD 布局中未接入告警/遥测的 AGV 与输送段。`}>
+          统计基于已接入 {devices.length} 台样本 · 场景 146 AGV / 740 段
+        </div>
+      </section>
+
+      <section className="glass-card ops-card">
+        <div className="eyebrow-row">
+          <span className="eyebrow">
+            库区脉搏 <i>OPERATIONS</i>
+          </span>
+          <span className="eyebrow-meta live-meta">
+            <span className="tiny-dot" /> 实时
+          </span>
+        </div>
+        <div className="ops-main">
+          <div className="ops-big">
+            <span className="ops-big__num">{stored != null ? fmtInt(stored) : '—'}</span>
+            <span className="ops-big__label">在库托盘 / PALLETS IN STOCK</span>
+            <span className="ops-big__sub">
+              规划货位 {fmtInt(totalPos)} · 双深货架 · 9 层
+            </span>
+          </div>
+          <div className="ops-ring" role="img" aria-label={`库位使用率 ${pct.toFixed(1)}%`}>
+            <svg width="74" height="74" viewBox="0 0 74 74">
+              <defs>
+                <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#FFD08A" />
+                  <stop offset="1" stopColor="#E99631" />
+                </linearGradient>
+              </defs>
+              <circle cx="37" cy="37" r={R} stroke="rgba(255,255,255,.09)" strokeWidth="4.5" fill="none" />
+              <circle
+                cx="37"
+                cy="37"
+                r={R}
+                stroke="url(#ringGrad)"
+                strokeWidth="4.5"
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray={C}
+                strokeDashoffset={C * (1 - Math.max(0, Math.min(100, pct)) / 100)}
+                transform="rotate(-90 37 37)"
+                style={{ transition: 'stroke-dashoffset 900ms cubic-bezier(.2,.7,.2,1)' }}
+              />
+            </svg>
+            <div className="ops-ring__center">
+              <b>{pct ? fmtPct(pct, 1) : '—'}</b>
+              <small>使用率</small>
+            </div>
+          </div>
+        </div>
+        <div className="ops-grid">
+          <div className="ops-cell">
+            <span className="ops-cell__label">
+              <ArrowDownToLine size={12} /> 今日入库
+            </span>
+            <span className="ops-cell__value">
+              {s?.inboundToday != null ? fmtInt(s.inboundToday) : '—'}
+              <small>托</small>
+            </span>
+          </div>
+          <div className="ops-cell">
+            <span className="ops-cell__label">
+              <ArrowUpFromLine size={12} /> 今日出库
+            </span>
+            <span className="ops-cell__value">
+              {s?.outboundToday != null ? fmtInt(s.outboundToday) : '—'}
+              <small>托</small>
+            </span>
+          </div>
+          <div className="ops-cell">
+            <span className="ops-cell__label">
+              <GitBranch size={12} /> 小时吞吐
+            </span>
+            <span className="ops-cell__value">
+              {s?.throughputPerHour != null ? fmtInt(s.throughputPerHour) : '—'}
+              <small>托/h</small>
+            </span>
+          </div>
+          <div className="ops-cell">
+            <span className="ops-cell__label">
+              <ShieldCheck size={12} /> 无告警时长
+            </span>
+            <span className="ops-cell__value ops-cell__value--text">
+              {s?.alarmFreeMinutes != null ? fmtShortDuration(s.alarmFreeMinutes * 60) : '—'}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="glass-card fleet-card">
+        <div className="eyebrow-row">
+          <span className="eyebrow">
+            设备编队 <i>FLEET</i>
+          </span>
+          <span className="eyebrow-meta">LIVE STATUS</span>
+        </div>
+        <div className="fleet-list">
+          {fleet.map((f) => {
+            const ratio = f.active != null && f.total ? Math.max(0.04, Math.min(1, f.active / f.total)) : 0;
+            return (
+              <div className="fleet-row" key={f.key}>
+                <span className={`fleet-icon fleet-icon--${f.key}`}>{f.icon}</span>
+                <div className="fleet-main">
+                  <div className="fleet-main__top">
+                    <b>{f.label}</b>
+                    <span className="fleet-en">{f.en}</span>
+                  </div>
+                  <div className="fleet-bar">
+                    <span style={{ width: `${ratio * 100}%` }} />
+                  </div>
+                </div>
+                <div className="fleet-num">
+                  <b>{f.active != null ? fmtInt(f.active) : '—'}</b>
+                  <span>/ {fmtInt(f.total)} {f.unit}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <button className={`link-strip ${wsStatus === 'live' ? 'is-live' : 'is-warn'}`} onClick={() => setOverlay('link')}>
+        <span className="link-strip__icon">
+          <Radio size={16} />
+          <span className="link-strip__ping" />
+        </span>
+        <span className="link-strip__main">
+          <b>{wsStatus === 'live' ? '事件驱动链路 · 实时推送' : wsStatus === 'reconnecting' ? '链路重连中 · 续传 lastSeq' : '链路接入中'}</b>
+          <small>
+            {l ? `seq ${fmtInt(l.lastSeq)} · 去重 ${fmtInt(l.duplicatesDropped)} · Outbox at-least-once` : 'WebSocket · 无轮询 · 断线续传'}
+          </small>
+        </span>
+        <ChevronRight size={16} className="link-strip__arrow" />
+      </button>
+
+      <div className="rail-footnote">
+        <span className="tiny-dot" /> 现场时间 {now ? new Date(now).toLocaleTimeString('zh-CN', { hour12: false }) : '--:--:--'}
+        <span className="rail-footnote__sep" />
+        <span>数据更新 {elapsedSince(metrics?.link.lastEventAt ?? null, now) === '—' ? '—' : '刚刚'}</span>
+      </div>
+    </aside>
+  );
+}
+
+void Container;
+void PackageCheck;
+void ArrowRight;

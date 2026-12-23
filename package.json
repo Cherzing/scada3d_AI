@@ -1,0 +1,62 @@
+{
+  "name": "hengan-paperflow-twin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "恒安纸业重庆三期 · 3D-SCADA 数字孪生与事件驱动告警平台",
+  "scripts": {
+    "dev": "concurrently -k -n SERVER,WEB -c cyan,green \"tsx watch server/index.ts\" \"vite\"",
+    "dev:server": "tsx watch server/index.ts",
+    "dev:web": "vite",
+    "build": "node scripts/build.mjs",
+    "build:web": "vite build",
+    "build:server": "node scripts/build.mjs",
+    "start": "node server/dist/index.js",
+    "gateway": "tsx gateway/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
+    "test:server": "tsx --test server/tests/*.test.ts",
+    "test:wcs": "node --test scripts/wcs-bridge-map.test.mjs",
+    "test:wcs:e2e": "node scripts/wcs-bridge-smoke.mjs",
+    "wcs:bridge": "node scripts/wcs-rmq-bridge.mjs",
+    "test:e2e": "node scripts/e2e-ui.mjs",
+    "shots": "node scripts/final-renders.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.2.8",
+    "@fontsource-variable/manrope": "^5.2.8",
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
+    "@fontsource/barlow-condensed": "^5.2.8",
+    "amqplib": "^0.10.9",
+    "clsx": "^2.1.1",
+    "express": "^5.1.0",
+    "ioredis": "^5.8.1",
+    "lucide-react": "^0.545.0",
+    "mqtt": "^5.14.1",
+    "nodes7": "^0.3.18",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "^0.183.2",
+    "ws": "^8.18.3",
+    "yaml": "^2.8.1",
+    "zod": "^4.1.12",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.9.1",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@types/three": "^0.184.1",
+    "@types/ws": "^8.18.1",
+    "@vitejs/plugin-react": "^5.1.0",
+    "concurrently": "^9.2.1",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.58.2",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "results": [
+    {
+      "name": "WS live after scene ready",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "demo scenario listed",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "UL03 alarm raised via pipeline",
+      "ok": true,
+      "extra": "86cbc770-4a49-4938-a5f7-9b89e1645968"
+    },
+    {
+      "name": "device panel opened on locate",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "camera intent focused device",
+      "ok": true,
+      "extra": "UL03"
+    },
+    {
+      "name": "alarm markers rendered",
+      "ok": true,
+      "extra": "pins=3"
+    },
+    {
+      "name": "device panel shows telemetry",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "ack updates status",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "manual clear sets cleared",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "floor filter 2F",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "preset inbound sets 3F",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "orbit changed camera",
+      "ok": true,
+      "extra": "{\"position\":[-12.354925771827617,19.177435259854374,87.45576694720107],\"target\":[14,8.2,30],\"fov\":44}"
+    },
+    {
+      "name": "alarm center visible",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "select from registry opens device panel",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "link panel visible",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "duplicate dropped counter increased",
+      "ok": true,
+      "extra": "2 -> 3"
+    },
+    {
+      "name": "link paused",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "link resumed",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "WS reconnect restores live status",
+      "ok": true,
+      "extra": "{\"ws\":\"live\",\"seq\":10877,\"replay\":\"实时链路WS · PUSH\"}"
+    },
+    {
+      "name": "WS reconnect continues event flow",
+      "ok": true,
+      "extra": "10867 -> 10882"
+    }
+  ],
+  "logs": [],
+  "at": "2026-12-22T09:58:08.049Z"
+}

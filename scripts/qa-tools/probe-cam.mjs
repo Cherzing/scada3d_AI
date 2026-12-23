@@ -1,0 +1,28 @@
+import { chromium } from 'playwright';
+import path from 'node:path';
+const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const browser = await chromium.launch({ executablePath: edge, headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--disable-gpu-sandbox', '--hide-scrollbars'] });
+const page = await browser.newPage({ viewport: { width: 1500, height: 940 }, deviceScaleFactor: 1 });
+await page.goto('http://127.0.0.1:8787/?post=off&ao=off', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await page.waitForSelector('.boot-screen', { state: 'detached', timeout: 180000 });
+await page.waitForFunction(() => window.__twinnStore?.getState().wsStatus === 'live', null, { timeout: 30000 });
+await page.waitForTimeout(1500);
+const cam0 = await page.evaluate(() => window.__twinDebug.getCamera());
+console.log('cam0', JSON.stringify(cam0));
+await page.evaluate(() => window.__twinnStore.getState().selectDevice('UL01'));
+await page.waitForTimeout(2800);
+const cam1 = await page.evaluate(() => window.__twinDebug.getCamera());
+console.log('cam after selectDevice', JSON.stringify(cam1));
+const anchor = await page.evaluate(() => {
+  const tel = window.__twinnStore.getState().telemetry?.cranes?.find((c) => c.id === 'UL01');
+  return tel;
+});
+console.log('telemetry', JSON.stringify(anchor));
+await page.evaluate(() => window.__twinDebug.setUiVisible(false));
+await page.screenshot({ path: path.resolve('../.preview/probe-select.png') });
+const x = anchor?.x ?? 48, z = anchor?.z ?? 67.06;
+await page.evaluate(([x, z]) => window.__twinDebug.setCamera([x - 31, 14.6, z + 1.4], [x, 8.8, z], 40), [x, z]);
+await page.waitForTimeout(1600);
+await page.screenshot({ path: path.resolve('../.preview/probe-manual.png') });
+console.log('manual cam', JSON.stringify(await page.evaluate(() => window.__twinDebug.getCamera())));
+await browser.close();

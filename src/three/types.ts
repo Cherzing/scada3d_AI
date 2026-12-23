@@ -1,0 +1,168 @@
+import type { FloorId } from '@shared/protocol';
+
+export interface RackRow {
+  id: string;
+  side: 'N' | 'S';
+  x0: number;
+  x1: number;
+  z: number;
+  bayCount: number;
+  levels: number;
+  depth: number;
+  baseY: number;
+  levelH: number;
+  beamH: number;
+  aisle: number;
+  centreZ: number;
+}
+
+export interface Aisle {
+  id: string;
+  no: number;
+  craneId: string;
+  centerZ: number;
+  x0: number;
+  x1: number;
+  rows: { id: string; side: string; x0: number; x1: number; z: number }[];
+}
+
+export interface Crane {
+  id: string;
+  aisle: number;
+  kind: 'single' | 'dual';
+  z: number;
+  x: number;
+  x0: number;
+  x1: number;
+  height: number;
+  mastHeight: number;
+}
+
+export interface Conveyor {
+  id: string;
+  floor: FloorId;
+  x: number;
+  z: number;
+  y: number;
+  length: number;
+  width: number;
+  yaw: number;
+  kind: 'chain' | 'roller';
+  deckHeight: number;
+  zone: string;
+}
+
+export interface Agv {
+  id: string;
+  kind: 'lift' | 'mover';
+  floor: FloorId;
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+  zone: string;
+}
+
+export interface Arm {
+  id: string;
+  floor: FloorId;
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+}
+
+export interface Wrapper {
+  id: string;
+  floor: FloorId;
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+}
+
+export interface Lift {
+  id: string;
+  x: number;
+  z: number;
+  y: number;
+  top: number;
+  yaw: number;
+}
+
+export interface Fence {
+  id: string;
+  floor: FloorId;
+  x: number;
+  z: number;
+  yaw: number;
+  length: number;
+  height: number;
+}
+
+export interface ControlCase {
+  id: string;
+  floor: FloorId;
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+export interface Deck {
+  id: string;
+  floor: FloorId;
+  y: number;
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+export interface FloorLabel {
+  id: string;
+  text: string;
+  floor: FloorId;
+  x: number;
+  z: number;
+  yaw: number;
+  tone: string;
+  size: number;
+}
+
+export interface SiteLayout {
+  meta: Record<string, unknown>;
+  site: {
+    bounds: { x0: number; x1: number; z0: number; z1: number };
+    levels: number[];
+    roof: { west: number; east: number };
+    rack: { x0: number; x1: number; bayCount: number; levels: number; depth: number; baseY: number; levelH: number; beamH: number };
+  };
+  aisles: Aisle[];
+  racks: RackRow[];
+  cranes: Crane[];
+  rails: { id: string; aisle: number; z: number; x0: number; x1: number; y: number; gantryY: number }[];
+  lifts: Lift[];
+  conveyors: Conveyor[];
+  agvs: Agv[];
+  arms: Arm[];
+  wrappers: Wrapper[];
+  fences: Fence[];
+  controlCases: ControlCase[];
+  structure: {
+    westHall: { x0: number; x1: number; z0: number; z1: number; ground: number; roof: number };
+    eastHall: { x0: number; x1: number; z0: number; z1: number; ground: number; roof: number };
+    slabs: { level: string; y: number; x0: number; x1: number; z0: number; z1: number }[];
+    decks: Deck[];
+    columnGrid: { x: number[]; z: number[] };
+  };
+  floorLabels: FloorLabel[];
+  zones: { id: string; label: string; floor: string; x0: number; x1: number; z0: number; z1: number; tone: string }[];
+  stats: Record<string, unknown>;
+}
+
+export interface DeviceAnchor {
+  position: [number, number, number];
+  radius: number;
+  topY: number;
+  floor: FloorId | 'ALL';
+}

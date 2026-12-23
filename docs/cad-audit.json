@@ -1,0 +1,72 @@
+{
+  "generatedAt": "2026-12-22T04:47:41.195Z",
+  "dwg": "D:\\Work\\Program\\01_git_project\\tutorial\\AGV\\重庆恒安编号图纸.dwg",
+  "dwgVersion": "AC1032 (AutoCAD 2018)",
+  "dwgObjectsParsed": 2051985,
+  "entitiesParsed": {
+    "LINE": 1463633,
+    "ARC": 186306,
+    "SPLINE": 124507,
+    "CIRCLE": 58845,
+    "LWPOLYLINE": 46451,
+    "ELLIPSE": 30340,
+    "INSERT": 29688,
+    "POINT": 13554,
+    "MTEXT": 7252,
+    "TEXT": 4563
+  },
+  "warehouseLayers": {
+    "0立库设备": 2144,
+    "TUSK--设备": 10590,
+    "TUSK--AGV路线": 706,
+    "TUSK--托盘": 450,
+    "TUSK--区域规划": 118,
+    "原点侧设备": 16,
+    "库设备": 13,
+    "ROBO-设备": 2
+  },
+  "extractedLabels": [
+    "成品出库口",
+    "空托盘入库口",
+    "拣货区域",
+    "空托盘跺",
+    "实托盘",
+    "上层1分3"
+  ],
+  "layoutStats": {
+    "aisles": 12,
+    "rackRows": 24,
+    "rackBays": 1200,
+    "positions": 21600,
+    "cranes": 12,
+    "singleMast": 8,
+    "dualMast": 4,
+    "conveyors": 740,
+    "conveyorsByFloor": {
+      "1F": 282,
+      "2F": 273,
+      "3F": 185
+    },
+    "agvs": 146,
+    "agvsByFloor": {
+      "1F": 56,
+      "2F": 33,
+      "3F": 57
+    },
+    "arms": 8,
+    "lifts": 2,
+    "wrappers": 3,
+    "fences": 81,
+    "controlCases": 12,
+    "bounds": {
+      "x": [
+        -38.35,
+        218
+      ],
+      "z": [
+        -98,
+        78
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# 可选：WCS → 3D Twin 的 RabbitMQ 桥接
+# 现场既有 hengan_cq_wcs_backend 的队列：WEB_SCADA_ALARM_SINGLE_Q
+# （ExceptionRabbitMqConsumer 当前是 observe 模式，只打日志并 ack）
+#
+# 启动：npm run wcs:bridge
+# 联调：npm run wcs:bridge -- --once
+# 只测映射：npm run wcs:bridge -- --self-test
+# 环境变量可覆盖：RABBITMQ_URL / WCS_ALARM_QUEUE / TWIN_URL / EDGE_TOKEN
+# ─────────────────────────────────────────────────────────────────────────────
+rabbit:
+  # 现场 RabbitMQ 地址/凭据；默认本机 guest（仅用于本地联调）
+  url: amqp://guest:guest@127.0.0.1:5672/
+  # WCS 的 direct exchange / routing key（RabbitmqModuleConfig：directExchangeName="koms"）
+  exchange: koms
+  routingKey: WEB_SCADA_ALARM_SINGLE_KEY
+  # 独立队列：不与 WCS 的 ExceptionRabbitMqConsumer 争抢同一队列；
+  # 若你希望直接复用现有队列，把 bind 设为 false 并把 queue 改成 WEB_SCADA_ALARM_SINGLE_Q。
+  queue: WEB_SCADA_ALARM_TWIN_Q
+  bind: true
+  prefetch: 20
+
+twin:
+  baseUrl: http://127.0.0.1:8787
+  # 必须与 config/pipeline.yaml → source.edgeToken 完全一致
+  edgeToken: ha-edge-2026-7Qm4v9K2xT8pL3nR6wZ1sB5cD0fG8hJ2
+  # 必须是在 /api/ingest/events 的允许值内；桥接走 HTTP，因此用 http
+  source: http
+
+# WCS 消息字段名未知时，用这里配置候选字段（按顺序取第一个存在的值）。
+# 如果现场消息样例字段不同，只需要改这里，不用改代码。
+mapping:
+  deviceId: [deviceId, deviceCode, equipCode, equipmentCode, deviceNo, eqpCode, eqpNo]
+  code: [alarmCode, alarmCodeValue, code, alarmType, alarmNo, alarmId]
+  active: [active, alarmFlag, isAlarm, status, state]
+  eventId: [eventId, uuid, id, alarmId]
+  sourceTs: [sourceTs, alarmTime, timestamp, createTime, ts, occurTime]
+  deviceType: [deviceType, type]
+  floor: [floor, floorNo]

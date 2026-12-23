@@ -1,0 +1,2727 @@
+# =============================================================================
+#  恒安纸业 · 重庆三期 | 设备与告警字典
+# -----------------------------------------------------------------------------
+#  ★ 用户只需维护本文件即可接入现场设备：
+#    1. devices[].id        设备唯一编码（与 PLC 点位 / AGV 编号 / 场景节点一致）
+#    2. devices[].sceneNode 对应三维场景中的模型编号（省略时使用 id）
+#    3. devices[].profile   引用下方 alarmProfiles 的告警字典
+#    4. devices[].plc       对应 plcs.yaml 中的 PLC 编号（S7 边缘网关使用）
+#  ★ 保存后执行 POST /api/admin/reload（或界面「配置重载」）即可热更新，无需重启。
+#  ★ 本文件预置了由 CAD 提取的设备清单（12 台堆垛机、8 台机械臂、7 条输送线、
+#    3 台缠膜机、2 台提升机与 22 台 AGV 示例）；其余 AGV 可按同样格式追加。
+# =============================================================================
+version: 1
+
+# 告警字典：同一 type 的设备默认复用同名 profile。
+# code 必须全局唯一（同一设备同一时刻只保留一个活跃实例；状态码变化视为新事件）。
+# 堆垛机：stacker=单工位码 1–128，stacker_dual=双工位码 1001–1128；
+# 来源：重庆恒安堆垛机故障代码及文本映射表.xlsx（UL01-04/09-12 单工位，UL05-08 双工位）。
+alarmProfiles:
+  # 来源：重庆恒安堆垛机故障代码及文本映射表.xlsx（单工位 1–128）
+  stacker:
+    - code: '1'
+      label: '控制柜急停'
+      severity: critical
+      advice: '检查控制柜/按钮盒急停回路与安全继电器，确认现场无人员后复位。'
+    - code: '2'
+      label: '按钮盒急停或网络中断'
+      severity: critical
+      advice: '检查控制柜/按钮盒急停回路与安全继电器，确认现场无人员后复位。'
+    - code: '3'
+      label: '安全销拔出或网络中断'
+      severity: critical
+      advice: '检查安全销是否拔出及网络连接，确认人员撤离、安全销复位后重启。'
+    - code: '4'
+      label: '上限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '5'
+      label: '下限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '6'
+      label: '前限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '7'
+      label: '后限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '8'
+      label: '上软限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '9'
+      label: '下软限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '10'
+      label: '前软限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '11'
+      label: '后软限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '12'
+      label: '溜车'
+      severity: critical
+      advice: '检查编码器、变频器参数与抱闸，排除机械卡阻/溜车后复位。'
+    - code: '13'
+      label: '左松绳'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '14'
+      label: '右松绳'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '15'
+      label: '行走过速'
+      severity: critical
+      advice: '检查编码器、变频器参数与抱闸，排除机械卡阻/溜车后复位。'
+    - code: '16'
+      label: '升降过速'
+      severity: critical
+      advice: '检查编码器、变频器参数与抱闸，排除机械卡阻/溜车后复位。'
+    - code: '17'
+      label: '列定位超时'
+      severity: critical
+      advice: '检查激光测距、定位标记与行走机构，重新定位并核对偏差。'
+    - code: '18'
+      label: '层定位超时'
+      severity: critical
+      advice: '检查激光测距、定位标记与行走机构，重新定位并核对偏差。'
+    - code: '19'
+      label: '高低位切换超时'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '20'
+      label: '短叉出叉超时'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '21'
+      label: '短叉收叉超时'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '22'
+      label: '长叉出叉超时'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '23'
+      label: '长叉收叉超时'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '24'
+      label: '交互信号超时'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '25'
+      label: '取货时托盘码校验不一致'
+      severity: warning
+      advice: '核对目标货位/托盘状态，检查货叉与光电，排除卡阻后复位。'
+    - code: '26'
+      label: 'Static_3'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '27'
+      label: 'Static_4'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '28'
+      label: '取货超时'
+      severity: critical
+      advice: '核对目标货位/托盘状态，检查货叉与光电，排除卡阻后复位。'
+    - code: '29'
+      label: '放货超时'
+      severity: critical
+      advice: '核对目标货位/托盘状态，检查货叉与光电，排除卡阻后复位。'
+    - code: '30'
+      label: 'spare3'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '31'
+      label: '长叉目标超限'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '32'
+      label: '短叉目标超限'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '33'
+      label: '行走激光测距数据错误或网络异常'
+      severity: critical
+      advice: '检查测距/编码器供电、通信线缆与安装位置，清洁后重新标定。'
+    - code: '34'
+      label: '升降激光测距数据错误或网络异常'
+      severity: critical
+      advice: '检查测距/编码器供电、通信线缆与安装位置，清洁后重新标定。'
+    - code: '35'
+      label: '货叉编码器数据错误或网络异常'
+      severity: critical
+      advice: '检查测距/编码器供电、通信线缆与安装位置，清洁后重新标定。'
+    - code: '36'
+      label: '行走变频器'
+      severity: critical
+      advice: '查看变频器故障码，检查电机、抱闸、负载与供电后复位。'
+    - code: '37'
+      label: '升降变频器'
+      severity: critical
+      advice: '查看变频器故障码，检查电机、抱闸、负载与供电后复位。'
+    - code: '38'
+      label: '货叉变频器'
+      severity: critical
+      advice: '查看变频器故障码，检查电机、抱闸、负载与供电后复位。'
+    - code: '39'
+      label: 'Spare'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '40'
+      label: '制动电阻超温警告'
+      severity: critical
+      advice: '检查制动电阻通风/温度与制动频率，降温后复位。'
+    - code: '41'
+      label: '行走抱闸响应超时'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '42'
+      label: '提升抱闸响应超时'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '43'
+      label: '长叉抱闸响应超时'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '44'
+      label: '短叉抱闸响应超时'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '45'
+      label: 'IO设备掉站或故障'
+      severity: warning
+      advice: '检查 IO 分站供电与总线连接，确认掉站恢复后复位。'
+    - code: '46'
+      label: '行走滞后误差'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '47'
+      label: '提升滞后误差'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '48'
+      label: '存在IO读写错误'
+      severity: warning
+      advice: '检查 IO 分站供电与总线连接，确认掉站恢复后复位。'
+    - code: '49'
+      label: '列定位偏差'
+      severity: critical
+      advice: '检查激光测距、定位标记与行走机构，重新定位并核对偏差。'
+    - code: '50'
+      label: '层定位偏差'
+      severity: critical
+      advice: '检查激光测距、定位标记与行走机构，重新定位并核对偏差。'
+    - code: '51'
+      label: '高低切换偏差'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '52'
+      label: '收叉完成但未在中央'
+      severity: warning
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '53'
+      label: 'Static_2'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '54'
+      label: 'Static_5'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '55'
+      label: 'Static_6'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '56'
+      label: 'Static_7'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '57'
+      label: 'Static_8'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '58'
+      label: 'Static_9'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '59'
+      label: '超速保护装置反馈'
+      severity: critical
+      advice: '检查编码器、变频器参数与抱闸，排除机械卡阻/溜车后复位。'
+    - code: '60'
+      label: '上框架左钢丝绳过松检测'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '61'
+      label: '上框架左钢丝绳过紧检测'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '62'
+      label: '上框架右钢丝绳过松检测'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '63'
+      label: '上框架右钢丝绳过紧检测'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '64'
+      label: '控制柜主接触器未吸合'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '65'
+      label: '走行目标超限'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '66'
+      label: '起升目标超限'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '67'
+      label: '在线指令错误'
+      severity: warning
+      advice: '核对 WCS 在线/离线指令与设备当前状态，重新下发有效指令。'
+    - code: '68'
+      label: '离线指令错误'
+      severity: warning
+      advice: '核对 WCS 在线/离线指令与设备当前状态，重新下发有效指令。'
+    - code: '69'
+      label: '列学习值有误'
+      severity: warning
+      advice: '核对列/层学习值与实际位置，重新标定后复位。'
+    - code: '70'
+      label: '行走检测元件安装错误或者网络异常'
+      severity: critical
+      advice: '检查交换机/网线/无线漫游与通信负载，确认连接恢复后复位。'
+    - code: '71'
+      label: '提升检测元件安装错误或者网络异常'
+      severity: critical
+      advice: '检查交换机/网线/无线漫游与通信负载，确认连接恢复后复位。'
+    - code: '72'
+      label: '前安全钳限位'
+      severity: critical
+      advice: '检查安全钳、限位与钢丝绳状态，禁止短接；联系维保确认后复位。'
+    - code: '73'
+      label: '后安全钳限位'
+      severity: critical
+      advice: '检查安全钳、限位与钢丝绳状态，禁止短接；联系维保确认后复位。'
+    - code: '74'
+      label: '前钢丝绳张力传感器信号反馈异常'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '75'
+      label: '后钢丝绳张力传感器信号反馈异常'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '76'
+      label: '已接收上位指令，但不具备执行条件'
+      severity: warning
+      advice: '核对 WCS 在线/离线指令与设备当前状态，重新下发有效指令。'
+    - code: '77'
+      label: '载荷光电信号与预期不相符'
+      severity: warning
+      advice: '核对载荷光电与实物重量，检查光电遮挡后复位。'
+    - code: '78'
+      label: '与地面通讯失败'
+      severity: critical
+      advice: '检查交换机/网线/无线漫游与通信负载，确认连接恢复后复位。'
+    - code: '79'
+      label: '强制模式未关闭'
+      severity: warning
+      advice: '确认强制模式原因并关闭强制，恢复自动后复位。'
+    - code: '80'
+      label: '与WCS通信连接失败'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '81'
+      label: '托盘左突出'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '82'
+      label: '货物左突出'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '83'
+      label: '托盘右突出'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '84'
+      label: '货物右突出'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '85'
+      label: '左前方检测'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '86'
+      label: '左后方检测'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '87'
+      label: '右前方检测'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '88'
+      label: '右后方检测'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '89'
+      label: '定位时货叉不在中央'
+      severity: warning
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '90'
+      label: '货物超高'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '91'
+      label: 'spare5'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '92'
+      label: 'spare6'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '93'
+      label: '巷道左前方有障碍物'
+      severity: critical
+      advice: '清理巷道内人员/障碍物，确认安全后复位。'
+    - code: '94'
+      label: '巷道左后方有障碍物'
+      severity: critical
+      advice: '清理巷道内人员/障碍物，确认安全后复位。'
+    - code: '95'
+      label: '巷道右前方有障碍物'
+      severity: critical
+      advice: '清理巷道内人员/障碍物，确认安全后复位。'
+    - code: '96'
+      label: '巷道右后方有障碍物'
+      severity: critical
+      advice: '清理巷道内人员/障碍物，确认安全后复位。'
+    - code: '97'
+      label: '控制柜安全继电器未吸合'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '98'
+      label: '载货台读码器读码失败'
+      severity: critical
+      advice: '清洁读码器/检查标签，人工核对托盘码与 WCS 数据后处理。'
+    - code: '99'
+      label: 'Spare_99'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '100'
+      label: 'Spare_100'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '101'
+      label: 'Spare_101'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '102'
+      label: 'Spare_102'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '103'
+      label: 'Spare_103'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '104'
+      label: 'Spare_104'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '105'
+      label: 'Spare_105'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '106'
+      label: 'Spare_106'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '107'
+      label: 'Spare_107'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '108'
+      label: 'Spare_108'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '109'
+      label: 'Spare_109'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '110'
+      label: 'Spare_110'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '111'
+      label: 'Spare_111'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '112'
+      label: 'Spare_112'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '113'
+      label: '左侧浅放浅有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '114'
+      label: '左侧深放深有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '115'
+      label: '左侧深位浅有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '116'
+      label: '右侧浅放浅有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '117'
+      label: '右侧深放深有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '118'
+      label: '右侧深位浅有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '119'
+      label: '空货异常_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '120'
+      label: '左侧浅放浅有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '121'
+      label: '左侧深放深有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '122'
+      label: '左侧深位浅有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '123'
+      label: '右侧浅放浅有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '124'
+      label: '右侧深放深有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '125'
+      label: '右侧深位浅有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '126'
+      label: '空货异常_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '127'
+      label: 'Static_8'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '128'
+      label: 'Static_9'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+  # 双工位故障码 1001–1128（双立柱堆垛机 UL05–UL08；前/后工位独立）
+  stacker_dual:
+    - code: '1001'
+      label: '控制柜急停'
+      severity: critical
+      advice: '检查控制柜/按钮盒急停回路与安全继电器，确认现场无人员后复位。'
+    - code: '1002'
+      label: '按钮盒急停或网络中断'
+      severity: critical
+      advice: '检查控制柜/按钮盒急停回路与安全继电器，确认现场无人员后复位。'
+    - code: '1003'
+      label: '安全销拔出或网络中断'
+      severity: critical
+      advice: '检查安全销是否拔出及网络连接，确认人员撤离、安全销复位后重启。'
+    - code: '1004'
+      label: '上限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '1005'
+      label: '下限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '1006'
+      label: '前限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '1007'
+      label: '后限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '1008'
+      label: '上软限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '1009'
+      label: '下软限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '1010'
+      label: '前软限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '1011'
+      label: '后软限位'
+      severity: critical
+      advice: '检查限位开关/软限位参数与机械位置，手动退出限位区后复位。'
+    - code: '1012'
+      label: '溜车'
+      severity: critical
+      advice: '检查编码器、变频器参数与抱闸，排除机械卡阻/溜车后复位。'
+    - code: '1013'
+      label: 'spare13'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1014'
+      label: 'spare14'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1015'
+      label: '行走过速'
+      severity: critical
+      advice: '检查编码器、变频器参数与抱闸，排除机械卡阻/溜车后复位。'
+    - code: '1016'
+      label: '升降过速'
+      severity: critical
+      advice: '检查编码器、变频器参数与抱闸，排除机械卡阻/溜车后复位。'
+    - code: '1017'
+      label: '列定位超时'
+      severity: critical
+      advice: '检查激光测距、定位标记与行走机构，重新定位并核对偏差。'
+    - code: '1018'
+      label: '层定位超时'
+      severity: critical
+      advice: '检查激光测距、定位标记与行走机构，重新定位并核对偏差。'
+    - code: '1019'
+      label: '高低位切换超时'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1020'
+      label: '短叉出叉超时_前工位'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1021'
+      label: '短叉收叉超时_前工位'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1022'
+      label: '长叉出叉超时_前工位'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1023'
+      label: '长叉收叉超时_前工位'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1024'
+      label: '交互信号超时_前工位'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1025'
+      label: '取货时托盘码校验不一致_前工位'
+      severity: warning
+      advice: '核对目标货位/托盘状态，检查货叉与光电，排除卡阻后复位。'
+    - code: '1026'
+      label: '取货时托盘码校验不一致_后工位'
+      severity: warning
+      advice: '核对目标货位/托盘状态，检查货叉与光电，排除卡阻后复位。'
+    - code: '1027'
+      label: '后工位长叉目标超限'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1028'
+      label: '取货超时'
+      severity: critical
+      advice: '核对目标货位/托盘状态，检查货叉与光电，排除卡阻后复位。'
+    - code: '1029'
+      label: '放货超时'
+      severity: critical
+      advice: '核对目标货位/托盘状态，检查货叉与光电，排除卡阻后复位。'
+    - code: '1030'
+      label: '后工位短叉目标超限'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1031'
+      label: '前工位长叉目标超限'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1032'
+      label: '前工位短叉目标超限'
+      severity: critical
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1033'
+      label: '行走激光测距数据错误或网络异常'
+      severity: critical
+      advice: '检查测距/编码器供电、通信线缆与安装位置，清洁后重新标定。'
+    - code: '1034'
+      label: '升降激光测距数据错误或网络异常'
+      severity: critical
+      advice: '检查测距/编码器供电、通信线缆与安装位置，清洁后重新标定。'
+    - code: '1035'
+      label: '货叉编码器数据错误或网络异常'
+      severity: critical
+      advice: '检查测距/编码器供电、通信线缆与安装位置，清洁后重新标定。'
+    - code: '1036'
+      label: '行走变频器'
+      severity: critical
+      advice: '查看变频器故障码，检查电机、抱闸、负载与供电后复位。'
+    - code: '1037'
+      label: '升降变频器'
+      severity: critical
+      advice: '查看变频器故障码，检查电机、抱闸、负载与供电后复位。'
+    - code: '1038'
+      label: '前工位货叉变频器'
+      severity: critical
+      advice: '查看变频器故障码，检查电机、抱闸、负载与供电后复位。'
+    - code: '1039'
+      label: '后工位货叉变频器'
+      severity: critical
+      advice: '查看变频器故障码，检查电机、抱闸、负载与供电后复位。'
+    - code: '1040'
+      label: '制动电阻超温警告'
+      severity: critical
+      advice: '检查制动电阻通风/温度与制动频率，降温后复位。'
+    - code: '1041'
+      label: '行走抱闸响应超时'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '1042'
+      label: '提升抱闸响应超时'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '1043'
+      label: '长叉抱闸响应超时_前工位'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '1044'
+      label: '短叉抱闸响应超时_前工位'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '1045'
+      label: 'IO设备掉站或故障'
+      severity: warning
+      advice: '检查 IO 分站供电与总线连接，确认掉站恢复后复位。'
+    - code: '1046'
+      label: 'spare11'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1047'
+      label: 'spare12'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1048'
+      label: '存在IO读写错误'
+      severity: warning
+      advice: '检查 IO 分站供电与总线连接，确认掉站恢复后复位。'
+    - code: '1049'
+      label: '列定位偏差'
+      severity: critical
+      advice: '检查激光测距、定位标记与行走机构，重新定位并核对偏差。'
+    - code: '1050'
+      label: '层定位偏差'
+      severity: critical
+      advice: '检查激光测距、定位标记与行走机构，重新定位并核对偏差。'
+    - code: '1051'
+      label: '高低切换偏差'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1052'
+      label: '收叉完成但未在中央'
+      severity: warning
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1053'
+      label: 'Static_2'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1054'
+      label: 'Static_5'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1055'
+      label: 'Static_6'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1056'
+      label: 'Static_7'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1057'
+      label: '顶部框架检测主钢绳松绳'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '1058'
+      label: '底部检测副钢绳松绳'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '1059'
+      label: '超速保护装置反馈'
+      severity: critical
+      advice: '检查编码器、变频器参数与抱闸，排除机械卡阻/溜车后复位。'
+    - code: '1060'
+      label: '上框架左钢丝绳过松检测'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '1061'
+      label: '上框架左钢丝绳过紧检测'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '1062'
+      label: '上框架右钢丝绳过松检测'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '1063'
+      label: '上框架右钢丝绳过紧检测'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '1064'
+      label: '控制柜主接触器未吸合'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1065'
+      label: '走行目标超限'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1066'
+      label: '起升目标超限'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1067'
+      label: '在线指令错误'
+      severity: warning
+      advice: '核对 WCS 在线/离线指令与设备当前状态，重新下发有效指令。'
+    - code: '1068'
+      label: '离线指令错误'
+      severity: warning
+      advice: '核对 WCS 在线/离线指令与设备当前状态，重新下发有效指令。'
+    - code: '1069'
+      label: '列学习值有误'
+      severity: warning
+      advice: '核对列/层学习值与实际位置，重新标定后复位。'
+    - code: '1070'
+      label: '行走检测元件安装错误或者网络异常'
+      severity: critical
+      advice: '检查交换机/网线/无线漫游与通信负载，确认连接恢复后复位。'
+    - code: '1071'
+      label: '提升检测元件安装错误或者网络异常'
+      severity: critical
+      advice: '检查交换机/网线/无线漫游与通信负载，确认连接恢复后复位。'
+    - code: '1072'
+      label: '长叉抱闸响应超时_后工位'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '1073'
+      label: '短叉抱闸响应超时_后工位'
+      severity: critical
+      advice: '检查抱闸电源、反馈与机械释放间隙，复位后低速测试。'
+    - code: '1074'
+      label: '前钢丝绳张力传感器信号反馈异常'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '1075'
+      label: '后钢丝绳张力传感器信号反馈异常'
+      severity: critical
+      advice: '检查钢丝绳松紧、张力传感器与绳槽，禁止带病运行，联系维保处理。'
+    - code: '1076'
+      label: '已接收上位指令，但不具备执行条件'
+      severity: warning
+      advice: '核对 WCS 在线/离线指令与设备当前状态，重新下发有效指令。'
+    - code: '1077'
+      label: '载荷光电信号与预期不相符'
+      severity: warning
+      advice: '核对载荷光电与实物重量，检查光电遮挡后复位。'
+    - code: '1078'
+      label: '与地面通讯失败'
+      severity: critical
+      advice: '检查交换机/网线/无线漫游与通信负载，确认连接恢复后复位。'
+    - code: '1079'
+      label: '强制模式未关闭'
+      severity: warning
+      advice: '确认强制模式原因并关闭强制，恢复自动后复位。'
+    - code: '1080'
+      label: '与WCS通信连接失败'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1081'
+      label: '托盘左突出'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '1082'
+      label: '货物左突出'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '1083'
+      label: '托盘右突出'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '1084'
+      label: '货物右突出'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '1085'
+      label: '左前方检测_前工位'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1086'
+      label: '左后方检测_前工位'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1087'
+      label: '右前方检测_前工位'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1088'
+      label: '右后方检测_前工位'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1089'
+      label: '行走时货叉不在中央'
+      severity: warning
+      advice: '检查货叉限位、编码器、变频器与目标位置，排除卡阻后低速试运行。'
+    - code: '1090'
+      label: '货物超高'
+      severity: critical
+      advice: '整理货物/托盘，确认尺寸与重心不超限后复位。'
+    - code: '1091'
+      label: '左前方检测_后工位'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1092'
+      label: '左后方检测_后工位'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1093'
+      label: '右前方检测_后工位'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1094'
+      label: '右后方检测_后工位'
+      severity: warning
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1095'
+      label: 'spare9'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1096'
+      label: 'spare10'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1097'
+      label: '控制柜安全继电器未吸合'
+      severity: critical
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1098'
+      label: '载货台读码器读码失败_前工位'
+      severity: critical
+      advice: '清洁读码器/检查标签，人工核对托盘码与 WCS 数据后处理。'
+    - code: '1099'
+      label: '载货台读码器读码失败_后工位'
+      severity: critical
+      advice: '清洁读码器/检查标签，人工核对托盘码与 WCS 数据后处理。'
+    - code: '1100'
+      label: 'Spare_100'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1101'
+      label: 'Spare_101'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1102'
+      label: 'Spare_102'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1103'
+      label: 'Spare_103'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1104'
+      label: 'Spare_104'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1105'
+      label: 'Spare_105'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1106'
+      label: 'Spare_106'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1107'
+      label: 'Spare_107'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1108'
+      label: 'Spare_108'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1109'
+      label: 'Spare_109'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1110'
+      label: 'Spare_110'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1111'
+      label: 'Spare_111'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1112'
+      label: 'Spare_112'
+      severity: info
+      advice: '按现场 SOP 检查该故障相关检测元件/执行机构，确认安全后复位；反复出现请联系设备厂家。'
+    - code: '1113'
+      label: '左侧浅放浅有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1114'
+      label: '左侧深放深有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1115'
+      label: '左侧深位浅有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1116'
+      label: '右侧浅放浅有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1117'
+      label: '右侧深放深有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1118'
+      label: '右侧深位浅有货_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1119'
+      label: '空货异常_工位1'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1120'
+      label: '左侧浅放浅有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1121'
+      label: '左侧深放深有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1122'
+      label: '左侧深位浅有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1123'
+      label: '右侧浅放浅有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1124'
+      label: '右侧深放深有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1125'
+      label: '右侧深位浅有货_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1126'
+      label: '空货异常_工位2'
+      severity: warning
+      advice: '核对货位库存与实物，人工盘点/纠错后再恢复作业。'
+    - code: '1127'
+      label: 'Static_8'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+    - code: '1128'
+      label: 'Static_9'
+      severity: info
+      advice: '厂家预留/未定义告警位；若持续出现，请联系设备厂家核对 PLC 定义。'
+  conveyor:
+    - code: CONV-210
+      label: 输送机堵包
+      severity: warning
+      advice: 检查下游是否满料、光电是否遮挡，清理堵包后复位运行。
+    - code: CONV-211
+      label: 驱动电机过载
+      severity: critical
+      advice: 检查滚筒/链条是否卡阻、电机温升与热继保护状态。
+    - code: CONV-212
+      label: 急停回路断开
+      severity: critical
+      advice: 沿输送线排查急停按钮与拉绳开关，确认现场无人员后复位。
+    - code: CONV-215
+      label: 光电传感器信号异常
+      severity: warning
+      advice: 清洁光电探头与反光板，检查检测距离与遮挡物。
+    - code: CONV-216
+      label: 皮带打滑
+      severity: warning
+      advice: 检查张紧装置与皮带表面异物，必要时重新张紧。
+  # 来源：tutorial/AGV/alarm5.9（含告警建议）.xlsx → alarm5.7 工作表
+  # severity 映射：lev 3→critical；lev 2→warning；lev 1→(impact=1 ? warning : info)
+  agv:
+    - code: 'A0124'
+      label: '举升夹手告警'
+      severity: critical
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'A0130'
+      label: '举升压脚检测'
+      severity: critical
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'A0401'
+      label: '左叉臂碰撞告警'
+      severity: critical
+      advice: '1、将叉臂碰撞到的物体挪开后，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；'
+    - code: 'A0402'
+      label: '右叉臂碰撞告警'
+      severity: critical
+      advice: '1、将叉臂碰撞到的物体挪开后，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；'
+    - code: 'A0501'
+      label: '托盘变形无法叉取'
+      severity: critical
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'A0502'
+      label: '超托告警'
+      severity: critical
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'A0511'
+      label: '托盘碰撞检测'
+      severity: critical
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'A0701'
+      label: '叉臂移动遇障'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'C0001'
+      label: '与服务器失联'
+      severity: info
+      advice: '1、请检查机器人显示屏，是否正确的配置平台IP和端口号；2、请检查机器人显示屏上网络信号强度，如果信号强度低于-70dB，请将机器人移动到网络信号强的地方，查是否失联；3、请检查机器人网络模块的无线配置是否正确，是否连上无线网络，具体操作请参考产品配置手册；'
+    - code: 'C0011'
+      label: '与服务器失联'
+      severity: warning
+      advice: '1、请检查充电桩显示屏，是否正确的配置平台IP和端口号；2、请检查充电桩显示屏上网络信号强度，如果信号强度低于-70dB，请增强充电桩所在区域的信号强度；3、请检查充电桩网络模块的无线配置是否正确，是否连上无线网络，具体操作请参考产品配置手册；'
+    - code: 'C0101'
+      label: '主控制器与电源板失联'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、如果有备件请断电后更换一个新的控制器，具体操作方法请见维保手册；'
+    - code: 'C0201'
+      label: '主控制器与功能板失联'
+      severity: critical
+      advice: '1、请查看机器人日志是否有异常，可以联系技术支持人员协助；2、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；3、如果有备件请断电后更换一个新的控制器，具体操作方法请见维保手册；'
+    - code: 'C0301'
+      label: '主控制器与IO板失联'
+      severity: critical
+      advice: '检查网络/无线信号、交换机与供电；重启对应模块，确认连接恢复后复位；反复出现请联系技术支持。'
+    - code: 'C0401'
+      label: '主控制器与控制板失联'
+      severity: critical
+      advice: '1、检查主控制器与控制板的通讯线是否损坏；2、检查主控制器与控制板各自的串口是否松动或者损坏；'
+    - code: 'C0701'
+      label: '主控制器与电机板失联'
+      severity: critical
+      advice: '检查网络/无线信号、交换机与供电；重启对应模块，确认连接恢复后复位；反复出现请联系技术支持。'
+    - code: 'D0001'
+      label: '地码相机离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认地码相机和交换机的安装位置，拆开地码相机和交换机的上盖板结构件；3、请检查地码相机的电源指示灯是否正常，地码相机是否正常工作，如没有正常工作，请检查地码相机的供电是否正常；4、请检查地码相机与交换机连接的网线接口是否有松动，可以将接口分别重新拨插一下；5、请检查确认网线是否有损坏或断开的情况；6、请检查地码相机配置中上报的IP端口是否正确，具体操作请参考产品配置手册；7、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的地码相机，具体操作方法请见维保手册；'
+    - code: 'D0002'
+      label: '地码相机异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查地码相机配置文件中的相机类型是否正确，具估操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的地码相机，具体操作方法请见维保手册；'
+    - code: 'D0003'
+      label: '地码相机照明亮度不足'
+      severity: info
+      advice: '1、请检查地码相机补光亮度配置是否正确，如果配置正确，还报此告警，请更改配置将亮度调亮；2、以上方法如果不能解决，请更新一个新的地码相机，具体操作方法请见维保手册；'
+    - code: 'D0011'
+      label: '前读码相机离线'
+      severity: critical
+      advice: '检查网络/无线信号、交换机与供电；重启对应模块，确认连接恢复后复位；反复出现请联系技术支持。'
+    - code: 'D0012'
+      label: '前读码相机异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'D0013'
+      label: '前读码相机照明亮度不足'
+      severity: info
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'D0021'
+      label: '货码相机离线'
+      severity: critical
+      advice: '检查网络/无线信号、交换机与供电；重启对应模块，确认连接恢复后复位；反复出现请联系技术支持。'
+    - code: 'D0022'
+      label: '货码相机异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'D0023'
+      label: '货码相机照明亮度不足'
+      severity: info
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'D0101'
+      label: '激光雷达1离线'
+      severity: critical
+      advice: '1.检查任务单中是否存在该任务，2.检查网络，3.联系技术支持'
+    - code: 'D0102'
+      label: '激光雷达1异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查激光雷达配置中的类型或者激光参数是否正确，具体操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0103'
+      label: '激光雷达1数据错误'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查连接激光雷达的线束是否牢固并接触正常；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0111'
+      label: '激光雷达2离线'
+      severity: critical
+      advice: '1、请检查激光雷达是否有强光照射，如有请将机器人移开强光区域；2、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；3、请确认激光雷达的安装位置，拆开激光雷达外面的结构件；4、请检查激光雷达的电源指示灯是否正常，激光雷达是否正常工作，如没有正常工作，请检查激光雷达的供电是否正常；5、请检查激光雷达通讯线是否有松动，可以重新拨插一下；6、请检查激光雷达配置中上报的IP端口是否正确，，具体操作请参考产品配置手册；7、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0112'
+      label: '激光雷达2异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查激光雷达配置中的类型或者激光参数是否正确，具体操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0113'
+      label: '激光雷达2数据错误'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查连接激光雷达的线束是否牢固并接触正常；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0121'
+      label: '激光雷达3离线'
+      severity: critical
+      advice: '1、请检查激光雷达是否有强光照射，如有请将机器人移开强光区域；2、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；3、请确认激光雷达的安装位置，拆开激光雷达外面的结构件；4、请检查激光雷达的电源指示灯是否正常，激光雷达是否正常工作，如没有正常工作，请检查激光雷达的供电是否正常；5、请检查激光雷达通讯线是否有松动，可以重新拨插一下；6、请检查激光雷达配置中上报的IP端口是否正确，，具体操作请参考产品配置手册；7、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0122'
+      label: '激光雷达3异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查激光雷达配置中的类型或者激光参数是否正确，具体操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0123'
+      label: '激光雷达3数据错误'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查连接激光雷达的线束是否牢固并接触正常；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0131'
+      label: '激光雷达4离线'
+      severity: critical
+      advice: '1、请检查激光雷达是否有强光照射，如有请将机器人移开强光区域；2、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；3、请确认激光雷达的安装位置，拆开激光雷达外面的结构件；4、请检查激光雷达的电源指示灯是否正常，激光雷达是否正常工作，如没有正常工作，请检查激光雷达的供电是否正常；5、请检查激光雷达通讯线是否有松动，可以重新拨插一下；6、请检查激光雷达配置中上报的IP端口是否正确，，具体操作请参考产品配置手册；7、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0132'
+      label: '激光雷达4异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查激光雷达配置中的类型或者激光参数是否正确，具体操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0133'
+      label: '激光雷达4数据错误'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查连接激光雷达的线束是否牢固并接触正常；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0141'
+      label: '激光雷达5离线'
+      severity: critical
+      advice: '1、请检查激光雷达是否有强光照射，如有请将机器人移开强光区域；2、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；3、请确认激光雷达的安装位置，拆开激光雷达外面的结构件；4、请检查激光雷达的电源指示灯是否正常，激光雷达是否正常工作，如没有正常工作，请检查激光雷达的供电是否正常；5、请检查激光雷达通讯线是否有松动，可以重新拨插一下；6、请检查激光雷达配置中上报的IP端口是否正确，，具体操作请参考产品配置手册；7、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0142'
+      label: '激光雷达5异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查激光雷达配置中的类型或者激光参数是否正确，具体操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0143'
+      label: '激光雷达5数据错误'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查连接激光雷达的线束是否牢固并接触正常；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0151'
+      label: '激光雷达6离线'
+      severity: critical
+      advice: '1、请检查激光雷达是否有强光照射，如有请将机器人移开强光区域；2、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；3、请确认激光雷达的安装位置，拆开激光雷达外面的结构件；4、请检查激光雷达的电源指示灯是否正常，激光雷达是否正常工作，如没有正常工作，请检查激光雷达的供电是否正常；5、请检查激光雷达通讯线是否有松动，可以重新拨插一下；6、请检查激光雷达配置中上报的IP端口是否正确，，具体操作请参考产品配置手册；7、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0152'
+      label: '激光雷达6异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查激光雷达配置中的类型或者激光参数是否正确，具体操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0153'
+      label: '激光雷达6数据错误'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查连接激光雷达的线束是否牢固并接触正常；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的激光雷达，具体操作方法请见维保手册；'
+    - code: 'D0301'
+      label: 'IMU离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、如果有备件请断电后更换一个新的控制板，具体操作方法请见维保手册；'
+    - code: 'D0302'
+      label: 'IMU异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、如果有备件请断电后更换一个新的控制板，具体操作方法请见维保手册；'
+    - code: 'D0303'
+      label: '初始化IMU异常'
+      severity: critical
+      advice: '1、请断电后更换一个新的控制器，具体操作方法请见维保手册；'
+    - code: 'D0311'
+      label: 'IMU2离线'
+      severity: critical
+      advice: '检查网络/无线信号、交换机与供电；重启对应模块，确认连接恢复后复位；反复出现请联系技术支持。'
+    - code: 'D0312'
+      label: 'IMU2异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'D0313'
+      label: '初始化IMU2异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'D0401'
+      label: '显示屏离线'
+      severity: info
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认显示屏的安装位置，拆开显示屏外面的结构件；3、请检查显示屏接口连接线是否有松动，可以将接口重新拨插一下；4、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的显示屏，具体操作方法请见维保手册；'
+    - code: 'D0501'
+      label: '音频模块离线'
+      severity: info
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认音频模块的安装位置，拆开音频模块外面的结构件；3、请检查音频模块接口连接线是否有松动，可以将接口重新拨插一下；4、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的音频模块，具体操作方法请见维保手册；'
+    - code: 'D0502'
+      label: '音频模块异常'
+      severity: info
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查音频模块配置中的音频模块类型是否正确，具体操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的音频模块，具体操作方法请见维保手册，同时让研发介入排查具体原因；'
+    - code: 'D0601'
+      label: '拉线传感器1离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认拉线传感器的安装位置，拆开拉线传感器外面的结构件；3、请检查拉线传感器接口连接线是否有松动，可以将接口重新拨插一下；4、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的拉线传感器，具体操作方法请见维保手册；'
+    - code: 'D0602'
+      label: '拉线传感器1解析异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查拉线传感器配置中的拉线传感器类型是否正确，具体操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的拉线传感器，具体操作方法请见维保手册；'
+    - code: 'D0603'
+      label: '拉线传感器1更新异常'
+      severity: critical
+      advice: '1、确认机器人是否有显示驱动轮打滑报警或者目测机器人本体驱动轮是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的驱动轮；2、目测确认叉臂伸出收回过程中是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的叉臂行走轮；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的拉线传感器，具体操作方法请见维保手册；'
+    - code: 'D0611'
+      label: '拉线传感器2离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认拉线传感器的安装位置，拆开拉线传感器外面的结构件；3、请检查拉线传感器接口连接线是否有松动，可以将接口重新拨插一下；4、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的拉线传感器，具体操作方法请见维保手册；'
+    - code: 'D0612'
+      label: '拉线传感器2解析异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请检查拉线传感器配置中的拉线传感器类型是否正确，具体操作请参考产品配置手册；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的拉线传感器，具体操作方法请见维保手册；'
+    - code: 'D0613'
+      label: '拉线传感器2更新异常'
+      severity: critical
+      advice: '1、确认机器人是否有显示驱动轮打滑报警或者目测机器人本体驱动轮是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的驱动轮；2、目测确认叉臂伸出收回过程中是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的叉臂行走轮；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的拉线传感器，具体操作方法请见维保手册；'
+    - code: 'D0701'
+      label: '3D相机1离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认3D相机的安装位置，拆开3D相机外面的结构件；3、请检查3D相机的电源指示灯是否正常，3D相机是否正常工作，如没有正常工作，请检查3D相机的供电是否正常；4、请检查3D相机通讯线是否有松动，可以重新拨插一下；5、请检查3D相机配置中上报的IP端口是否正确，具体操作请参考产品配置手册；6、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的3D相机，具体操作方法请见维保手册；'
+    - code: 'D0702'
+      label: '3D相机1更新异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、如果有备件请断电后更换一个新的3D相机，具体操作方法请见维保手册；'
+    - code: 'D0703'
+      label: '3D相机2离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认3D相机的安装位置，拆开3D相机外面的结构件；3、请检查3D相机的电源指示灯是否正常，3D相机是否正常工作，如没有正常工作，请检查3D相机的供电是否正常；4、请检查3D相机通讯线是否有松动，可以重新拨插一下；5、请检查3D相机配置中上报的IP端口是否正确，具体操作请参考产品配置手册；6、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的3D相机，具体操作方法请见维保手册；'
+    - code: 'D0704'
+      label: '3D相机2更新异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、如果有备件请断电后更换一个新的3D相机，具体操作方法请见维保手册；'
+    - code: 'D0705'
+      label: '3D相机3离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认3D相机的安装位置，拆开3D相机外面的结构件；3、请检查3D相机的电源指示灯是否正常，3D相机是否正常工作，如没有正常工作，请检查3D相机的供电是否正常；4、请检查3D相机通讯线是否有松动，可以重新拨插一下；5、请检查3D相机配置中上报的IP端口是否正确，具体操作请参考产品配置手册；6、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的3D相机，具体操作方法请见维保手册；'
+    - code: 'D0706'
+      label: '3D相机3更新异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、如果有备件请断电后更换一个新的3D相机，具体操作方法请见维保手册；'
+    - code: 'D0711'
+      label: '附属控制器1离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认附属控制器的安装位置，拆开附属控制器外面的结构件；3、请检查附属控制器通讯线是否有松动，可以重新拨插一下；4、请检查附属控制器配置中上报的IP端口是否正确，具体操作请参考产品配置手册；5、请查看机器人日志确认附属控制器程序是否崩溃；6、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的附属控制器，具体操作方法请见维保手册；'
+    - code: 'D0712'
+      label: '附属控制器1数据异常'
+      severity: critical
+      advice: '1、联系技术支持解决；'
+    - code: 'D0713'
+      label: '附属控制器1状态异常'
+      severity: critical
+      advice: '1、联系技术支持解决；'
+    - code: 'D0714'
+      label: '附属控制器1控制异常'
+      severity: critical
+      advice: '1、联系技术支持解决；'
+    - code: 'D0721'
+      label: '附属控制器2离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认附属控制器的安装位置，拆开附属控制器外面的结构件；3、请检查附属控制器通讯线是否有松动，可以重新拨插一下；4、请检查附属控制器配置中上报的IP端口是否正确，具体操作请参考产品配置手册；5、请查看机器人日志确认附属控制器程序是否崩溃；6、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的附属控制器，具体操作方法请见维保手册；'
+    - code: 'D0722'
+      label: '附属控制器2数据异常'
+      severity: critical
+      advice: '1、联系技术支持解决；'
+    - code: 'D0723'
+      label: '附属控制器2状态异常'
+      severity: critical
+      advice: '1、联系技术支持解决；'
+    - code: 'D0724'
+      label: '附属控制器2控制异常'
+      severity: critical
+      advice: '1、联系技术支持解决；'
+    - code: 'D0801'
+      label: '托盘码相机离线'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认托盘码相机的安装位置，拆开托盘码相机外面的结构件；3、请检查托盘码相机的通讯线接口是否有松动，可以重新拨插一下；4、请请检查托盘码相机配置中上报的IP端口是否正确，具体操作请参考产品配置手册；5、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的托盘码相机，具体操作方法请见维保手册；'
+    - code: 'D0901'
+      label: '存储卡异常'
+      severity: warning
+      advice: '1、检查主控制器的存储卡是否松动损坏，如果松动请重新拨插并且固定，如有损坏，请更换一个新的；'
+    - code: 'D1001'
+      label: '安全PLC离线'
+      severity: warning
+      advice: '检查网络/无线信号、交换机与供电；重启对应模块，确认连接恢复后复位；反复出现请联系技术支持。'
+    - code: 'D1002'
+      label: '安全PLC异常'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1011'
+      label: '安全PLC检查到电机速度异常'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1021'
+      label: '安全PLC检查到雷射近区讯号'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1031'
+      label: '检测到电机异常松轴，安全PLC执行电机断电抱闸'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1041'
+      label: '安全PLC关断电机动力电'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1042'
+      label: '安全PLC控制电机抱闸'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1043'
+      label: '安全PLC控制移动电机抱闸'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1044'
+      label: '安全PLC控制举升电机抱闸'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1051'
+      label: '安全PLC版本配置错误，版本不匹配'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1061'
+      label: '安全PLC需要复位，请按下复位按钮'
+      severity: warning
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1101'
+      label: '编码器1异常'
+      severity: info
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'D1111'
+      label: '编码器2异常'
+      severity: info
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'D1201'
+      label: '手操器离线'
+      severity: info
+      advice: '检查网络/无线信号、交换机与供电；重启对应模块，确认连接恢复后复位；反复出现请联系技术支持。'
+    - code: 'D1202'
+      label: '手操器急停触发'
+      severity: info
+      advice: '确认现场人员与障碍物安全，检查安全回路/急停按钮/碰撞条，复位后低速试运行。'
+    - code: 'D1203'
+      label: '手操器DM失能触发'
+      severity: info
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'D1204'
+      label: '手操器已插入'
+      severity: info
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'D1301'
+      label: '充电接触器异常连接'
+      severity: warning
+      advice: '检查网络/无线信号、交换机与供电；重启对应模块，确认连接恢复后复位；反复出现请联系技术支持。'
+    - code: 'D1302'
+      label: '充电接触器异常断开'
+      severity: warning
+      advice: '检查电量/充电桩状态与充电接触器，安排充电后复位；电池异常请联系维保。'
+    - code: 'D1401'
+      label: '称重传感器离线'
+      severity: info
+      advice: '检查网络/无线信号、交换机与供电；重启对应模块，确认连接恢复后复位；反复出现请联系技术支持。'
+    - code: 'E0001'
+      label: '电池通讯异常'
+      severity: warning
+      advice: '1、将机器人断电重启，看该告警是否会消失，如果告警还在请按下面的方法操作；2、请确认电池的安装位置，拆开电池外面的结构件；3、请检查电池的通讯线接口是否有松动，可以重新拨插一下；4、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的电池，具体操作方法请见维保手册；'
+    - code: 'E0011'
+      label: '电池电量跳变'
+      severity: info
+      advice: '1、对电池进行满充维护；2、若仍频繁出现电池电量跳变，如果有备件请断电后更换一个新的电池，具体操作方法请见维保手册；'
+    - code: 'E0012'
+      label: '电池告警'
+      severity: warning
+      advice: '1、请检查电池配置中的电池类型是否配错，根据产品配置手册重新配置；'
+    - code: 'E0021'
+      label: '电池电量低'
+      severity: warning
+      advice: '1、及时给机器人充电；'
+    - code: 'E0022'
+      label: '电量低于保护值将自动关机'
+      severity: warning
+      advice: '1、及时给机器人充电；'
+    - code: 'E0023'
+      label: '电量低即将在5分钟内自动关机'
+      severity: warning
+      advice: '1、及时给机器人充电；'
+    - code: 'E0024'
+      label: '电池逾期未进行满充'
+      severity: warning
+      advice: '检查电量/充电桩状态与充电接触器，安排充电后复位；电池异常请联系维保。'
+    - code: 'G1000'
+      label: '急停触发'
+      severity: critical
+      s7Value: 129
+      advice: '1、请检查机器人的所有急停按钮是否被按下，顺时针旋转急停按钮来检查；2、如果有急停按钮被按下，请将被按下的急停按钮拉起；3、请按一下复位按钮，机器人将恢复正常；'
+    - code: 'G1001'
+      label: '急停触发'
+      severity: critical
+      advice: '1、请检查充电桩的急停按钮是否被按下，顺时针旋转急停按钮来检查；2、如果急停按钮被按下，请将被按下的急停按钮拉起；'
+    - code: 'G1010'
+      label: '碰撞条触发'
+      severity: critical
+      advice: '1、请检查机器人四周的碰撞条是否被物体挤压，碰撞条产生形变触发告警；2、如果有请将物体移开或者将机器人移动到物体挤压不到碰撞条的地方，让碰撞条不产生形变；3、碰撞条形变消除后，请拍一下急停按钮，然后拉起被拍下的急停按钮，通过急停按钮的一拍一拉，让机器人系统清除碰撞条的告警；4、请按一下复位按钮，机器人将恢复正常；'
+    - code: 'G1020'
+      label: '请按复位按钮'
+      severity: warning
+      advice: '1、请确认机器人已放置于正确位置且无其他异常和安全风险，按一下复位按钮进行确认，机器人将恢复正常运行状态；'
+    - code: 'G1030'
+      label: '手动切回自动等待复位确认'
+      severity: warning
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'G1070'
+      label: '请进行维修保养'
+      severity: info
+      advice: '1、请在机器人配置工具elves上（设备数据-零部件寿命）检查关键零部件的使用寿命；2、显示红色的零部件表示理论寿命到期，建议更换对应的零部件，零部件更换完成后，需要将该零部件的使用数据清零；3、显示红色的零部件也可以不更换继续使用，但在后面的使用中可能会造成零部件损坏，请注意；'
+    - code: 'G1071'
+      label: '地图解析失败'
+      severity: critical
+      advice: '1、系统平台上地图绘制存在不合法内容，请检查系统地图；'
+    - code: 'G1080'
+      label: '托盘模板变更待重启生效'
+      severity: warning
+      advice: '1、新的托盘模板被导入机器人中，需要重启才能生效，如果没有重启用的还是旧的托盘模板，可能导致任务无法进行2、请将机器人关机后再开机硬重启机器人，或者在机器人配置工具elves上点击重启按钮软重启机器人；'
+    - code: 'LS0000'
+      label: '未知告警'
+      severity: warning
+      advice: '新增的告警没有在文件上体现，在告警的csv文件上添加进来，然后导入就可以显示了'
+    - code: 'LS0001'
+      label: '服务未注册'
+      severity: critical
+      advice: '在服务管理点击同步以注册该服务'
+    - code: 'LS0002'
+      label: 'influxdb连接失败'
+      severity: warning
+      advice: '检查influxdb服务'
+    - code: 'LS0003'
+      label: 'MQTT连接丢失'
+      severity: critical
+      advice: '检查rabbitmq服务及网络'
+    - code: 'M0001'
+      label: '驱动电机1数据异常'
+      severity: critical
+      advice: '1、请查看机器人日志，确认伺服驱动器的错误码，具体操作方法请见驱动器错误码或联系技术支持协助解决；'
+    - code: 'M0002'
+      label: '驱动电机1跟随异常'
+      severity: critical
+      advice: '1、检查机器人负载是否在额定范围内；2、检查出现告警时所在的区域地面是否有明显的坑或者坡，让机器人移动比较困难；3、检查机器人驱动轮组件是否有物体卡住，或者内部零部件（像电机与减速器等）有松动的情况；'
+    - code: 'M0003'
+      label: '驱动电机1静止状态抖动'
+      severity: critical
+      advice: '1、请将机器人放置于平坦地面，将机器人断电重启，看该告警是否会消失，如果告警还在请联系技术支持协助解决；'
+    - code: 'M0021'
+      label: '驱动电机2数据异常'
+      severity: critical
+      advice: '1、请查看机器人日志，确认伺服驱动器的错误码，具体操作方法请见驱动器错误码或联系技术支持协助解决；'
+    - code: 'M0022'
+      label: '驱动电机2跟随异常'
+      severity: critical
+      advice: '1、检查机器人负载是否在额定范围内；2、检查出现告警时所在的区域地面是否有明显的坑或者坡，让机器人移动比较困难；3、检查机器人驱动轮组件是否有物体卡住，或者内部零部件（像电机与减速器等）有松动的情况；'
+    - code: 'M0023'
+      label: '驱动电机2静止状态抖动'
+      severity: critical
+      advice: '1、请将机器人放置于平坦地面，将机器人断电重启，看该告警是否会消失，如果告警还在请联系技术支持协助解决；'
+    - code: 'M0031'
+      label: '驱动电机3数据异常'
+      severity: critical
+      advice: '1、请查看机器人日志，确认伺服驱动器的错误码，具体操作方法请见驱动器错误码或联系技术支持协助解决；'
+    - code: 'M0032'
+      label: '驱动电机3跟随异常'
+      severity: critical
+      advice: '1、检查机器人负载是否在额定范围内；2、检查出现告警时所在的区域地面是否有明显的坑或者坡，让机器人移动比较困难；3、检查机器人驱动轮组件是否有物体卡住，或者内部零部件（像电机与减速器等）有松动的情况；'
+    - code: 'M0033'
+      label: '驱动电机3静止状态抖动'
+      severity: critical
+      advice: '1、请将机器人放置于平坦地面，将机器人断电重启，看该告警是否会消失，如果告警还在请联系技术支持协助解决；'
+    - code: 'M0041'
+      label: '驱动电机4数据异常'
+      severity: critical
+      advice: '1、请查看机器人日志，确认伺服驱动器的错误码，具体操作方法请见驱动器错误码或联系技术支持协助解决；'
+    - code: 'M0042'
+      label: '驱动电机4跟随异常'
+      severity: critical
+      advice: '1、检查机器人负载是否在额定范围内；2、检查出现告警时所在的区域地面是否有明显的坑或者坡，让机器人移动比较困难；3、检查机器人驱动轮组件是否有物体卡住，或者内部零部件（像电机与减速器等）有松动的情况；'
+    - code: 'M0043'
+      label: '驱动电机4静止状态抖动'
+      severity: critical
+      advice: '1、请将机器人放置于平坦地面，将机器人断电重启，看该告警是否会消失，如果告警还在请联系技术支持协助解决；'
+    - code: 'M0101'
+      label: '叉臂举升电机1异常'
+      severity: critical
+      advice: '1、请查看机器人日志，确认伺服驱动器的错误码，具体操作方法请见驱动器错误码或联系技术支持协助解决；'
+    - code: 'M0121'
+      label: '叉臂举升电机2异常'
+      severity: critical
+      advice: '1、检查机器人负载是否在额定范围内；2、检查出现告警时所在的区域地面是否有明显的坑或者坡，让机器人移动比较困难；3、检查机器人驱动轮组件是否有物体卡住，或者内部零部件（像电机与减速器等）有松动的情况；'
+    - code: 'M0201'
+      label: '叉臂行走电机1异常'
+      severity: critical
+      advice: '1、请查看机器人日志，确认伺服驱动器的错误码，具体操作方法请见驱动器错误码或联系技术支持协助解决；'
+    - code: 'M0221'
+      label: '叉臂行走电机2异常'
+      severity: critical
+      advice: '1、检查机器人负载是否在额定范围内；2、检查出现告警时所在的区域地面是否有明显的坑或者坡，让机器人移动比较困难；3、检查机器人驱动轮组件是否有物体卡住，或者内部零部件（像电机与减速器等）有松动的情况；'
+    - code: 'M0301'
+      label: '抬叉电机1异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'M0321'
+      label: '抬叉电机2异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'M0401'
+      label: '插销电机1异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'M0421'
+      label: '插销电机2异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'M0501'
+      label: '抬叉电机异常'
+      severity: critical
+      advice: '1、请查看机器人日志，确认伺服驱动器的错误码，具体操作方法请见驱动器错误码或联系技术支持协助解决；'
+    - code: 'M0511'
+      label: '辊筒一挡杆电机异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'M0521'
+      label: '辊筒二挡杆电机异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'M0551'
+      label: '辊筒一电机异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'M0571'
+      label: '辊筒二电机异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'M0601'
+      label: '转盘电机异常'
+      severity: critical
+      advice: '检查对应部件供电、线缆与安装，清洁/重新标定后重启；如仍异常请更换备件。'
+    - code: 'MO0001'
+      label: '解冲突求解失败'
+      severity: warning
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'MO0002'
+      label: '等待同步'
+      severity: info
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'MO0003'
+      label: 'merlin初始化接口错误'
+      severity: critical
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'MO0004'
+      label: 'merlin运行接口错误'
+      severity: critical
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'MO0005'
+      label: 'merlin更新参数接口错误'
+      severity: critical
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'MR0001'
+      label: '路径搜索失败'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'MR0002'
+      label: '指令状态的跟踪出现异常'
+      severity: critical
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'MR0003'
+      label: '任务目标点不合法'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'MR0004'
+      label: '地图不匹配'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'MR0005'
+      label: '机器人定位未初始化'
+      severity: critical
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'MR0006'
+      label: '机器人类型错误'
+      severity: critical
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'MR0007'
+      label: '机器人FATAL错误，需冻结'
+      severity: critical
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'MT0001'
+      label: '任务分配失败'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'MT0002'
+      label: '充电策略限制，任务分配失败'
+      severity: warning
+      advice: '检查电量/充电桩状态与充电接触器，安排充电后复位；电池异常请联系维保。'
+    - code: 'N0001'
+      label: '定位初始化其他异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失；'
+    - code: 'N0002'
+      label: '初始化不在码上'
+      severity: critical
+      advice: '1、将机器人推到二维码上；'
+    - code: 'N0012'
+      label: '连续未识别到二维码'
+      severity: critical
+      advice: '1、检查机器人是否跑偏，若是请将机器人推到码上；2、检查地码是否连续污损或者破损，若是请及时清理及更换二维码；'
+    - code: 'N0013'
+      label: '连续旋转未识别到二维码'
+      severity: critical
+      advice: '1、请检查机器人是否跑偏，若是请将机器人推到码上；2、检查地码是否污损或者破损，若是请及时清理及更换二维码；'
+    - code: 'N0014'
+      label: '地码贴错'
+      severity: critical
+      advice: '1、检查提示地码贴错的二维码的码值是否正确，粘贴角度是否符合要求，若否则请重新粘贴二维码；2、检查机器人是否有直行打滑（两个驱动轮卡住或者机器人在做没有角度的旋转）；'
+    - code: 'N0015'
+      label: '驱动轮打滑'
+      severity: critical
+      advice: '1、请检查地面平整度是否符合机器人运行的要求；2、请检查驱动轮组件是否正常，是否有异物卡涩，或者有零部件松动；'
+    - code: 'N0016'
+      label: 'SLAM上线定位异常'
+      severity: critical
+      advice: '1、请确认在slam地图上，上线点位与机器人实际所在的位置是否一致；2、请确认slam上线点周围无大量动态的物体，如不是，请更换上线点位，确保上线点定位得分在60分以上；'
+    - code: 'N0017'
+      label: 'SLAM定位丢失'
+      severity: critical
+      advice: '1、将机器人移到高得分（60分以上）区域通过急停复位操作恢复；2、在slam环境动态变化较大的区域增加固定参考，并更新地图；'
+    - code: 'N0018'
+      label: '请按复位确认SLAM上线定位'
+      severity: critical
+      advice: '1、请手动按下复位按钮，确认当前机器人是处于安全的上线点位置'
+    - code: 'N0030'
+      label: '地码遍历检查地码丢失'
+      severity: info
+      advice: '1、根据提示漏贴地码的区域进行补充地码；'
+    - code: 'N0031'
+      label: '地码遍历检查地码贴歪'
+      severity: info
+      advice: '1、根据提示贴歪的地码进行位置重新调整；'
+    - code: 'N0033'
+      label: '地码z坐标不匹配'
+      severity: critical
+      advice: '1、请检查地码的Z坐标是否正确；2、请检查机器人扫到的地码的Z坐标是否与机器人配置工具elves上配置的一致；'
+    - code: 'N0101'
+      label: '未找到slam导航地图'
+      severity: critical
+      advice: '1、请通过平台上传SLAM地图到机器人上；'
+    - code: 'N0102'
+      label: '未找到slam上线点位'
+      severity: critical
+      advice: '1、请在平台上配置slam上线点位；2、若不想通过平台配置slam上线点位，也可在机器人上线位置粘贴对应坐标的地码，通过地码上线；'
+    - code: 'N0110'
+      label: '未识别到当前楼层地码'
+      severity: info
+      advice: '1、请检查电梯口是否正确贴有地码；'
+    - code: 'N0113'
+      label: '未走出平台配置的电梯区域'
+      severity: info
+      advice: '1、检查平台电梯区域的划定是否与实际物理电梯区域吻合；2、检查机器人是否在电梯口打滑尚未驶出电梯区域；'
+    - code: 'N0114'
+      label: '未检测到电梯外部区域'
+      severity: info
+      advice: '1、请检查slam模式电梯尺寸是否正确配置；2、确认电梯外是否有其它物体，造成建图时扫到电梯外的轮廓与当前的不符；'
+    - code: 'P0001'
+      label: '软件模块异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失；'
+    - code: 'P0101'
+      label: '软件模块异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失；'
+    - code: 'P0102'
+      label: '软件模块异常'
+      severity: critical
+      advice: '1、将机器人断电重启，看该告警是否会消失；'
+    - code: 'P0201'
+      label: '托盘模板检验失败'
+      severity: warning
+      advice: '1、请检查平台托盘模板数据，重新更新机器人托盘模板，然后重启机器人；'
+    - code: 'P0202'
+      label: '本地模板检验失败'
+      severity: warning
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'PA0005'
+      label: '回传任务失败'
+      severity: warning
+      advice: '1.检查任务单中是否存在该任务，2.检查网络，3.联系技术支持'
+    - code: 'PA0007'
+      label: '等待上层继续任务超时'
+      severity: critical
+      advice: '确认上层系统是否调用继续任务'
+    - code: 'PA0008'
+      label: 'merlin初始化失败'
+      severity: critical
+      advice: '根据失败提示信息尝试解决，无法处理联系技术支持'
+    - code: 'PA0009'
+      label: 'merlin更新参数失败'
+      severity: critical
+      advice: '不支持的参数配置，无法处理联系技术支持'
+    - code: 'PA0011'
+      label: '处理merlin指令异常'
+      severity: critical
+      advice: '联系技术支持'
+    - code: 'PA0013'
+      label: '加载merlin文件异常'
+      severity: critical
+      advice: '调度文件错误或损坏，联系技术支持更新'
+    - code: 'PA0014'
+      label: 'merlin主处理调用异常'
+      severity: critical
+      advice: '数据异常，联系技术支持'
+    - code: 'PA0030'
+      label: '设备离线'
+      severity: critical
+      advice: '检查设备是否关机或者网络通信'
+    - code: 'PA0032'
+      label: '申请进入超时'
+      severity: critical
+      advice: '向第三方申请进入超时，检查网络或者第三查看拒绝原因'
+    - code: 'PA0033'
+      label: '回传上层系统超时'
+      severity: critical
+      advice: '检查网络或第三查看拒绝原因'
+    - code: 'PL0001'
+      label: '任务执行超时'
+      severity: warning
+      advice: '检查此任务是否在执行，或者对应的agv是否正常'
+    - code: 'PL0002'
+      label: '零部件寿命告警'
+      severity: critical
+      advice: '零部件寿命告警'
+    - code: 'RA0001'
+      label: 'UDP服务启动失败'
+      severity: critical
+      advice: '技术支持协助排查：1.检查端口是否被其他占用，2.是否开启此端口'
+    - code: 'RA0002'
+      label: '设备监控服务启动失败'
+      severity: critical
+      advice: '根据告警信息详情查看对应的提示信息，无法判断寻找技术支持'
+    - code: 'RA0003'
+      label: 'TCP服务启动失败'
+      severity: critical
+      advice: '技术支持协助排查：1.检查端口是否被其他占用，2.是否开启此端口'
+    - code: 'RA0008'
+      label: 'UDP服务数据接收异常'
+      severity: warning
+      advice: '数据接收解析失败，频发找技术支持协助，否则忽略即可'
+    - code: 'RA0009'
+      label: '初始化客户端失败'
+      severity: critical
+      advice: 'plc连接失败，检查网络或者设备配置'
+    - code: 'RA0010'
+      label: '初始化rabbitmq消息队列失败'
+      severity: critical
+      advice: '根据告警信息详情查看对应的提示信息，无法判断寻找技术支持'
+    - code: 'RA0012'
+      label: '关闭客户端异常'
+      severity: warning
+      advice: '关闭plc连接失败，尝试重新同步，如果解决不了重启rattletrap'
+    - code: 'RA0013'
+      label: '方法执行超时'
+      severity: warning
+      advice: '某个方法模块执行时间过长，如果设备行走卡顿可尝试重启或联系技术支持'
+    - code: 'RA0014'
+      label: '状态完成超时'
+      severity: warning
+      advice: '某个任务结点完成时间过长会打印'
+    - code: 'RD0001'
+      label: '设备活动回传lothar失败'
+      severity: critical
+      advice: '检查设备活动的对应的任务是否在执行，不在执行应当重置此设备活动'
+    - code: 'RD0002'
+      label: '设备指令长时间未响应'
+      severity: critical
+      advice: '检查设备连接或者指令配置，或plc协助查看拒绝响应原因'
+    - code: 'RD0003'
+      label: '设备停留时间过长'
+      severity: critical
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'RD0005'
+      label: '设备注册失败'
+      severity: info
+      advice: '若设备属于agv，请在设备管理的设备类型中添加此设备类型，然后等待重新注册；若属于其他设备，请检查地图中是否配置了此设备'
+    - code: 'RD0017'
+      label: '设备活动执行超时'
+      severity: critical
+      advice: '根据设备管理查看设备活动：1.检查指令是否写入成功，2.检查设备是否有按配置信息返回数据'
+    - code: 'RD0018'
+      label: '执行设备流程异常'
+      severity: critical
+      advice: '根据告警信息详情查看对应的提示信息，无法判断寻找技术支持'
+    - code: 'RD0100'
+      label: '处理设备流程异常'
+      severity: critical
+      advice: '根据告警信息详情查看对应的提示信息，无法判断寻找技术支持'
+    - code: 'RD0101'
+      label: '处理设备活动异常'
+      severity: critical
+      advice: '根据告警信息详情查看对应的提示信息，无法判断寻找技术支持'
+    - code: 'RD0102'
+      label: '处理处于回传状态的设备活动异常'
+      severity: critical
+      advice: '根据告警信息详情查看对应的提示信息，无法判断寻找技术支持'
+    - code: 'RD0103'
+      label: '更新通信角色为客户端的设备状态异常'
+      severity: critical
+      advice: '根据告警信息详情查看对应的提示信息，无法判断寻找技术支持'
+    - code: 'RD0104'
+      label: '监控推送设备状态异常'
+      severity: critical
+      advice: '根据告警信息详情查看对应的提示信息，无法判断寻找技术支持'
+    - code: 'RD0105'
+      label: '推送设备状态到influxdb异常'
+      severity: critical
+      advice: '根据告警信息详情查看对应的提示信息，无法判断寻找技术支持'
+    - code: 'S0000'
+      label: '移动任务执行失败'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；'
+    - code: 'S0001'
+      label: '任务目标点异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0002'
+      label: '任务目标路径角度异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0004'
+      label: '当前任务与地图z坐标不匹配'
+      severity: warning
+      advice: '1、请检查地码的Z坐标是否正确；2、请检查机器人扫到的地码的Z坐标是否与机器人配置工具elves上配置的一致；'
+    - code: 'S0100'
+      label: '取货任务执行失败'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0101'
+      label: '托盘检测传感器未触发'
+      severity: warning
+      advice: '1、请检查机器人上的三个托盘检测传感器是否有异物或者损坏；2、请检查托盘是否空隙过大，托盘检测传感器的光束直接透过托盘，无法检测到托盘；3、请检查托盘是否是颜色为黑色、黄色，或者不绣钢表面等特殊情况造成无法检测到；'
+    - code: 'S0102'
+      label: '取货任务参数错误'
+      severity: warning
+      advice: '1、查看平台配置的取货角度参数是否正确；'
+    - code: 'S0103'
+      label: '取货任务模板ID错误'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0104'
+      label: '取货任务模板未下发'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0105'
+      label: '取货货物高度超限'
+      severity: warning
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'S0121'
+      label: '取货中运动异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；'
+    - code: 'S0122'
+      label: '取货任务同步进入异常'
+      severity: warning
+      advice: '1、确认机器人是否有显示驱动轮打滑报警或者目测机器人本体驱动轮是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的驱动轮；2、目测确认叉臂伸出收回过程中是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的叉臂行走轮；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的拉线传感器，具体操作方法请见维保手册；'
+    - code: 'S0123'
+      label: '取货任务同步退出异常'
+      severity: warning
+      advice: '1、确认机器人是否有显示驱动轮打滑报警或者目测机器人本体驱动轮是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的驱动轮；2、目测确认叉臂伸出收回过程中是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的叉臂行走轮；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的拉线传感器，具体操作方法请见维保手册；'
+    - code: 'S0141'
+      label: '取货任务移动到识别点异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0142'
+      label: '取货任务托盘识别失败'
+      severity: warning
+      advice: '1、检查托盘摆放位置是否歪斜和距离是否过近或者过远导致识别异常；2、确认机器人配置的托盘模板是否正确；3、确认机器人前面2个激光雷达安装角度是否水平，激光雷达表面是否有损坏，激光雷达是否标定；'
+    - code: 'S0143'
+      label: '取货任务库位内无托盘'
+      severity: warning
+      advice: '1、检查平台是否正确配置库位状态（有无货），需与实际保持一致；2、检查库位是否有托盘，若无则补充托盘并进行急停复位操作继续任务；'
+    - code: 'S0144'
+      label: '取货任务调整异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0145'
+      label: '取货托盘位置异常'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0146'
+      label: '取货托盘称重异常'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0147'
+      label: '取货非安全位置'
+      severity: warning
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'S0161'
+      label: '取货任务叉臂下放异常'
+      severity: warning
+      advice: '1、请检查叉臂抬叉机构在结构上是否有卡住或松动的情况；2、请检查叉臂抬叉机构的传感器是否有损坏、异物卡住、安装位置松动等异常；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0162'
+      label: '取货任务叉臂抬升异常'
+      severity: warning
+      advice: '1、请检查叉臂抬叉机构在结构上是否有卡住或松动的情况；2、请检查叉臂抬叉机构的传感器是否有损坏、异物卡住、安装位置松动等异常；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0163'
+      label: '取货任务叉臂伸出异常'
+      severity: warning
+      advice: '1、请检查叉臂行走运动机构在结构上是否有卡住或松动的情况；2、请检查拉线传感器是否有异常，如拉线数据不变化，拉线拉绳断了；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0164'
+      label: '取货任务叉臂收回异常'
+      severity: warning
+      advice: '1、请检查叉臂行走运动机构在结构上是否有卡住或松动的情况；2、请检查拉线传感器是否有异常，如拉线数据不变化，拉线拉绳断了；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0165'
+      label: '取货任务举升机构举升异常'
+      severity: warning
+      advice: '1、请检查叉臂举升机构在结构上是否有卡住或松动的情况；2、请检查叉臂举升上、下限位传感器是否是否有损坏、异物卡住、安装位置松动等异常；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0166'
+      label: '取货任务举升机构下放异常'
+      severity: warning
+      advice: '1、请检查叉臂举升机构在结构上是否有卡住或松动的情况；2、请检查叉臂举升上、下限位传感器是否是否有损坏、异物卡住、安装位置松动等异常；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0167'
+      label: '取货任务插销异常'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0168'
+      label: '取货脚轮异常'
+      severity: warning
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'S0169'
+      label: '取货任务叉臂电机保护中'
+      severity: warning
+      advice: '1、请检查叉臂行走地面的情况，是否有坡、坑洼等情况，造成叉臂移动阻力过大，不能移动；2、请检查叉臂行走机构是否有卡住、松动、或者零部件损坏；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0170'
+      label: '取货任务叉臂伸出不一致'
+      severity: warning
+      advice: '1、请检查叉臂伸出或者收回动作是否有卡住；2、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0171'
+      label: '取货任务举升高度不一致'
+      severity: warning
+      advice: '1、检查举升机构结构是否卡住等异常；2、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0172'
+      label: '取货任务叉臂碰撞'
+      severity: warning
+      advice: '1、将叉臂碰撞到的物体挪开后，操作急停复位恢复机器人；'
+    - code: 'S0174'
+      label: '取货货架定位失败'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0175'
+      label: '取货货架位置偏差过大'
+      severity: warning
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'S0183'
+      label: '取货转盘复位异常'
+      severity: warning
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'S0185'
+      label: '取货任务叉臂机构未就绪'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0200'
+      label: '放货任务执行失败'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；'
+    - code: 'S0201'
+      label: '放货托盘未移出车体'
+      severity: warning
+      advice: '1、检查托盘是否移出车体，若未移出则需解决导致托盘未能完全移出车体的原因；2、检查拉线传感器数值是否与叉臂行走距离匹配（叉臂已正常伸出但拉线传感器数值仍表征叉臂未正常伸出）；'
+    - code: 'S0202'
+      label: '放货未检测到托盘'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0221'
+      label: '放货中运动异常'
+      severity: info
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；'
+    - code: 'S0222'
+      label: '放货任务同步退出异常'
+      severity: warning
+      advice: '1、确认机器人是否有显示驱动轮打滑报警或者目测机器人本体驱动轮是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的驱动轮；2、目测确认叉臂伸出收回过程中是否有打滑现象，若是则需调整此处地面条件，若仍无法解决则可考虑更换摩擦系数更大的叉臂行走轮；3、以上操作方法如还不能解决问题，如果有备件请断电后更换一个新的拉线传感器，具体操作方法请见维保手册；'
+    - code: 'S0241'
+      label: '放货任务移动到识别点异常'
+      severity: info
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0242'
+      label: '放货任务库位特征点识别失败'
+      severity: warning
+      advice: '1、检查窄储位尺寸配置是否正确；'
+    - code: 'S0243'
+      label: '放货任务库位被侵占'
+      severity: warning
+      advice: '1、检查库位是否有障碍物，若是则清理库位障碍物，如果是载具支架、对接地辊筒等设备需要关闭库位探测功能；2、检查是否是误检测旁边托盘为障碍物，若是则需调整托盘间距或者关闭库位探测功能；'
+    - code: 'S0244'
+      label: '放货任务调整异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0245'
+      label: '放货非安全位置'
+      severity: info
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'S0261'
+      label: '放货任务叉臂下放异常'
+      severity: warning
+      advice: '1、请检查叉臂抬叉机构在结构上是否有卡住或松动的情况；2、请检查叉臂抬叉机构的传感器是否有损坏、异物卡住、安装位置松动等异常；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0262'
+      label: '放货任务叉臂抬升异常'
+      severity: warning
+      advice: '1、请检查叉臂抬叉机构在结构上是否有卡住或松动的情况；2、请检查叉臂抬叉机构的传感器是否有损坏、异物卡住、安装位置松动等异常；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0263'
+      label: '放货任务叉臂伸出异常'
+      severity: warning
+      advice: '1、请检查叉臂行走运动机构在结构上是否有卡住或松动的情况；2、请检查拉线传感器是否有异常，如拉线数据不变化，拉线拉绳断了；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0264'
+      label: '放货任务叉臂收回异常'
+      severity: warning
+      advice: '1、请检查叉臂行走运动机构在结构上是否有卡住或松动的情况；2、请检查拉线传感器是否有异常，如拉线数据不变化，拉线拉绳断了；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0265'
+      label: '放货任务举升机构举升异常'
+      severity: warning
+      advice: '1、请检查叉臂举升机构在结构上是否有卡住或松动的情况；2、请检查叉臂举升上、下限位传感器是否是否有损坏、异物卡住、安装位置松动等异常；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0266'
+      label: '放货任务举升机构下放异常'
+      severity: warning
+      advice: '1、请检查叉臂举升机构在结构上是否有卡住或松动的情况；2、请检查叉臂举升上、下限位传感器是否是否有损坏、异物卡住、安装位置松动等异常；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0267'
+      label: '放货任务插销异常'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0268'
+      label: '放货任务脚轮异常'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0269'
+      label: '放货任务叉臂电机保护中'
+      severity: warning
+      advice: '1、请检查叉臂行走地面的情况，是否有坡、坑洼等情况，造成叉臂移动阻力过大，不能移动；2、请检查叉臂行走机构是否有卡住、松动、或者零部件损坏；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0270'
+      label: '放货任务叉臂伸出不一致'
+      severity: warning
+      advice: '1、请检查叉臂伸出或者收回动作是否有卡住；2、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0271'
+      label: '放货任务举升高度不一致'
+      severity: warning
+      advice: '1、检查举升机构结构是否卡住等异常；2、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0272'
+      label: '放货任务叉臂碰撞'
+      severity: warning
+      advice: '1、将叉臂碰撞到的物体挪开后，操作急停复位恢复机器人；'
+    - code: 'S0273'
+      label: '放货转盘复位异常'
+      severity: warning
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'S0274'
+      label: '放货货架定位失败'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0275'
+      label: '放货货架位置偏差过大'
+      severity: warning
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'S0281'
+      label: '放货移动模块异常'
+      severity: warning
+      advice: '查看机器人日志与后台服务状态，重启相应服务/模块；反复出现请导出日志联系技术支持。'
+    - code: 'S0285'
+      label: '放货任务叉臂机构未就绪'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0300'
+      label: '充电任务执行失败'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0301'
+      label: '充电任务充电桩未使能'
+      severity: warning
+      advice: '1、在充电桩显示屏上检查充电桩配置和状态是否正常；'
+    - code: 'S0302'
+      label: '充电任务充电桩状态异常'
+      severity: warning
+      advice: '1、在充电桩显示屏上检查充电桩配置和状态是否正常；'
+    - code: 'S0303'
+      label: '充电任务充电桩非自动模式'
+      severity: warning
+      advice: '1、在充电桩显示屏上检查充电桩配置和状态是否正常；'
+    - code: 'S0304'
+      label: '充电任务充电桩被占用'
+      severity: warning
+      advice: '1、在充电桩触摸屏上点击停止充电，手动解除占用车辆的充电任务；'
+    - code: 'S0305'
+      label: '充电任务充电桩电流异常'
+      severity: warning
+      advice: '1、检查机器人与充电桩的充电口是否充分接触；'
+    - code: 'S0306'
+      label: '充电任务充电桩通信无法连接'
+      severity: warning
+      advice: '1、分别通过机器人和充电桩的触摸屏查看各自的网络通信是否正常；'
+    - code: 'S0307'
+      label: '充任任务充电桩通信连接断开'
+      severity: warning
+      advice: '1、分别通过机器人和充电桩的触摸屏查看各自的网络通信是否正常；'
+    - code: 'S0308'
+      label: '充电任务充电桩检测电压异常'
+      severity: warning
+      advice: '检查电量/充电桩状态与充电接触器，安排充电后复位；电池异常请联系维保。'
+    - code: 'S0321'
+      label: '充电任务运动模块异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0341'
+      label: '充电任务移动到识别点异常'
+      severity: info
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0342'
+      label: '充电任务充电桩识别失败'
+      severity: warning
+      advice: '1、检查充电桩感知配置（充电桩模板）是否正确，如不正确请更正；'
+    - code: 'S0343'
+      label: '充电任务调整异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0400'
+      label: '扫码任务扫托盘码失败'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0401'
+      label: '扫码任务托盘码不识别'
+      severity: warning
+      advice: '1、检查托盘码是否缺失、损坏等，若是则及时更换托盘码，然后操作急停复位后机器人再次进行扫码作业，，或者手动强制完成当前任务亦可；'
+    - code: 'S0402'
+      label: '扫码任务托盘码不匹配'
+      severity: warning
+      advice: '1、检查平台下发给机器人的二维码与机器人扫到的二维码信息是否一致，如不一致请更换托盘码，然后操作急停复位后机器人再次进行扫码作业，或者手动强制完成当前任务亦可；'
+    - code: 'S0421'
+      label: '扫码任务移动到识别点异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0422'
+      label: '扫码任务托盘识别失败'
+      severity: warning
+      advice: '1、请检查托盘摆放位置是否歪斜和距离是否过近或者过远导致识别异常；2、请确认机器人配置的托盘模板是否正确；3、请确认机器人前面2个激光雷达安装角度是否水平，激光雷达表面是否有损坏，激光雷达是否标定；'
+    - code: 'S0423'
+      label: '扫码任务调整异常'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；2、检查此处地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0424'
+      label: '扫码任务库位内无托盘'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0500'
+      label: '恢复任务执行失败'
+      severity: warning
+      advice: '1、请检查叉臂行走运动机构、举升机构和抬叉机构在结构上是否有卡住的情况；2、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0501'
+      label: '恢复任务叉臂动作超时'
+      severity: warning
+      advice: '1、请检查叉臂行走运动机构和抬叉机构在结构上是否有卡住的情况；2、解决异常问题后，手动将机器人恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；3、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0502'
+      label: '恢复任务插销动作超时'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'S0503'
+      label: '恢复任务抬叉动作超时'
+      severity: warning
+      advice: '1、请检查叉臂抬叉机构在结构上是否有卡住的情况；2、解决异常问题后，手动将机器人恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；3、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0504'
+      label: '恢复任务举升失败'
+      severity: warning
+      advice: '1、请检查叉臂举升机构在结构上是否有卡住的情况；2、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0505'
+      label: '恢复任务叉臂动作次数超限'
+      severity: warning
+      advice: '1、请检查叉臂行走运动机构、举升机构和抬叉机构在结构上是否有卡住的情况；2、解决异常问题后，手动将机器人恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；3、检查此处货位地面是否有坑、缝隙或水渍等影响机器人运行的情况'
+    - code: 'S0506'
+      label: '恢复任务叉臂电机保护中'
+      severity: warning
+      advice: '1、请检查叉臂行走地面的情况，是否有坡、坑洼等情况，造成叉臂移动阻力过大，不能移动；2、请检查叉臂行走机构是否有卡住、松动、或者零部件损坏；3、解决异常问题后，手动将车恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'S0507'
+      label: '恢复任务无法执行'
+      severity: warning
+      advice: '1、检查是否有报拉线传感器离线等告警，若是则在解决拉线传感器告警问题后，手动将机器人恢复到初始状态（叉臂收回，举升低位），将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；2、尝试重启机器人；'
+    - code: 'T0002'
+      label: '遇障停车'
+      severity: warning
+      advice: '1、请检查机器人周围是否有障碍物阻挡机器人的行进路线，若有则请及时挪开；2、请检查激光雷达表面是否有灰尘等，可用干净抹布擦拭；3、请检查平台的线属性的避障距离设置是否过大导致识别到周围正常的墙、货物等；4、检查是否有阳光直射或者高反光物体导致避障相机报遇障；5、确认消除遇障源后，请拍下急停按钮后松开急停按钮，并按复位按钮，消除告警；'
+    - code: 'T0003'
+      label: '移动任务无法执行'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'T0006'
+      label: '移动任务无法执行'
+      severity: warning
+      advice: '1、将机器人推到二维码或者拓扑点上，操作急停复位让机器人恢复；'
+    - code: 'T0007'
+      label: '请收起叉臂后再遥控'
+      severity: warning
+      advice: '1、将叉臂手动操作收回到机器人本体上之后，再遥控机器人；'
+    - code: 'T0008'
+      label: '运动中货架位置发生偏移'
+      severity: warning
+      advice: '按现场 SOP 检查相关部件与任务状态，确认安全后复位；反复出现请联系设备厂家。'
+    - code: 'T0009'
+      label: '运动中货架定位失败'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'T0010'
+      label: '路径叠加失败'
+      severity: warning
+      advice: '核对任务/库位/托盘与定位状态，排除卡阻后重新下发任务或复位；必要时人工介入。'
+    - code: 'Z0001'
+      label: '充电桩没检测到叉车'
+      severity: critical
+      advice: '1、检查叉车充电桩充电臂下方的光电开关是否能正常检测；2、检查叉车停靠的位置是否过远导致光电开光未能检测到；'
+    - code: 'Z0002'
+      label: '充电桩未使能'
+      severity: critical
+      advice: '1、通过充电桩触摸屏点击使能按钮，就可以使能充电桩了；'
+    - code: 'Z0003'
+      label: '充电桩与机器人通信失联'
+      severity: critical
+      advice: '1、分别通过机器人和充电桩的触摸屏查看各自的网络通信是否正常；2、检查平台下发给机器人的充电任务是否缺少充电桩IP，或者IP错误；'
+    - code: 'Z0101'
+      label: '充电头限位触发'
+      severity: critical
+      advice: '1、检查叉车的充电位置是否处于充电桩充电臂触及不到的地方；'
+    - code: 'Z0102'
+      label: '充电头温度过高'
+      severity: critical
+      advice: '1、检查充电桩和机器人各自的充电触头和充电线是否短路或者有异物导致温度过高；'
+    - code: 'Z0201'
+      label: '充电机报错误状态'
+      severity: critical
+      advice: '1、查看充电桩日志，看充电机的错误状态是否是欠压或者短路，若是则需要检查电池和充电头的接线是否接错或松动；'
+    - code: 'Z0202'
+      label: '充电机离线'
+      severity: critical
+      advice: '1、检查充电机与主控制器的通讯线是否损坏；2、检查充电机与主控制器各自的can口是否松动或者损坏；'
+    # 本项目边缘网关的系统级告警（Excel 厂家表没有，但链路语义必须保留）
+    - code: 'LINK-001'
+      label: '边缘采集心跳丢失'
+      severity: warning
+      advice: '检查 AGV 无线漫游与边缘网关链路；恢复后事件自动补传，必要时人工确认。'
+  arm:
+    - code: ARM-310
+      label: 伺服驱动器报警
+      severity: critical
+      advice: 读取机器人示教器报警代码，检查对应轴抱闸、电缆与减速机。
+    - code: ARM-311
+      label: 真空压力不足
+      severity: warning
+      advice: 检查真空发生器、气管与吸盘密封面，确认纸箱表面无破损。
+    - code: ARM-312
+      label: 安全光栅触发
+      severity: critical
+      advice: 确认码垛单元内无人员或异物；清除后按复位按钮恢复。
+    - code: ARM-313
+      label: 码垛位姿超差
+      severity: warning
+      advice: 复核托盘定位销、来料位置与视觉标定参数。
+    - code: ARM-314
+      label: 夹具通讯中断
+      severity: critical
+      advice: 检查末端夹具总线接头与拖链内线缆磨损情况。
+  lift:
+    - code: LIFT-410
+      label: 层门联锁断开
+      severity: critical
+      advice: 检查各层安全门关闭到位情况与门锁触点，禁止强制运行。
+    - code: LIFT-411
+      label: 提升变频器故障
+      severity: critical
+      advice: 查看变频器故障记录，检查制动电阻与编码器反馈。
+    - code: LIFT-412
+      label: 平层定位偏差
+      severity: warning
+      advice: 清洁平层传感器，复核提升编码器脉冲与链条伸长量。
+  wrapper:
+    - code: WRAP-510
+      label: 缠膜断膜
+      severity: warning
+      advice: 检查膜卷余量、预拉伸机构与切膜刀，重新穿膜后复位。
+    - code: WRAP-511
+      label: 转盘定位异常
+      severity: warning
+      advice: 检查转盘接近开关与托盘是否居中，清理轨道异物。
+    - code: WRAP-512
+      label: 薄膜余量不足
+      severity: info
+      advice: 预计 10 分钟内耗尽，请通知包装班组更换膜卷。
+
+devices:
+  # ------------------------------ A 区 · 堆垛机 ------------------------------
+  - id: UL01
+    name: 1 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 01 巷道
+    sceneNode: UL01
+    profile: stacker
+    plc: PLC-SRM-01
+    priority: 1
+    description: 南侧单立柱堆垛机 · 额定载重 1500 kg · 起升 21.3 m
+  - id: UL02
+    name: 2 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 02 巷道
+    sceneNode: UL02
+    profile: stacker
+    plc: PLC-SRM-01
+    priority: 1
+    description: 单立柱堆垛机 · 覆盖 02 巷道 9 层货位
+  - id: UL03
+    name: 3 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 03 巷道
+    sceneNode: UL03
+    profile: stacker
+    plc: PLC-SRM-01
+    priority: 1
+    description: 单立柱堆垛机 · 覆盖 03 巷道 9 层货位
+  - id: UL04
+    name: 4 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 04 巷道
+    sceneNode: UL04
+    profile: stacker
+    plc: PLC-SRM-01
+    priority: 1
+    description: 单立柱堆垛机 · 覆盖 04 巷道 9 层货位
+  - id: UL05
+    name: 5 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 05 巷道
+    sceneNode: UL05
+    profile: stacker_dual
+    plc: PLC-SRM-02
+    priority: 1
+    description: 双立柱堆垛机 · 覆盖 05 巷道 9 层货位
+  - id: UL06
+    name: 6 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 06 巷道
+    sceneNode: UL06
+    profile: stacker_dual
+    plc: PLC-SRM-02
+    priority: 1
+    description: 双立柱堆垛机 · 覆盖 06 巷道 9 层货位
+  - id: UL07
+    name: 7 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 07 巷道
+    sceneNode: UL07
+    profile: stacker_dual
+    plc: PLC-SRM-02
+    priority: 1
+    description: 双立柱堆垛机 · 覆盖 07 巷道 9 层货位
+  - id: UL08
+    name: 8 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 08 巷道
+    sceneNode: UL08
+    profile: stacker_dual
+    plc: PLC-SRM-02
+    priority: 1
+    description: 双立柱堆垛机 · 覆盖 08 巷道 9 层货位
+  - id: UL09
+    name: 9 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 09 巷道
+    sceneNode: UL09
+    profile: stacker
+    plc: PLC-SRM-03
+    priority: 1
+    description: 单立柱堆垛机 · 覆盖 09 巷道 9 层货位
+  - id: UL10
+    name: 10 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 10 巷道
+    sceneNode: UL10
+    profile: stacker
+    plc: PLC-SRM-03
+    priority: 1
+    description: 单立柱堆垛机 · 覆盖 10 巷道 9 层货位
+  - id: UL11
+    name: 11 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 11 巷道
+    sceneNode: UL11
+    profile: stacker
+    plc: PLC-SRM-03
+    priority: 1
+    description: 单立柱堆垛机 · 覆盖 11 巷道 9 层货位
+  - id: UL12
+    name: 12 号堆垛机
+    type: stacker
+    floor: 1F
+    zone: A 区 · 12 巷道
+    sceneNode: UL12
+    profile: stacker
+    plc: PLC-SRM-03
+    priority: 1
+    description: 北侧单立柱堆垛机 · 覆盖 12 巷道 9 层货位
+
+  # ------------------------------ C 区 · 机械臂 ------------------------------
+  - id: PL31
+    name: 1 号机械臂
+    type: arm
+    floor: 3F
+    zone: C 区 · 码垛工段
+    sceneNode: PL31
+    profile: arm
+    plc: PLC-ARM-01
+    priority: 2
+    description: 六轴码垛机器人 · 负载 180 kg · 臂展 3.1 m
+  - id: PL32
+    name: 2 号机械臂
+    type: arm
+    floor: 3F
+    zone: C 区 · 码垛工段
+    sceneNode: PL32
+    profile: arm
+    plc: PLC-ARM-01
+    priority: 2
+    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+  - id: PL33
+    name: 3 号机械臂
+    type: arm
+    floor: 3F
+    zone: C 区 · 码垛工段
+    sceneNode: PL33
+    profile: arm
+    plc: PLC-ARM-01
+    priority: 2
+    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+  - id: PL34
+    name: 4 号机械臂
+    type: arm
+    floor: 3F
+    zone: C 区 · 码垛工段
+    sceneNode: PL34
+    profile: arm
+    plc: PLC-ARM-01
+    priority: 2
+    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+  - id: PL35
+    name: 5 号机械臂
+    type: arm
+    floor: 3F
+    zone: C 区 · 码垛工段
+    sceneNode: PL35
+    profile: arm
+    plc: PLC-ARM-02
+    priority: 2
+    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+  - id: PL36
+    name: 6 号机械臂
+    type: arm
+    floor: 3F
+    zone: C 区 · 码垛工段
+    sceneNode: PL36
+    profile: arm
+    plc: PLC-ARM-02
+    priority: 2
+    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+  - id: PL37
+    name: 7 号机械臂
+    type: arm
+    floor: 3F
+    zone: C 区 · 码垛工段
+    sceneNode: PL37
+    profile: arm
+    plc: PLC-ARM-02
+    priority: 2
+    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+  - id: PL38
+    name: 8 号机械臂
+    type: arm
+    floor: 3F
+    zone: C 区 · 码垛工段
+    sceneNode: PL38
+    profile: arm
+    plc: PLC-ARM-02
+    priority: 2
+    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+
+  # ------------------------------ A 区 · 提升机 ------------------------------
+  - id: D-LF01
+    name: 1 号提升机
+    type: lift
+    floor: 1F
+    zone: A 区 · 垂直输送
+    sceneNode: D-LF01
+    profile: lift
+    plc: PLC-LIFT-01
+    priority: 3
+    description: 托盘提升机 · 0–12 m 三层贯通
+  - id: D-LF02
+    name: 2 号提升机
+    type: lift
+    floor: 1F
+    zone: A 区 · 垂直输送
+    sceneNode: D-LF02
+    profile: lift
+    plc: PLC-LIFT-01
+    priority: 3
+    description: 托盘提升机 · 0–12 m 三层贯通
+
+  # ------------------------------ 缠膜机 ------------------------------
+  - id: F2-WRAP1
+    name: 2F 缠膜机
+    type: wrapper
+    floor: 2F
+    zone: E 区 · 缠膜工位
+    sceneNode: F2-WRAP1
+    profile: wrapper
+    plc: PLC-WRAP-01
+    priority: 3
+    description: 自动转盘缠膜机 · 预拉伸 250%
+  - id: F3-WRAP1
+    name: 3F 缠膜机 A
+    type: wrapper
+    floor: 3F
+    zone: C 区 · 缠膜工位
+    sceneNode: F3-WRAP1
+    profile: wrapper
+    plc: PLC-WRAP-02
+    priority: 3
+    description: 自动转盘缠膜机 · 预拉伸 250%
+  - id: F3-WRAP2
+    name: 3F 缠膜机 B
+    type: wrapper
+    floor: 3F
+    zone: C 区 · 缠膜工位
+    sceneNode: F3-WRAP2
+    profile: wrapper
+    plc: PLC-WRAP-02
+    priority: 3
+    description: 自动转盘缠膜机 · 预拉伸 250%
+
+  # ------------------------------ AGV 示例 ------------------------------
+  - { id: AC101, name: AC101, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC101, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AC108, name: AC108, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC108, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AC116, name: AC116, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC116, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AC124, name: AC124, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC124, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AC136, name: AC136, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC136, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AC148, name: AC148, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC148, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AC155, name: AC155, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC155, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AC201, name: AC201, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC201, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+  - { id: AC205, name: AC205, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC205, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+  - { id: AC210, name: AC210, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC210, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+  - { id: AC218, name: AC218, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC218, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+  - { id: AC227, name: AC227, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC227, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+  - { id: AC233, name: AC233, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC233, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+  - { id: AL301, name: AL301, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL301, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AL306, name: AL306, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL306, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AL312, name: AL312, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL312, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AL320, name: AL320, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL320, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AL332, name: AL332, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL332, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AL341, name: AL341, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL341, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
+  - { id: AC302, name: AC302, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AC302, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+  - { id: AC310, name: AC310, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AC310, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+  - { id: AC316, name: AC316, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AC316, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+
+  # ------------------------------ 输送线（逻辑分组） ------------------------------
+  - id: CP11
+    name: 1F 出库输送线
+    type: conveyor
+    floor: 1F
+    zone: D 区 · 出库接驳
+    sceneNode: P01004
+    profile: conveyor
+    plc: PLC-CONV-01
+    priority: 5
+    description: 成品出库 · 282 段链条/滚筒输送机
+  - id: CP32
+    name: 2F 拣选线 A
+    type: conveyor
+    floor: 2F
+    zone: B 区 · 拣选输送
+    sceneNode: P02002
+    profile: conveyor
+    plc: PLC-CONV-02
+    priority: 5
+    description: 多穿拣选 · 北侧合流段
+  - id: CP33
+    name: 2F 拣选线 B
+    type: conveyor
+    floor: 2F
+    zone: B 区 · 拣选输送
+    sceneNode: F2-C2001
+    profile: conveyor
+    plc: PLC-CONV-02
+    priority: 5
+    description: 多穿拣选 · 中段缓存输送
+  - id: CP34
+    name: 2F 拣选线 C
+    type: conveyor
+    floor: 2F
+    zone: B 区 · 拣选输送
+    sceneNode: F2-C2013
+    profile: conveyor
+    plc: PLC-CONV-02
+    priority: 5
+    description: 多穿拣选 · 南侧回流段
+  - id: CP35
+    name: 2F 缠膜接驳线
+    type: conveyor
+    floor: 2F
+    zone: E 区 · 缠膜工位
+    sceneNode: P03002
+    profile: conveyor
+    plc: PLC-CONV-03
+    priority: 5
+    description: 缠膜机上下料接驳输送
+  - id: CP41
+    name: 3F 入库输送线
+    type: conveyor
+    floor: 3F
+    zone: C 区 · 成品入库
+    sceneNode: P11001
+    profile: conveyor
+    plc: PLC-CONV-04
+    priority: 5
+    description: 码垛成品输出 · AGV 接驳缓存段
+  - id: CP42
+    name: 3F 码垛输送线
+    type: conveyor
+    floor: 3F
+    zone: C 区 · 码垛工段
+    sceneNode: P11002
+    profile: conveyor
+    plc: PLC-CONV-04
+    priority: 5
+    description: 纸箱来料 · 机械臂码垛工位
