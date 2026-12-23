@@ -55,7 +55,7 @@ test('demo：trigger/clear/burst/reset、场景解析、未知设备兜底、重
   // 指定场景 agv-estop（AL312 / '129'）：AGV 急停
   const agv = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }));
   assert.equal(agv.record.deviceId, 'AL312');
-  assert.equal(agv.record.code, '129');
+  assert.equal(agv.record.code, 'G1000');
   assert.equal(agv.record.label, '急停触发');
   assert.equal(agv.record.severity, 'critical');
   assert.equal(agv.record.deviceType, 'agv');
@@ -63,7 +63,7 @@ test('demo：trigger/clear/burst/reset、场景解析、未知设备兜底、重
   assert.equal(agv.record.zone, 'C 区 · 成品入库');
   assert.equal(agv.record.deviceName, 'AL312');
   assert.equal(agv.record.location, '三层 · C 区 · 成品入库');
-  assert.match(agv.record.advice, /AGV 周边无人员/);
+  assert.match(agv.record.advice, /急停按钮/);
 
   // 显式 deviceId + code：UL05 / 1037
   const explicit = unwrap(
@@ -239,7 +239,7 @@ test('demo：duplicate/replay 幂等、out-of-order 乱序忽略、pause-link/re
   active = unwrap(await api(ctx, 'GET', '/api/alarms?status=active'));
   assert.equal(active.length, 3);
   const byDevice = new Map(active.map((a: any) => [a.deviceId, a]));
-  assert.equal((byDevice.get('PL34') as any).label, '伺服驱动器报警');
+  assert.equal((byDevice.get('PL34') as any).label, 'J2 轴伺服过流');
   assert.equal((byDevice.get('CP33') as any).label, '输送机堵包');
   link = unwrap(await api(ctx, 'GET', '/api/state')).metrics.link;
   assert.equal(link.paused, false);
@@ -354,7 +354,7 @@ test('ADMIN_TOKEN：/api/admin/reload 与 /api/demo/* 需管理令牌；ingest �
   const rdata = reload.body.data;
   assert.equal(rdata.configVersionBefore, rdata.configVersion);
   assert.equal(rdata.devices, 54);
-  assert.equal(rdata.scenarios, 7);
+  assert.equal(rdata.scenarios, 8);
   assert.deepEqual(rdata.restartRequired, []);
   assert.deepEqual(rdata.applied, []);
 
@@ -368,17 +368,17 @@ test('ADMIN_TOKEN：/api/admin/reload 与 /api/demo/* 需管理令牌；ingest �
   const demo = await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'arm-servo' }, adminToken });
   assert.equal(demo.status, 200);
   assert.equal(demo.body.data.record.deviceId, 'PL34');
-  assert.equal(demo.body.data.record.label, '伺服驱动器报警');
+  assert.equal(demo.body.data.record.label, 'J2 轴伺服过流');
 
   // 管理令牌不能替代 edgeToken 写事件
   const ingestWithAdminOnly = await api(ctx, 'POST', '/api/ingest/events', {
     adminToken,
-    body: { eventId: 'admin-not-edge', deviceId: 'PL34', code: 'ARM-310', state: 'raised' },
+    body: { eventId: 'admin-not-edge', deviceId: 'PL34', code: 'ARM-202', state: 'raised' },
   });
   assert.equal(ingestWithAdminOnly.status, 401);
   const ingestWithEdge = await api(ctx, 'POST', '/api/ingest/events', {
     token: TEST_EDGE_TOKEN,
-    body: { eventId: 'admin-edge-ok', deviceId: 'PL31', code: 'ARM-311', state: 'raised', sourceTs: Date.now() - 1000 },
+    body: { eventId: 'admin-edge-ok', deviceId: 'PL31', code: 'ARM-301', state: 'raised', sourceTs: Date.now() - 1000 },
   });
   assert.equal(ingestWithEdge.status, 200);
   assert.equal(ingestWithEdge.body.data.accepted, 1);

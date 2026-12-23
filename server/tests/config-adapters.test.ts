@@ -35,16 +35,16 @@ function cleanEnv(extra: EnvMap = {}): EnvMap {
 test('loadConfig：读取四份 YAML、校验结构、configVersion 为确定性内容哈希', () => {
   const cfg = loadConfig({ env: cleanEnv() });
   assert.equal(cfg.rootDir, findProjectRoot(undefined, cleanEnv()));
-  assert.ok(cfg.rootDir.endsWith('scada3d'));
+  assert.ok(cfg.rootDir.endsWith('scada3d_new'));
   assert.equal(cfg.site.site.id, 'hengan-cq-phase3');
   assert.equal(cfg.site.site.timezone, 'Asia/Shanghai');
   assert.equal(cfg.site.site.demo, true);
   assert.equal(cfg.site.floors.length, 3);
-  assert.equal(cfg.site.scenarios.length, 7);
+  assert.equal(cfg.site.scenarios.length, 8);
   assert.equal(cfg.devices.devices.length, 54);
-  assert.equal(Object.keys(cfg.devices.alarmProfiles).length, 7);
+  assert.equal(Object.keys(cfg.devices.alarmProfiles).length, 8);
   assert.equal(cfg.devices.alarmProfiles.stacker!.length, 128);
-  assert.equal(cfg.devices.alarmProfiles.agv!.find((i) => i.code === '129')!.severity, 'critical');
+  assert.equal(cfg.devices.alarmProfiles.agv!.find((i) => i.code === 'G1000')!.severity, 'critical');
   // 12 台 PLC（lead 已补齐 PLC-WRAP-* / PLC-CONV-*）、32 台点位设备
   assert.equal(cfg.plcs.plcs.length, 12);
   assert.equal(cfg.plcs.plcs.flatMap((p) => p.devices).length, 32);
@@ -294,7 +294,7 @@ test('parseStreamFields：单字段 JSON / payload / 扁平字段（数字 edgeS
   const flat = parseStreamFields([
     'eventId', 'flat-001',
     'deviceId', 'AL312',
-    'code', '129',
+    'code', 'G1000',
     'state', 'raised',
     'source', 's7',
     'sourceTs', '1800000000123',
@@ -304,7 +304,7 @@ test('parseStreamFields：单字段 JSON / payload / 扁平字段（数字 edgeS
   if (flat.ok) {
     const event = flat.events[0] as any;
     assert.equal(event.deviceId, 'AL312');
-    assert.equal(event.code, '129');
+    assert.equal(event.code, 'G1000');
     assert.equal(event.edgeSeq, 42);
     assert.equal(typeof event.edgeSeq, 'number');
     // 交给事件校验层：sourceTs 毫秒字符串 / edgeSeq / state 均应被接受
@@ -313,7 +313,7 @@ test('parseStreamFields：单字段 JSON / payload / 扁平字段（数字 edgeS
     assert.equal(validated.valid.length, 1);
     assert.equal(validated.valid[0]!.eventId, 'flat-001');
     assert.equal(validated.valid[0]!.deviceId, 'AL312');
-    assert.equal(validated.valid[0]!.code, '129');
+    assert.equal(validated.valid[0]!.code, 'G1000');
     assert.equal(validated.valid[0]!.edgeSeq, 42);
     assert.equal(validated.valid[0]!.source, 's7');
   }
@@ -412,7 +412,7 @@ test('POST /api/admin/reload：生效 site/devices/alarm 热更新（现有告�
   assert.notEqual(rdata.configVersionBefore, rdata.configVersion);
   assert.equal(rdata.configVersionBefore, version0);
   assert.equal(rdata.devices, 54);
-  assert.equal(rdata.scenarios, 7);
+  assert.equal(rdata.scenarios, 8);
   assert.deepEqual(rdata.restartRequired, []);
   assert.ok(rdata.applied.includes('site'));
   assert.ok(rdata.applied.includes('devices'));

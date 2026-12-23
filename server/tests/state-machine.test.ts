@@ -406,10 +406,10 @@ test('未知设备/未知告警码：生成兜底标签不崩溃，已登记告�
     assert.equal(rec1.raisedAt, new Date(T0).toISOString());
 
     // 2) 未知设备 + 已登记 code：文案沿用全局告警字典，按 code 前缀推断设备类型
-    const r2 = h.ingest([{ eventId: 'e-unk-2', deviceId: 'XX-LIFT-9', code: 'LIFT-410', state: 'raised', sourceTs: T0 + 100 }]);
+    const r2 = h.ingest([{ eventId: 'e-unk-2', deviceId: 'XX-LIFT-9', code: 'LIFT-101', state: 'raised', sourceTs: T0 + 100 }]);
     assert.equal(r2.applied, 1);
     const rec2 = h.service.listRecords({ status: 'active', deviceId: 'XX-LIFT-9' })[0]!;
-    assert.equal(rec2.label, '层门联锁断开');
+    assert.equal(rec2.label, '1F 层门联锁断开');
     assert.equal(rec2.severity, 'critical');
     assert.equal(rec2.deviceType, 'lift');
     assert.equal(rec2.deviceName, '未知设备 XX-LIFT-9');
@@ -481,9 +481,9 @@ test('校验失败与部分成功：非法事件进 errors/rejected，合法事�
 
     // sourceTs 支持 ISO 字符串 / 秒级时间戳；缺失时使用服务端时间
     h.ingest([
-      { eventId: 'e-val-iso', deviceId: 'PL31', code: 'ARM-310', state: 'raised', sourceTs: new Date(T0 + 200).toISOString() },
-      { eventId: 'e-val-sec', deviceId: 'D-LF01', code: 'LIFT-410', state: 'raised', sourceTs: Math.floor((T0 + 300) / 1000) },
-      { eventId: 'e-val-no-ts', deviceId: 'F3-WRAP1', code: 'WRAP-510', state: 'raised' },
+      { eventId: 'e-val-iso', deviceId: 'PL31', code: 'ARM-202', state: 'raised', sourceTs: new Date(T0 + 200).toISOString() },
+      { eventId: 'e-val-sec', deviceId: 'D-LF01', code: 'LIFT-101', state: 'raised', sourceTs: Math.floor((T0 + 300) / 1000) },
+      { eventId: 'e-val-no-ts', deviceId: 'F3-WRAP1', code: 'WRAP-201', state: 'raised' },
     ]);
     assert.equal(h.service.listRecords({ status: 'active', deviceId: 'PL31' })[0]!.raisedAt, new Date(T0 + 200).toISOString());
     const liftRec = h.service.listRecords({ status: 'active', deviceId: 'D-LF01' })[0]!;

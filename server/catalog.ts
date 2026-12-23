@@ -43,6 +43,7 @@ const TYPE_BY_CODE_PREFIX: Array<[RegExp, DeviceType]> = [
   [/^SRM[-_]/i, 'stacker'],
   [/^CONV[-_]/i, 'conveyor'],
   [/^ARM[-_]/i, 'arm'],
+  [/^PAL[-_]/i, 'arm'],
   [/^LIFT[-_]/i, 'lift'],
   [/^WRAP[-_]/i, 'wrapper'],
   [/^AGV[-_]/i, 'agv'],

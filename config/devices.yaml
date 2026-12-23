@@ -7,8 +7,9 @@
 #    3. devices[].profile   引用下方 alarmProfiles 的告警字典
 #    4. devices[].plc       对应 plcs.yaml 中的 PLC 编号（S7 边缘网关使用）
 #  ★ 保存后执行 POST /api/admin/reload（或界面「配置重载」）即可热更新，无需重启。
-#  ★ 本文件预置了由 CAD 提取的设备清单（12 台堆垛机、8 台机械臂、7 条输送线、
-#    3 台缠膜机、2 台提升机与 22 台 AGV 示例）；其余 AGV 可按同样格式追加。
+#  ★ 本文件预置了由 CAD 提取的设备清单（12 台堆垛机、8 台码垛设备 = 6 台六轴机械手
+#    + 2 台传统码垛机、7 条输送线、3 台缠膜机、2 台提升机与 22 台 AGV 示例）；
+#    其余 AGV 可按同样格式追加。
 # =============================================================================
 version: 1
 
@@ -16,6 +17,11 @@ version: 1
 # code 必须全局唯一（同一设备同一时刻只保留一个活跃实例；状态码变化视为新事件）。
 # 堆垛机：stacker=单工位码 1–128，stacker_dual=双工位码 1001–1128；
 # 来源：重庆恒安堆垛机故障代码及文本映射表.xlsx（UL01-04/09-12 单工位，UL05-08 双工位）。
+# AGV：agv = 312 条厂家 Excel + 1 条 LINK-001；来源：alarm5.9（含告警建议）.xlsx。
+# 机械手/传统码垛机/提升机/缠膜机：arm 60 / palletizer 20 / lift 38 / wrapper 37 条；
+# 现场 PLC 接口见 tutorial/机械手/机械手信息采集（汇总）.xlsx，5#/6# 为传统码垛机。
+# 注意：这 155 条是按设备结构与工艺编制的工程字典，不是厂家故障码原文；接现场点表后
+# 请为每条补 s7Value 或修订 code，详见 docs/ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md。
 alarmProfiles:
   # 来源：重庆恒安堆垛机故障代码及文本映射表.xlsx（单工位 1–128）
   stacker:
@@ -2323,53 +2329,635 @@ alarmProfiles:
       label: '边缘采集心跳丢失'
       severity: warning
       advice: '检查 AGV 无线漫游与边缘网关链路；恢复后事件自动补传，必要时人工确认。'
+  # ===== 以下四段为工程字典（非厂家原文），来源与边界见 docs/ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md =====
+  # ---- 六轴码垛机械手 · PL31~PL34 / PL37 / PL38 · 依据现场 PLC 接口（DB101.DBW2 / DB101.DBW4）与六轴码垛工艺编制 ----
   arm:
-    - code: ARM-310
-      label: 伺服驱动器报警
+    - code: 'ARM-101'
+      label: '控制柜急停'
       severity: critical
-      advice: 读取机器人示教器报警代码，检查对应轴抱闸、电缆与减速机。
-    - code: ARM-311
-      label: 真空压力不足
-      severity: warning
-      advice: 检查真空发生器、气管与吸盘密封面，确认纸箱表面无破损。
-    - code: ARM-312
-      label: 安全光栅触发
+      advice: '检查控制柜与围栏急停按钮是否被按下或卡滞；确认码垛单元内无人员后旋出急停，按复位送电。'
+    - code: 'ARM-102'
+      label: '示教器急停'
       severity: critical
-      advice: 确认码垛单元内无人员或异物；清除后按复位按钮恢复。
-    - code: ARM-313
-      label: 码垛位姿超差
-      severity: warning
-      advice: 复核托盘定位销、来料位置与视觉标定参数。
-    - code: ARM-314
-      label: 夹具通讯中断
+      advice: '检查示教器急停按钮是否被按下或内部触点断开；旋出后确认使能开关回中位，再复位安全回路。'
+    - code: 'ARM-103'
+      label: '围栏安全门联锁断开'
       severity: critical
-      advice: 检查末端夹具总线接头与拖链内线缆磨损情况。
-  lift:
-    - code: LIFT-410
-      label: 层门联锁断开
+      advice: '检查码垛单元安全门是否关闭到位、门锁开关与钥匙是否复位；禁止短接联锁触点运行。'
+    - code: 'ARM-104'
+      label: '安全光栅触发'
       severity: critical
-      advice: 检查各层安全门关闭到位情况与门锁触点，禁止强制运行。
-    - code: LIFT-411
-      label: 提升变频器故障
+      advice: '清除光栅保护区内的人员、托盘或纸箱遮挡，擦拭光幕表面并确认对准后复位。'
+    - code: 'ARM-105'
+      label: '安全区域扫描仪触发'
       severity: critical
-      advice: 查看变频器故障记录，检查制动电阻与编码器反馈。
-    - code: LIFT-412
-      label: 平层定位偏差
+      advice: '确认激光扫描保护区内无人员或 AGV；检查扫描仪视野是否被栈板、纸箱或反光膜遮挡后复位。'
+    - code: 'ARM-106'
+      label: '安全继电器自检故障'
+      severity: critical
+      advice: '安全继电器自检或反馈回路异常；检查急停、门锁、光栅双通道接线及触点粘连，必要时更换安全继电器。'
+    - code: 'ARM-107'
+      label: '示教器使能开关失效'
       severity: warning
-      advice: 清洁平层传感器，复核提升编码器脉冲与链条伸长量。
-  wrapper:
-    - code: WRAP-510
-      label: 缠膜断膜
+      advice: '检查示教器三档使能开关是否能正常切换；自动模式下应将示教器挂回支架并确认使能释放信号。'
+    - code: 'ARM-108'
+      label: '自动模式选择开关未就位'
       severity: warning
-      advice: 检查膜卷余量、预拉伸机构与切膜刀，重新穿膜后复位。
-    - code: WRAP-511
-      label: 转盘定位异常
+      advice: '将控制柜模式旋钮切至自动，确认钥匙开关、示教器模式与 PLC 请求的自动状态一致。'
+    - code: 'ARM-109'
+      label: '安全回路未复位'
       severity: warning
-      advice: 检查转盘接近开关与托盘是否居中，清理轨道异物。
-    - code: WRAP-512
-      label: 薄膜余量不足
+      advice: '排查安全回路断开原因后按控制柜复位按钮；若复位后再次断开，检查安全门、光栅与急停回路。'
+    - code: 'ARM-201'
+      label: 'J1 轴伺服过流'
+      severity: critical
+      advice: 'J1 轴（地轨行走）伺服过流；检查地轨限位、拖链电缆及电机三相接线，测量绝缘并查看驱动器故障记录后复位。'
+    - code: 'ARM-202'
+      label: 'J2 轴伺服过流'
+      severity: critical
+      advice: 'J2 轴（大臂）伺服过流；检查大臂是否与围栏、托盘或纸箱干涉，核对负载与制动器释放状态。'
+    - code: 'ARM-203'
+      label: 'J3 轴伺服过流'
+      severity: critical
+      advice: 'J3 轴（小臂）伺服过流；检查小臂拖链内电缆磨损、减速机卡滞及电机温升，必要时联系机器人厂家。'
+    - code: 'ARM-204'
+      label: 'J4 轴伺服过流'
+      severity: critical
+      advice: 'J4 轴（腕部）伺服过流；检查腕部旋转是否受阻、夹具气路是否缠绕及腕部电缆插头。'
+    - code: 'ARM-205'
+      label: 'J5 轴伺服过流'
+      severity: critical
+      advice: 'J5 轴（腕部摆动）伺服过流；检查夹具与码垛物、护栏是否干涉，核对工具负载参数。'
+    - code: 'ARM-206'
+      label: 'J6 轴伺服过流'
+      severity: critical
+      advice: 'J6 轴（法兰旋转）伺服过流；检查夹具旋转间隙、拖链末端及法兰电缆。'
+    - code: 'ARM-207'
+      label: '伺服驱动器过热'
+      severity: critical
+      advice: '检查控制柜风扇、滤网与散热风道；降低节拍待驱动器温度下降后复位，持续报警需测量柜内温度。'
+    - code: 'ARM-208'
+      label: '伺服编码器通讯异常'
+      severity: critical
+      advice: '检查编码器电缆及插头是否松动、磨损或进水；断电重新插紧后仍报警需更换编码器电缆。'
+    - code: 'ARM-209'
+      label: '抱闸释放失败'
+      severity: critical
+      advice: 'J2/J3 轴抱闸未正常释放；测量抱闸电源与线圈电阻，检查抱闸间隙，禁止带闸强行运行。'
+    - code: 'ARM-210'
+      label: 'J1 轴软限位'
+      severity: warning
+      advice: 'J1 已到达软件限位；检查地轨齿条异物、原点位置及程序目标位是否超出机器人工作范围。'
+    - code: 'ARM-211'
+      label: 'J2 轴软限位'
+      severity: warning
+      advice: 'J2 到达软件限位；检查大臂后仰/前伸姿态与程序坐标，手动模式下低速退回工作区间。'
+    - code: 'ARM-212'
+      label: 'J3 轴软限位'
+      severity: warning
+      advice: 'J3 到达软件限位；检查小臂伸出/收回角度及码垛高度参数，低速退回后复位。'
+    - code: 'ARM-213'
+      label: '关节硬限位动作'
+      severity: critical
+      advice: '机械限位或硬限位开关动作；立即停止运行，手动反向点动退出，检查限位开关与外部轴碰撞。'
+    - code: 'ARM-214'
+      label: '伺服跟随误差超限'
+      severity: critical
+      advice: '伺服跟随误差过大；检查机械卡滞、负载惯量、编码器反馈及伺服增益参数，恢复后低速试运行。'
+    - code: 'ARM-215'
+      label: '碰撞检测触发'
+      severity: critical
+      advice: '机器人检测到异常碰撞力矩；确认夹具、纸箱、托盘与围栏无干涉，检查物料是否偏移后复位。'
+    - code: 'ARM-216'
+      label: '奇异点或不可达位姿'
+      severity: warning
+      advice: '示教器提示不可达或奇异点；检查码垛层坐标、托盘位置和工具坐标，重新示教或修正垛型路径。'
+    - code: 'ARM-217'
+      label: '关节温度过高'
+      severity: warning
+      advice: '电机或减速机温度偏高；检查负载、环境通风与润滑，暂停作业冷却后再运行。'
+    - code: 'ARM-218'
+      label: '再生制动过载'
+      severity: warning
+      advice: '再生制动单元过载或制动电阻温度过高；检查制动电阻阻值、接线及散热，降低连续急停和降速频次。'
+    - code: 'ARM-219'
+      label: '直流母线欠压'
+      severity: critical
+      advice: '伺服直流母线电压不足；检查主电源电压、整流模块与急停回路，排除供电波动后复位。'
+    - code: 'ARM-220'
+      label: '直流母线过压'
+      severity: critical
+      advice: '母线电压超过上限；检查再生制动单元、制动电阻与外部电源浪涌，必要时更换驱动器。'
+    - code: 'ARM-221'
+      label: '编码器电池电压低'
       severity: info
-      advice: 预计 10 分钟内耗尽，请通知包装班组更换膜卷。
+      advice: '绝对值编码器备用电池电量低；安排停机更换电池并重新保存零点，避免断电丢失位置。'
+    - code: 'ARM-301'
+      label: '真空压力不足'
+      severity: warning
+      advice: '真空压力未达到设定值；检查真空发生器气源压力、吸盘密封面是否破损及纸箱表面是否潮湿变形。'
+    - code: 'ARM-302'
+      label: '真空建立超时'
+      severity: warning
+      advice: '吸盘接触纸箱后规定时间内未建立真空；检查吸盘是否压紧、纸箱是否偏位及真空管路堵塞。'
+    - code: 'ARM-303'
+      label: '吸盘气路泄漏'
+      severity: warning
+      advice: '检查吸盘、软管、接头及真空过滤器是否存在泄漏或老化裂纹，逐路封堵排查。'
+    - code: 'ARM-304'
+      label: '纸箱抓取失败'
+      severity: warning
+      advice: '机器人未抓到纸箱或抓偏；检查来料定位、纸箱高度、吸盘间距及真空压力，剔除破箱后复位。'
+    - code: 'ARM-305'
+      label: '纸箱掉落检测'
+      severity: warning
+      advice: '检测到抓取过程中纸箱掉落；检查真空保持压力、纸箱重量与吸盘数量，清理散落纸箱并确认光栅无遮挡。'
+    - code: 'ARM-306'
+      label: '夹具气缸未到位'
+      severity: warning
+      advice: '夹爪/夹板气缸未到达到位磁性开关；检查气源压力、气缸密封及电磁阀动作，清理夹爪异物。'
+    - code: 'ARM-307'
+      label: '夹具开合超时'
+      severity: warning
+      advice: '夹具开合动作超时；检查气缸节流阀开度、机械卡滞、磁性开关位置与 PLC 输出。'
+    - code: 'ARM-308'
+      label: '末端工具通讯中断'
+      severity: critical
+      advice: '末端夹具总线或模块通讯中断；检查法兰插头、拖链内线缆及终端电阻，重新上电后仍报警需更换通讯线。'
+    - code: 'ARM-309'
+      label: '真空过滤器堵塞'
+      severity: warning
+      advice: '真空过滤器压差大或滤芯堵塞；关闭气源后清理或更换滤芯，恢复真空压力后复位。'
+    - code: 'ARM-310'
+      label: '夹具气源压力低'
+      severity: warning
+      advice: '夹具供气压力低于下限；检查压缩空气总阀、减压阀设定值及气管漏气。'
+    - code: 'ARM-401'
+      label: '来料到位检测超时'
+      severity: warning
+      advice: '规定时间内未收到来料到位光电；检查上游输送线运行状态、纸箱是否卡阻、光电感应距离及反光面。'
+    - code: 'ARM-402'
+      label: '来料位置偏移'
+      severity: warning
+      advice: '来料纸箱偏离抓取位；检查导向板、推箱机构、挡箱器及输送线是否跑偏。'
+    - code: 'ARM-403'
+      label: '托盘定位异常'
+      severity: warning
+      advice: '托盘未靠边或定位销未到位；检查托盘是否变形、挡块位置、定位气缸磁性开关及托盘到位光电。'
+    - code: 'ARM-404'
+      label: '空托盘未到位'
+      severity: warning
+      advice: '空托盘库或输送线未检测到托盘；检查托盘分离机构、供托输送线及缺托报警。'
+    - code: 'ARM-405'
+      label: '垛型校验失败'
+      severity: warning
+      advice: '码垛层数、箱数或排布与配方不一致；核对当前配方、来料 SKU、纸箱尺寸及 PLC 计数。'
+    - code: 'ARM-406'
+      label: '视觉定位失败'
+      severity: warning
+      advice: '视觉未识别到托盘或纸箱特征；检查镜头是否污染、光源亮度、标定板位置及物体是否在视野内。'
+    - code: 'ARM-407'
+      label: '视觉标定过期'
+      severity: info
+      advice: '视觉系统标定超期或环境变化；重新执行手眼标定并验证抓取偏差。'
+    - code: 'ARM-408'
+      label: '码垛位姿超差'
+      severity: warning
+      advice: '实际抓取或放置位姿偏离示教点；检查托盘定位、来料位置、夹具偏移及机器人零点。'
+    - code: 'ARM-409'
+      label: '上游输送线未就绪'
+      severity: warning
+      advice: '上游来料输送线未处于自动运行或未给出就绪信号；检查输送线故障、急停与 PLC 通讯。'
+    - code: 'ARM-410'
+      label: '码垛缓存区满'
+      severity: warning
+      advice: '成品缓存位已满；通知 AGV 与调度系统及时转运，避免码垛位堵塞。'
+    - code: 'ARM-411'
+      label: '产品码读取失败'
+      severity: warning
+      advice: '扫码器未读到纸箱产品码；清洁镜头、检查标签位置与条码质量，必要时人工确认。'
+    - code: 'ARM-412'
+      label: '称重超限'
+      severity: warning
+      advice: '整垛或单箱称重超过配方上限；检查纸箱数量、含水率及称重传感器零点，超重垛隔离处理。'
+    - code: 'ARM-501'
+      label: '机器人与 PLC 通讯中断'
+      severity: critical
+      advice: '机器人控制器与 PLC 通讯中断；检查网线、交换机端口、IP 地址与总线状态，恢复后复位。'
+    - code: 'ARM-502'
+      label: '机器人控制器内部错误'
+      severity: critical
+      advice: '控制器内部错误；记录示教器报警码与日志，保存程序与零点后重启控制器；重复出现联系厂家。'
+    - code: 'ARM-503'
+      label: '程序执行异常'
+      severity: critical
+      advice: '码垛程序运行异常或任务丢失；检查程序指针、配方号、外部启动信号与急停状态，重新启动当前任务。'
+    - code: 'ARM-504'
+      label: '安全 PLC 通讯中断'
+      severity: critical
+      advice: '与安全 PLC 的安全通讯中断；检查安全总线连接、终端电阻与配置校验，禁止旁路安全回路运行。'
+    - code: 'ARM-505'
+      label: '远程复位失败'
+      severity: warning
+      advice: 'PLC 远程复位指令未被机器人接受；确认急停、门锁、光栅均已恢复且示教器无未确认报警后本地复位。'
+    - code: 'ARM-506'
+      label: '控制柜温度过高'
+      severity: warning
+      advice: '控制柜内温度超过设定值；检查柜内空调或风扇、滤网堵塞、环境温度及柜门是否密闭。'
+    - code: 'ARM-507'
+      label: '控制柜风扇故障'
+      severity: warning
+      advice: '控制柜散热风扇停转或转速反馈丢失；断电检查风扇供电与轴承，必要时更换。'
+    - code: 'ARM-508'
+      label: '主电源缺相或电压异常'
+      severity: critical
+      advice: '机器人主电源缺相、欠压或过压；测量三相进线电压与断路器，检查接触器及供电质量。'
+  # ---- 传统码垛机 · PL35 / PL36 · 现场采集表标注为「传统码垛机」，与六轴机械手分开建字典 ----
+  palletizer:
+    - code: 'PAL-101'
+      label: '安全门联锁断开'
+      severity: critical
+      advice: '检查码垛机围栏安全门是否关严、门锁钥匙是否拔出到位；门锁未闭合禁止启动。'
+    - code: 'PAL-102'
+      label: '急停按钮按下'
+      severity: critical
+      advice: '检查控制柜、操作柱及围栏急停按钮；确认设备内无人员后旋出急停并复位。'
+    - code: 'PAL-103'
+      label: '安全光栅触发'
+      severity: critical
+      advice: '清除码垛机进料口与升降台周边光栅保护区内的纸箱、托盘或人员，擦拭光幕后复位。'
+    - code: 'PAL-104'
+      label: '维护门未关闭'
+      severity: warning
+      advice: '关闭并锁紧升降台或推板机构的维护门，确认门到位开关闭合后复位。'
+    - code: 'PAL-201'
+      label: '升降台超上限位'
+      severity: critical
+      advice: '升降台越过上工作限位；检查上限位开关、编码器高度反馈及制动距离，手动下降退出限位区。'
+    - code: 'PAL-202'
+      label: '升降台超下限位'
+      severity: critical
+      advice: '升降台越过下极限位；检查下限位开关、链条与底座缓冲器，手动上升退出限位区。'
+    - code: 'PAL-203'
+      label: '升降台变频器故障'
+      severity: critical
+      advice: '读取升降台变频器故障码；检查输入电源、电机电缆、制动电阻及编码器反馈，排除后复位变频器。'
+    - code: 'PAL-204'
+      label: '升降链条松弛'
+      severity: critical
+      advice: '升降链条松弛或断裂检测动作；立即停机并锁定能源，检查链条张紧装置、链轮磨损及有无异物卡阻。'
+    - code: 'PAL-205'
+      label: '分层挡板未到位'
+      severity: warning
+      advice: '分层挡板气缸未到达工作位；检查气源压力、磁性开关位置、气缸节流阀及机械卡阻。'
+    - code: 'PAL-206'
+      label: '推板气缸未到位'
+      severity: warning
+      advice: '推箱/推板气缸未到达前位或后位；检查气缸密封、电磁阀、磁性开关及导轨异物。'
+    - code: 'PAL-207'
+      label: '托盘库缺托盘'
+      severity: warning
+      advice: '托盘库空或供托线无托盘；补充空托盘，检查托盘库下限位与供托输送线运行状态。'
+    - code: 'PAL-208'
+      label: '托盘分离失败'
+      severity: warning
+      advice: '托盘分离机构未能分出单托；检查托盘是否变形、分离爪或推头磨损及插入间隙。'
+    - code: 'PAL-209'
+      label: '纸箱来料堵塞'
+      severity: warning
+      advice: '码垛入口纸箱积压；检查上游输送线、导向栏、挡箱器及纸箱是否歪斜或破损，清理堵塞后复位。'
+    - code: 'PAL-210'
+      label: '垛型散包或倒垛'
+      severity: warning
+      advice: '码垛层不稳定或已倒垛；停机隔离现场，检查码垛配方、纸箱强度、拍齐装置及托盘变形情况。'
+    - code: 'PAL-211'
+      label: '码垛台光电异常'
+      severity: warning
+      advice: '码垛台到位或计数光电信号异常；清洁镜面并检查反光板、检测距离及信号线。'
+    - code: 'PAL-212'
+      label: '压缩空气压力低'
+      severity: warning
+      advice: '气源压力低于设定下限；检查空压机、储气罐、减压阀及管路漏气，压力恢复后复位。'
+    - code: 'PAL-213'
+      label: '与输送线通讯中断'
+      severity: critical
+      advice: '码垛机与上下游输送线 PLC 通讯中断；检查网线、交换机和通讯配置，手动确认现场安全后复位。'
+    - code: 'PAL-214'
+      label: '控制柜温度过高'
+      severity: warning
+      advice: '检查控制柜风扇、滤网和柜内温度；清理散热通道，温度回落后再启动。'
+    - code: 'PAL-215'
+      label: '主电源缺相'
+      severity: critical
+      advice: '主电源缺相或电压异常；断电检查断路器、接触器与进线端子，测量三相电压平衡后复位。'
+    - code: 'PAL-216'
+      label: '润滑维护到期'
+      severity: info
+      advice: '运行时间达到润滑保养周期；安排计划停机，对升降导轨、链条、链轮及推板机构加注指定润滑脂。'
+  # ---- 提升机 · D-LF01 / D-LF02 · 0~12.6 m 三层贯通 · 层门、链条、制动、平层与接驳 ----
+  lift:
+    - code: 'LIFT-101'
+      label: '1F 层门联锁断开'
+      severity: critical
+      advice: '检查 1F 层门是否关闭到位、层门锁舌与门开关是否接触良好；禁止短接联锁后运行。'
+    - code: 'LIFT-102'
+      label: '2F 层门联锁断开'
+      severity: critical
+      advice: '检查 2F 层门是否关闭到位、层门锁舌与门开关是否接触良好；禁止短接联锁后运行。'
+    - code: 'LIFT-103'
+      label: '3F 层门联锁断开'
+      severity: critical
+      advice: '检查 3F 层门是否关闭到位、层门锁舌与门开关是否接触良好；禁止短接联锁后运行。'
+    - code: 'LIFT-104'
+      label: '急停按钮按下'
+      severity: critical
+      advice: '检查各层站、控制柜及载货台上的急停按钮是否被按下或卡滞；确认轿厢内无人员后旋出急停并复位。'
+    - code: 'LIFT-105'
+      label: '安全触边或光幕触发'
+      severity: critical
+      advice: '清除出入口光幕或安全触边处的托盘、纸箱或异物；确认无人员后复位。'
+    - code: 'LIFT-106'
+      label: '检修门未关闭'
+      severity: warning
+      advice: '关闭提升机检修门并确认门到位开关闭合；检查门锁有无变形卡阻。'
+    - code: 'LIFT-107'
+      label: '安全继电器故障'
+      severity: critical
+      advice: '安全继电器自检或反馈触点异常；检查急停、门锁、光幕双通道接线及触点粘连，必要时更换安全继电器。'
+    - code: 'LIFT-108'
+      label: '上限位动作'
+      severity: critical
+      advice: '载货台到达上限位；检查上限位开关、平层感应片与减速距离，手动下降退出限位区后复位。'
+    - code: 'LIFT-109'
+      label: '下限位动作'
+      severity: critical
+      advice: '载货台到达下限位；检查下限位开关、底坑缓冲器及链条松紧，手动上升退出限位区后复位。'
+    - code: 'LIFT-110'
+      label: '松链或断链检测'
+      severity: critical
+      advice: '松链开关动作或断链保护触发；立即停机并锁定能源，检查链条张紧、链轮磨损、链板裂纹及有无卡阻。'
+    - code: 'LIFT-111'
+      label: '安全钳动作'
+      severity: critical
+      advice: '安全钳已动作或限速器触发；停机后由维保人员检查限速器、张紧轮与安全钳楔块，复位前不得运行。'
+    - code: 'LIFT-201'
+      label: '提升变频器故障'
+      severity: critical
+      advice: '读取提升变频器故障码；检查输入电源、输出电缆、制动电阻、制动单元及电机绝缘，排除后复位。'
+    - code: 'LIFT-202'
+      label: '提升电机过载'
+      severity: critical
+      advice: '提升电机过载保护；检查载货台是否卡滞、链条及导轨润滑、负载是否超重，冷却后复位。'
+    - code: 'LIFT-203'
+      label: '制动器释放失败'
+      severity: critical
+      advice: '制动器未按指令释放；检查制动线圈电源、整流模块、触点及间隙，禁止强行提升。'
+    - code: 'LIFT-204'
+      label: '制动器磨损超限'
+      severity: warning
+      advice: '制动片磨损或间隙超过标准；安排停机检查制动片厚度、弹簧压力与制动力矩。'
+    - code: 'LIFT-205'
+      label: '编码器反馈异常'
+      severity: critical
+      advice: '提升编码器信号丢失、波动或方向错误；检查编码器联轴器、屏蔽线与插头，必要时更换编码器。'
+    - code: 'LIFT-206'
+      label: '提升超速'
+      severity: critical
+      advice: '提升速度超过额定值；检查编码器反馈、变频器参数及机械制动，立即停机排查，禁止短接超速保护。'
+    - code: 'LIFT-207'
+      label: '直流母线欠压'
+      severity: critical
+      advice: '变频器直流母线欠压；检查三相进线、接触器及整流模块，排除供电波动后复位。'
+    - code: 'LIFT-208'
+      label: '直流母线过压'
+      severity: critical
+      advice: '变频器直流母线过压；检查制动电阻、制动单元及电源浪涌，必要时更换制动单元。'
+    - code: 'LIFT-209'
+      label: '电机温度过高'
+      severity: warning
+      advice: '提升电机温度或热保护偏高；检查负载、散热风扇、环境温度与电机轴承，冷却后再运行。'
+    - code: 'LIFT-210'
+      label: '主电源缺相'
+      severity: critical
+      advice: '主电源缺相或电压异常；断电检查断路器、接触器、进线端子及熔断器，测量三相电压后复位。'
+    - code: 'LIFT-301'
+      label: '平层定位超差'
+      severity: warning
+      advice: '载货台与层站输送面高差超限；清洁平层感应片与传感器，复核编码器脉冲、层高参数与链条伸长量。'
+    - code: 'LIFT-302'
+      label: '平层传感器故障'
+      severity: warning
+      advice: '减速、平层或门区感应开关无信号；检查传感器供电、位置间隙、线路及感应片是否损坏。'
+    - code: 'LIFT-303'
+      label: '层位识别错误'
+      severity: warning
+      advice: '层位计数与实际位置不一致；检查各层限位/平层信号与编码器值，执行回原点或重新标定层高。'
+    - code: 'LIFT-304'
+      label: '载货台偏载或倾斜'
+      severity: warning
+      advice: '载货台倾斜检测或偏载异常；检查托盘是否居中、货物是否偏重、台面滚轮及称重传感器。'
+    - code: 'LIFT-305'
+      label: '链条伸长超限'
+      severity: warning
+      advice: '链条伸长或左右链条高差接近报警值；停机测量两侧链条长度与张紧度，安排更换或调整。'
+    - code: 'LIFT-401'
+      label: '入口输送机未就绪'
+      severity: warning
+      advice: '入口输送线未处于自动就绪状态；检查入口线故障、急停、堵包及与提升机的交接信号。'
+    - code: 'LIFT-402'
+      label: '出口输送机未就绪'
+      severity: warning
+      advice: '出口输送线未处于自动就绪状态；检查出口线故障、急停、满料及与提升机的交接信号。'
+    - code: 'LIFT-403'
+      label: '托盘到位检测超时'
+      severity: warning
+      advice: '载货台或层站输送在规定时间内未检测到托盘到位；检查托盘是否偏位、到位光电及滚筒是否打滑。'
+    - code: 'LIFT-404'
+      label: '载货台异物检测'
+      severity: warning
+      advice: '载货台边缘或入口光电检测到异物；检查是否有散落纸箱、缠绕膜或托盘碎片，清理后复位。'
+    - code: 'LIFT-405'
+      label: '双重占位或托盘叠放'
+      severity: warning
+      advice: '检测到两层托盘或取货位叠放；检查供托分离机构与计数，人工分离叠托后恢复。'
+    - code: 'LIFT-406'
+      label: '与 WCS 通讯中断'
+      severity: critical
+      advice: '提升机与 WCS/AGV 调度通讯中断；检查网络、接口服务与心跳，恢复后核对未完成任务再复位。'
+    - code: 'LIFT-407'
+      label: '与 PLC 通讯中断'
+      severity: critical
+      advice: '提升机控制柜与主 PLC 通讯中断；检查 PROFINET/Modbus 网线、交换机端口、IP 与站号配置。'
+    - code: 'LIFT-408'
+      label: '自动模式未就绪'
+      severity: warning
+      advice: '提升机不在自动模式或自动启动条件不满足；检查模式选择、各层门状态、故障复位及上下游就绪信号。'
+    - code: 'LIFT-409'
+      label: '压缩空气压力低'
+      severity: warning
+      advice: '气动挡板或推拉机构气源压力低；检查减压阀、储气罐与气管漏气，压力恢复后复位。'
+    - code: 'LIFT-410'
+      label: '控制柜温度过高'
+      severity: warning
+      advice: '控制柜内温度超过设定值；检查散热风扇、滤网、柜门与周围环境，温度回落后再运行。'
+    - code: 'LIFT-411'
+      label: '链条润滑维护到期'
+      severity: info
+      advice: '达到链条润滑保养周期；安排计划停机，对提升链条、链轮及导轨加注指定润滑剂并检查磨损。'
+    - code: 'LIFT-412'
+      label: '层间运行超时'
+      severity: warning
+      advice: '提升运行时间超过设定上限；检查是否有异物卡阻、门锁未释放、变频器限速或编码器打滑。'
+  # ---- 缠膜机 · F2-WRAP1 / F3-WRAP1 / F3-WRAP2 · 预拉伸、断膜、转盘定位与压顶 ----
+  wrapper:
+    - code: 'WRAP-101'
+      label: '安全门联锁断开'
+      severity: critical
+      advice: '检查缠膜机安全门是否关闭到位、门锁开关是否复位；禁止打开安全门或短接联锁运行。'
+    - code: 'WRAP-102'
+      label: '急停按钮按下'
+      severity: critical
+      advice: '检查控制柜、操作柱及围栏急停按钮；确认转盘与膜架范围内无人员后旋出急停并复位。'
+    - code: 'WRAP-103'
+      label: '安全光栅触发'
+      severity: critical
+      advice: '清除光栅保护区内的人员、托盘或散落薄膜，擦拭光幕后确认对准再复位。'
+    - code: 'WRAP-104'
+      label: '转盘区异物检测'
+      severity: warning
+      advice: '转盘旋转范围内检测到异物或人员；清理散膜、纸箱碎片，确认安全后复位。'
+    - code: 'WRAP-105'
+      label: '安全继电器故障'
+      severity: critical
+      advice: '安全继电器自检或反馈触点异常；检查急停、门锁、光栅双通道接线及触点粘连，必要时更换安全继电器。'
+    - code: 'WRAP-201'
+      label: '膜卷断膜'
+      severity: warning
+      advice: '缠绕过程中薄膜断裂；检查膜卷余量、预拉伸辊磨损与切膜刀位置，重新穿膜并收紧膜头后复位。'
+    - code: 'WRAP-202'
+      label: '膜卷余量不足'
+      severity: info
+      advice: '膜卷直径接近下限；通知包装班组在本次循环结束后更换同规格 PE 缠绕膜。'
+    - code: 'WRAP-203'
+      label: '膜卷用完'
+      severity: warning
+      advice: '膜卷直径开关检测到无膜；更换膜卷、重新穿膜并确认预拉伸正常后复位。'
+    - code: 'WRAP-204'
+      label: '预拉伸辊打滑'
+      severity: warning
+      advice: '预拉伸辊速度比或膜速反馈异常；检查辊面是否沾膜屑、胶层是否磨损，清洁或更换牵引胶辊。'
+    - code: 'WRAP-205'
+      label: '预拉伸比例异常'
+      severity: warning
+      advice: '实际预拉伸率偏离设定值；检查预拉伸辊变频器、编码器反馈及膜卷原始宽度与厚度是否一致。'
+    - code: 'WRAP-206'
+      label: '膜张力超限'
+      severity: warning
+      advice: '膜张力反馈超过上限或低于下限；检查张力摆辊、张力传感器、制动器及膜卷是否卡阻。'
+    - code: 'WRAP-207'
+      label: '切膜刀未复位'
+      severity: warning
+      advice: '切膜刀离开待机位或复位信号丢失；检查切刀气缸、电磁阀、磁性开关及刀架是否卡阻。'
+    - code: 'WRAP-208'
+      label: '夹膜或焊膜失败'
+      severity: warning
+      advice: '夹膜机构未夹紧或热熔/粘合未完成；检查夹具气缸、加热元件、温控器及膜头是否到位。'
+    - code: 'WRAP-209'
+      label: '膜架升降超时'
+      severity: warning
+      advice: '膜架升降未在规定时间内到达上限或下限；检查升降链条/同步带、变频器及上下限位开关。'
+    - code: 'WRAP-210'
+      label: '膜架上限位动作'
+      severity: warning
+      advice: '膜架触发上限位；检查上限位开关、编码器高度反馈及升降链条是否松弛。'
+    - code: 'WRAP-211'
+      label: '膜架下限位动作'
+      severity: warning
+      advice: '膜架触发下限位；检查下限位开关、编码器高度反馈及升降链条是否打滑。'
+    - code: 'WRAP-212'
+      label: '膜卷安装错误'
+      severity: warning
+      advice: '膜卷宽度、卷芯或安装方向不符合规格；确认膜卷规格与本次缠绕程序一致并重新上卷。'
+    - code: 'WRAP-213'
+      label: '薄膜检测光电故障'
+      severity: warning
+      advice: '膜卷直径或膜路检测光电无信号；清洁光电镜面，检查膜是否偏出感应区、电源及信号线。'
+    - code: 'WRAP-301'
+      label: '转盘定位异常'
+      severity: warning
+      advice: '转盘未停在工作位或接近开关信号异常；检查转盘接近开关、感应块、变频器减速点及托盘是否刮擦护栏。'
+    - code: 'WRAP-302'
+      label: '转盘变频器故障'
+      severity: critical
+      advice: '转盘变频器故障；检查三相电源、电机电缆、制动电阻与转速反馈，排除后复位变频器。'
+    - code: 'WRAP-303'
+      label: '转盘电机过载'
+      severity: critical
+      advice: '转盘电机过载或热保护动作；检查转盘轨道异物、支撑轮轴承、托盘是否变形或偏载。'
+    - code: 'WRAP-304'
+      label: '转盘原点丢失'
+      severity: warning
+      advice: '转盘原点感应信号丢失；清洁接近开关与感应块，执行回原点并核对转盘停止位。'
+    - code: 'WRAP-305'
+      label: '托盘未居中'
+      severity: warning
+      advice: '托盘超出转盘中心允差；检查托盘是否破损、定位挡块及上料输送线对中装置，重新定位后复位。'
+    - code: 'WRAP-306'
+      label: '托盘高度超限'
+      severity: warning
+      advice: '货物高度超过程序上限；检查托盘上是否叠托、纸箱高度与配方选择是否正确，超高托盘须人工确认。'
+    - code: 'WRAP-307'
+      label: '压顶装置未到位'
+      severity: warning
+      advice: '压顶盘未压紧货物或上限位未释放；检查压顶气缸压力、磁性开关、导向柱及托盘高度。'
+    - code: 'WRAP-308'
+      label: '转盘打滑'
+      severity: warning
+      advice: '转盘变频器输出与编码器反馈偏差过大；检查转盘与滚轮间是否有异物、薄膜缠绕或电机失速。'
+    - code: 'WRAP-401'
+      label: '入口输送机未就绪'
+      severity: warning
+      advice: '入口输送线未处于自动就绪状态；检查入口线故障、急停、堵包及与缠膜机的交接信号。'
+    - code: 'WRAP-402'
+      label: '出口输送机未就绪'
+      severity: warning
+      advice: '出口输送线未处于自动就绪状态；检查出口线故障、急停、满料及与缠膜机的交接信号。'
+    - code: 'WRAP-403'
+      label: '托盘到位检测超时'
+      severity: warning
+      advice: '入料或出料在规定时间内未检测到托盘到位；检查托盘是否偏位、到位光电及滚筒是否打滑。'
+    - code: 'WRAP-404'
+      label: '出口堵塞'
+      severity: warning
+      advice: '出口输送线或下游缓存区满料；检查下游接驳设备与 AGV 转运是否及时，清理堵塞后复位。'
+    - code: 'WRAP-405'
+      label: '与 PLC 通讯中断'
+      severity: critical
+      advice: '缠膜机控制柜与主 PLC 通讯中断；检查网络、交换机、接口及站号配置，恢复后复位。'
+    - code: 'WRAP-406'
+      label: '自动循环超时'
+      severity: warning
+      advice: '单托缠膜循环时间超过上限；检查膜架升降限速、转盘速度、圈数设定及薄膜是否拉断。'
+    - code: 'WRAP-407'
+      label: '压缩空气压力低'
+      severity: warning
+      advice: '气源压力低于设定下限；检查空压机、减压阀、储气罐及气管漏气，压力恢复后复位。'
+    - code: 'WRAP-408'
+      label: '控制柜温度过高'
+      severity: warning
+      advice: '控制柜内温度超过设定值；检查散热风扇、滤网、柜门与环境温度，温度回落后再运行。'
+    - code: 'WRAP-409'
+      label: '维护提醒'
+      severity: info
+      advice: '达到保养周期；停机后检查切刀锋利度、预拉伸辊磨损、链条/同步带张紧及转盘支撑轮润滑。'
+    - code: 'WRAP-410'
+      label: '缠膜圈数不足'
+      severity: warning
+      advice: '成膜后检测到的实际缠绕圈数少于配方下限；检查膜是否打滑、断膜、预拉伸辊磨损及圈数设定。'
+    - code: 'WRAP-411'
+      label: '与 WCS 通讯中断'
+      severity: critical
+      advice: '缠膜机与 WCS/AGV 调度通讯中断；检查网络、接口服务与心跳，恢复后核对未完成任务再复位。'
 
 devices:
   # ------------------------------ A 区 · 堆垛机 ------------------------------
@@ -2496,7 +3084,7 @@ devices:
 
   # ------------------------------ C 区 · 机械臂 ------------------------------
   - id: PL31
-    name: 1 号机械臂
+    name: 1 号机械手
     type: arm
     floor: 3F
     zone: C 区 · 码垛工段
@@ -2504,9 +3092,9 @@ devices:
     profile: arm
     plc: PLC-ARM-01
     priority: 2
-    description: 六轴码垛机器人 · 负载 180 kg · 臂展 3.1 m
+    description: 六轴码垛机器人 · 双产品码缓存（DB103 / DB105）
   - id: PL32
-    name: 2 号机械臂
+    name: 2 号机械手
     type: arm
     floor: 3F
     zone: C 区 · 码垛工段
@@ -2514,9 +3102,9 @@ devices:
     profile: arm
     plc: PLC-ARM-01
     priority: 2
-    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+    description: 六轴码垛机器人 · 双产品码缓存（DB103 / DB105）
   - id: PL33
-    name: 3 号机械臂
+    name: 3 号机械手
     type: arm
     floor: 3F
     zone: C 区 · 码垛工段
@@ -2524,9 +3112,9 @@ devices:
     profile: arm
     plc: PLC-ARM-01
     priority: 2
-    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+    description: 六轴码垛机器人 · 双产品码缓存（DB103 / DB105）
   - id: PL34
-    name: 4 号机械臂
+    name: 4 号机械手
     type: arm
     floor: 3F
     zone: C 区 · 码垛工段
@@ -2534,29 +3122,29 @@ devices:
     profile: arm
     plc: PLC-ARM-01
     priority: 2
-    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+    description: 六轴码垛机器人 · 双产品码缓存（DB103 / DB105）
   - id: PL35
-    name: 5 号机械臂
+    name: 5 号传统码垛机
     type: arm
     floor: 3F
-    zone: C 区 · 码垛工段
+    zone: C 区 · 传统码垛工位
     sceneNode: PL35
-    profile: arm
+    profile: palletizer
     plc: PLC-ARM-02
     priority: 2
-    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+    description: 传统码垛机 · 分层推板式 · 非六轴机器人 · 配置 palletizer 字典
   - id: PL36
-    name: 6 号机械臂
+    name: 6 号传统码垛机
     type: arm
     floor: 3F
-    zone: C 区 · 码垛工段
+    zone: C 区 · 传统码垛工位
     sceneNode: PL36
-    profile: arm
+    profile: palletizer
     plc: PLC-ARM-02
     priority: 2
-    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+    description: 传统码垛机 · 分层推板式 · 与 PL35 共用进料输送线
   - id: PL37
-    name: 7 号机械臂
+    name: 7 号机械手
     type: arm
     floor: 3F
     zone: C 区 · 码垛工段
@@ -2564,9 +3152,9 @@ devices:
     profile: arm
     plc: PLC-ARM-02
     priority: 2
-    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+    description: 六轴码垛机器人 · 3F 辅助车间码垛工位
   - id: PL38
-    name: 8 号机械臂
+    name: 8 号机械手
     type: arm
     floor: 3F
     zone: C 区 · 码垛工段
@@ -2574,7 +3162,7 @@ devices:
     profile: arm
     plc: PLC-ARM-02
     priority: 2
-    description: 六轴码垛机器人 · 抓取成品纸箱托盘
+    description: 六轴码垛机器人 · 3F 辅助车间码垛工位（现场台账曾报 DISCONNECTED）
 
   # ------------------------------ A 区 · 提升机 ------------------------------
   - id: D-LF01
@@ -2586,7 +3174,7 @@ devices:
     profile: lift
     plc: PLC-LIFT-01
     priority: 3
-    description: 托盘提升机 · 0–12 m 三层贯通
+    description: 托盘提升机 · 0–12.6 m 三层贯通 · 载货台约 2.1×1.9 m · 链式提升
   - id: D-LF02
     name: 2 号提升机
     type: lift
@@ -2596,39 +3184,39 @@ devices:
     profile: lift
     plc: PLC-LIFT-01
     priority: 3
-    description: 托盘提升机 · 0–12 m 三层贯通
+    description: 托盘提升机 · 0–12.6 m 三层贯通 · 与 1F/2F/3F 输送线对接
 
   # ------------------------------ 缠膜机 ------------------------------
   - id: F2-WRAP1
-    name: 2F 缠膜机
+    name: 2F 辅助车间缠膜机
     type: wrapper
     floor: 2F
-    zone: E 区 · 缠膜工位
+    zone: E 区 · 2F 辅助车间
     sceneNode: F2-WRAP1
     profile: wrapper
     plc: PLC-WRAP-01
     priority: 3
-    description: 自动转盘缠膜机 · 预拉伸 250%
+    description: 自动转盘缠膜机 · 预拉伸 250% · 转盘 Φ1.5 m · 2F 辅助车间
   - id: F3-WRAP1
-    name: 3F 缠膜机 A
+    name: 3F 辅助车间 1 号缠膜机
     type: wrapper
     floor: 3F
-    zone: C 区 · 缠膜工位
+    zone: C 区 · 3F 辅助车间
     sceneNode: F3-WRAP1
     profile: wrapper
     plc: PLC-WRAP-02
     priority: 3
-    description: 自动转盘缠膜机 · 预拉伸 250%
+    description: 自动转盘缠膜机 · 预拉伸 250% · 转盘 Φ1.5 m · 3F 辅助车间 1 号
   - id: F3-WRAP2
-    name: 3F 缠膜机 B
+    name: 3F 辅助车间 2 号缠膜机
     type: wrapper
     floor: 3F
-    zone: C 区 · 缠膜工位
+    zone: C 区 · 3F 辅助车间
     sceneNode: F3-WRAP2
     profile: wrapper
     plc: PLC-WRAP-02
     priority: 3
-    description: 自动转盘缠膜机 · 预拉伸 250%
+    description: 自动转盘缠膜机 · 预拉伸 250% · 转盘 Φ1.5 m · 3F 辅助车间 2 号
 
   # ------------------------------ AGV 示例 ------------------------------
   - { id: AC101, name: AC101, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC101, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
@@ -2699,7 +3287,7 @@ devices:
     name: 2F 缠膜接驳线
     type: conveyor
     floor: 2F
-    zone: E 区 · 缠膜工位
+    zone: E 区 · 2F 辅助车间
     sceneNode: P03002
     profile: conveyor
     plc: PLC-CONV-03

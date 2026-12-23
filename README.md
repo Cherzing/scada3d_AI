@@ -2,7 +2,7 @@
 
 > **HENGAN PAPERFLOW TWIN** · 3D-SCADA / 事件驱动告警 / 配置化接入
 >
-> 依据现场 CAD《重庆恒安编号图纸.dwg》与现场设备清单重新构建的三维数字孪生与实时告警平台：12 条巷道、24 排货架、21,600 个货位、三层作业面、146 台 AGV、12 台堆垛机、8 台六轴码垛机械臂、740 段输送线；堆垛机告警字典已按现场 Excel 落地（单工位 1–128 / 双工位 1001–1128，共 256 条），AGV/充电桩告警 312 条也已按现场 Excel 落地；从 S7 边缘采集、事件流、幂等状态机到 WebSocket 推送与 3D 渲染全链路可运行。
+> 依据现场 CAD《重庆恒安编号图纸.dwg》与现场设备清单重新构建的三维数字孪生与实时告警平台：12 条巷道、24 排货架、21,600 个货位、三层作业面、146 台 AGV、12 台堆垛机、8 台码垛设备（6 台六轴机械手 + 2 台传统码垛机）、740 段输送线；堆垛机告警字典已按现场 Excel 落地（单工位 1–128 / 双工位 1001–1128，共 256 条），AGV/充电桩告警 312 条也已按现场 Excel 落地；机械手、传统码垛机、提升机、缠膜机的 155 条工程告警字典（含处置建议）已补齐，从 S7 边缘采集、事件流、幂等状态机到 WebSocket 推送与 3D 渲染全链路可运行。
 
 ![全景总览](deliverables/renders/01-overview.png)
 
@@ -61,6 +61,7 @@ npm start             # http://127.0.0.1:8787
 | 看 CAD 如何变成场景、哪些是真实坐标、哪些是创作决策 | [`docs/SITE_RECONSTRUCTION.md`](docs/SITE_RECONSTRUCTION.md) |
 | 看堆垛机 256 条真实告警字典（单/双工位） | [`docs/STACKER_ALARM_DICTIONARY.md`](docs/STACKER_ALARM_DICTIONARY.md) |
 | 看 AGV/充电桩 312 条真实告警字典 | [`docs/AGV_ALARM_DICTIONARY.md`](docs/AGV_ALARM_DICTIONARY.md) |
+| 看机械手 / 传统码垛机 / 提升机 / 缠膜机告警字典（来源、编码段与待确认项） | [`docs/ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md`](docs/ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md) |
 | 看最终画面、自审与专家意见 | [`deliverables/renders/`](deliverables/renders/) · [`docs/VISUAL_QA.md`](docs/VISUAL_QA.md) |
 | 看模型细节与 Blender 重建管线 | [`deliverables/asset-previews/`](deliverables/asset-previews/) · [`blender/README.md`](blender/README.md) |
 | 回到旧方案问题→新方案的速览 | 本文 §4 + 应用内「数据链路」面板 |
@@ -73,7 +74,7 @@ npm start             # http://127.0.0.1:8787
 | --- | --- |
 | 运行总览：全楼剖视、告警针、设备/库区 KPIs | ![](deliverables/renders/01-overview.png) |
 | 2F 拣选与缠膜层 | ![](deliverables/renders/02-picking-2f.png) |
-| 3F 后道码垛车间（8 台机械臂 + AGV 接驳） | ![](deliverables/renders/03-robotic-palletizing.png) |
+| 3F 后道码垛车间（8 台码垛设备 + AGV 接驳） | ![](deliverables/renders/03-robotic-palletizing.png) |
 | 1F 出库接驳（AGV / 输送机 / 控制柜 / 围栏） | ![](deliverables/renders/04-agv-outbound.png) |
 | 堆垛机告警定位：设备面板 + 实时遥测 + 巷道视角 | ![](deliverables/renders/05-stacker-focus.png) |
 | 机械臂设备面板：码垛循环 / 今日循环 / 节拍 | ![](deliverables/renders/05b-arm-focus.png) |
@@ -93,7 +94,7 @@ npm start             # http://127.0.0.1:8787
 - **LOD / 实例化**：
   - 21,600 个货位 → 约 13,700 个在库托盘；货架内托盘使用 5–7 个实例化部件的轻量 LOD；8 个 3F 缓存托盘使用完整 GLB。
   - 146 台 AGV：1F/2F 在总览使用高模；3F 仅在拉近到码垛区时切换高模；远景使用轻量代理，避免总览被 146×3.2 万三角形拖垮。
-  - 12 台堆垛机 / 8 台机械臂：高模用于主画面，阴影用低面数代理投射（`tools`: `buildEquipment.ts` 中 `addShadowProxy`）。
+  - 12 台堆垛机 / 8 台码垛设备：高模用于主画面，阴影用低面数代理投射（`tools`: `buildEquipment.ts` 中 `addShadowProxy`）。
   - 输送线 740 段（皮带、纵梁、支腿、护栏）全部按楼层实例化。
 - 实测（Intel Iris Xe / Edge headless / 1600×1000 / DPR1，独立 rAF 计数）：**总览约 8–10 FPS**，`DC≈2.7k / TRI≈8.3M`；这是本机核显 + headless 的真实值（上一版 HUD 因 dt 钳位虚标为 17–22，已修正）。`?quality=low` 会关闭 shadow pass、降 DPR 至 0.8，并进一步简化；要在工控机/大屏上流畅交互，建议独立显卡、降低窗口分辨率或使用 `?quality=low`。成图是静态渲染，不受交互帧率影响。生产工控机请以目标机实测为准（见 §8）。
 - 画面风格：工业黄昏 + 写实材质 + 克制 UI；不是霓虹赛博风。UI 设计 token 在 [`src/styles/global.css`](src/styles/global.css)。
@@ -228,6 +229,7 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 5. **目标机性能**：在 Intel Iris Xe 核显 + Edge headless 上，总览独立 rAF 实测约 **8–10 FPS**（1600×1000 DPR1；DC≈2.7k、TRI≈8.3M），成图 2400×1500 需要更强 GPU 或更长等待；未在 4K 大屏、多屏或低配工控机上压测。`?quality=low`（关阴影/DPR0.8）和 `?post=on` 需要按现场硬件验收。上一版 HUD 的 17–22 FPS 是 dt 钳位造成的虚高，已撤回。
 6. **真实设备外观**：无现场视频/照片，模型为原创通用设计；如要“像现场那台”，请提供 AGV、堆垛机、机械臂、输送机/夹具/缠膜机/纸箱规格的视频或照片，可据此重塑（`blender/build_assets.py` 可重建、`manifest.json` 管约定）。
 - **堆垛机告警字典**：`alarmProfiles.stacker`（单工位 1–128）与 `stacker_dual`（双工位 1001–1128）来自《重庆恒安堆垛机故障代码及文本映射表.xlsx》，UL05–08 双立柱使用 `stacker_dual`；`spare/Static` 作为 `info` 预留位保留。重新生成：`python scripts/apply-stacker-dictionary.py`。
+- **机械手 / 传统码垛机 / 提升机 / 缠膜机告警字典**：现场资料《机械手信息采集（汇总）.xlsx》只给出了 PLC 接口（`DB101.DBW2` 运行信息编号、`DB101.DBW4` 异常码/位图），并明确 5#/6# 是“传统码垛机”，但未附厂家报警代码表；因此这 4 个 profile（`arm` 60 / `palletizer` 20 / `lift` 38 / `wrapper` 37）是**工程字典，不是厂家原文**。接真实 PLC 后需把实际报警字填到 `s7Value` 或调整 code；详见 [`docs/ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md`](docs/ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md)。
 
 **已知薄弱与创作取舍**
 

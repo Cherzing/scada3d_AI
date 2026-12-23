@@ -43,7 +43,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(boot.site.floors.length, 3);
   assert.equal(boot.site.zones.length, 5);
   assert.equal(boot.site.cameras.length, 6);
-  assert.equal(boot.site.scenarios.length, 7);
+  assert.equal(boot.site.scenarios.length, 8);
   assert.equal(boot.site.scenarios[0].id, 'crane-fork');
   assert.equal(boot.site.scenarios[0].code, '20');
 
@@ -130,7 +130,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   const site = unwrap(await api(ctx, 'GET', '/api/site'));
   assert.equal(site.site.name, '恒安纸业 · 重庆三期');
   assert.equal(site.floors.length, 3);
-  assert.equal(site.scenarios.length, 7);
+  assert.equal(site.scenarios.length, 8);
   assert.equal(site.configVersion, boot.configVersion);
 
   const state = unwrap(await api(ctx, 'GET', '/api/state'));
@@ -325,7 +325,7 @@ test('ingest 鉴权：无令牌/错令牌 401；x-edge-token 与 Authorization B
   assert.equal(unwrap(dup).accepted, 0);
 
   // Authorization: Bearer + 裸数组
-  const eventB = { eventId: 'api-ingest-b', deviceId: 'D-LF01', code: 'LIFT-410', state: 'raised', sourceTs: base + 100 };
+  const eventB = { eventId: 'api-ingest-b', deviceId: 'D-LF01', code: 'LIFT-101', state: 'raised', sourceTs: base + 100 };
   const bearer = await fetch(`${ctx.baseUrl}/api/ingest/events`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${TEST_EDGE_TOKEN}` },
@@ -356,7 +356,7 @@ test('ingest 鉴权：无令牌/错令牌 401；x-edge-token 与 Authorization B
   assert.equal(before.length, 3);
   assert.deepEqual(
     before.map((a: any) => a.code).sort(),
-    ['CONV-210', 'LIFT-410', 'SRM-124'],
+    ['CONV-210', 'LIFT-101', 'SRM-124'],
   );
 });
 

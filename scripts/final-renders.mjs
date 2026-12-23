@@ -52,7 +52,7 @@ await page.waitForTimeout(2300);
 console.log('ready');
 
 // 01 总览 —— 3 条跨越全楼的告警（最后触发 UL06，让总览 spotlight 落在可见的堆垛机上）
-await armSet([['AL312', 'G1000'], ['PL34', 'ARM-310'], ['UL06', '1020']]);
+await armSet([['AL312', 'G1000'], ['PL34', 'ARM-202'], ['UL06', '1020']]);
 await page.evaluate(() => window.__twinnStore.getState().goPreset('overview'));
 await page.waitForTimeout(2300);
 await clearToasts();
@@ -80,7 +80,7 @@ await hideUI(false);
 await page.waitForTimeout(500);
 
 // 03 3F 码垛 —— 机械臂与 AGV 告警
-await armSet([['PL34', 'ARM-310'], ['AL312', 'G1000']]);
+await armSet([['PL34', 'ARM-202'], ['AL312', 'G1000']]);
 await page.evaluate(() => window.__twinnStore.getState().goPreset('inbound'));
 await page.waitForTimeout(2500);
 await clearToasts();
@@ -151,7 +151,7 @@ await page.waitForTimeout(400);
 // 06 告警中心：先注入一组事件
 await page.evaluate(() => window.__twinnStore.getState().clearSelection());
 await page.waitForTimeout(300);
-await armSet([['UL03', '20'], ['PL34', 'ARM-310'], ['AL312', 'G1000'], ['CP33', 'CONV-210']]);
+await armSet([['UL03', '20'], ['PL34', 'ARM-202'], ['AL312', 'G1000'], ['CP33', 'CONV-210']]);
 await page.evaluate(() => window.__twinnStore.getState().goPreset('overview'));
 await page.waitForTimeout(1200);
 await page.evaluate(() => window.__twinnStore.getState().setOverlay('alarms'));

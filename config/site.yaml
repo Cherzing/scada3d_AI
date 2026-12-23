@@ -109,21 +109,25 @@ scenarios:
     deviceId: AL312
     code: 'G1000'
   - id: arm-servo
-    label: 机械臂伺服报警
+    label: 机械手 J2 轴伺服过流
     deviceId: PL34
-    code: ARM-310
+    code: 'ARM-202'
   - id: conveyor-jam
     label: 输送机堵包
     deviceId: CP33
     code: CONV-210
   - id: lift-door
-    label: 提升机安全门联锁
+    label: 提升机 1F 层门联锁断开
     deviceId: D-LF01
-    code: LIFT-410
+    code: 'LIFT-101'
   - id: wrapper-film
-    label: 缠膜机断膜
+    label: 缠膜机膜卷断膜
     deviceId: F3-WRAP1
-    code: WRAP-510
+    code: 'WRAP-201'
+  - id: palletizer-jam
+    label: 传统码垛机纸箱来料堵塞
+    deviceId: PL35
+    code: 'PAL-209'
   - id: comm-loss
     label: 通讯抖动（质量不良）
     deviceId: AC201

@@ -107,7 +107,7 @@ export function LoadingScreen({ ready, sceneReady, error, onRetry }: { ready: bo
 
       <div className="boot-foot">
         <span>12 巷道 · 21,600 货位</span>
-        <span>146 AGV · 12 堆垛机 · 8 机械臂 · 740 输送段</span>
+        <span>146 AGV · 12 堆垛机 · 8 码垛设备 · 740 输送段</span>
         <span>实时事件 · WebSocket 推送 · 前端零轮询</span>
       </div>
     </div>

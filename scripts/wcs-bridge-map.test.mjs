@@ -31,8 +31,8 @@ test('包装 data + 状态 CLEAR → cleared，备用字段名', () => {
 test('数组 → 多条；equipmentCode / alarmType / active', () => {
   const out = mapWcsMessage(
     [
-      { equipmentCode: 'PL34', alarmType: 'ARM-310', active: true },
-      { equipmentCode: 'PL34', alarmType: 'ARM-310', active: false },
+      { equipmentCode: 'PL34', alarmType: 'ARM-202', active: true },
+      { equipmentCode: 'PL34', alarmType: 'ARM-202', active: false },
     ],
     {},
     'http',

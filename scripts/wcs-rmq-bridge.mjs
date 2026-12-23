@@ -109,7 +109,7 @@ async function selfTest() {
   const samples = [
     { body: { deviceId: 'UL03', alarmCode: '20', alarmFlag: 1, eventId: 'e1', alarmTime: '2026-12-22T06:00:00Z' }, mapping: {} },
     { body: { data: { equipCode: 'AL312', code: 'G1000', status: 'CLEAR', alarmTime: 1797900000000 } }, mapping: {} },
-    { body: [{ equipmentCode: 'PL34', alarmType: 'ARM-310', active: true }, { equipmentCode: 'PL34', alarmType: 'ARM-310', active: false }], mapping: {} },
+    { body: [{ equipmentCode: 'PL34', alarmType: 'ARM-202', active: true }, { equipmentCode: 'PL34', alarmType: 'ARM-202', active: false }], mapping: {} },
   ];
   for (const s of samples) {
     console.log(JSON.stringify(mapWcsMessage(s.body, s.mapping, 'wcs-rabbitmq'), null, 2));

@@ -73,6 +73,20 @@ curl -X POST http://127.0.0.1:8787/api/admin/reload -H "Content-Type: applicatio
 
 两套字典由《重庆恒安堆垛机故障代码及文本映射表.xlsx》生成，来源表共 128+128 条；重新生成：`python scripts/apply-stacker-dictionary.py`（只替换这两段与 UL05–08 的 profile）。`spare/Static` 保留为 `info` 预留位。
 
+各设备字典一览（来源与边界见 [`ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md`](ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md)）：
+
+| profile | 适用设备 | 条数 | 编码段 |
+| --- | --- | ---: | --- |
+| `agv` | 22 台已登记 AGV（另 124 台按 `sceneNode`/清单追加） | 313（312 条 Excel + `LINK-001` 系统链路） | `A0124`…`Z0202` |
+| `arm` | PL31–34、PL37、PL38 六轴码垛机械手 | 60 | `ARM-101`…`ARM-508` |
+| `palletizer` | PL35、PL36 传统码垛机 | 20 | `PAL-101`…`PAL-216` |
+| `lift` | D-LF01、D-LF02 提升机 | 38 | `LIFT-101`…`LIFT-412` |
+| `wrapper` | F2-WRAP1、F3-WRAP1、F3-WRAP2 缠膜机 | 37 | `WRAP-101`…`WRAP-411` |
+
+> ⚠️ 堆垛机、AGV 的字典是厂家 Excel 原文；机械手 / 传统码垛机 / 提升机 / 缠膜机目前**没有厂家故障代码表**，这 155 条是按现场设备结构、PLC 接口与码垛/输送工艺编制的工程字典，不是厂家官方编号。接真实 S7 点表后，请把实际报警字/编号填入每条 `s7Value`（或按 `docs/ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md` 的映射步骤处理）。不要直接假定现场编号就是配置里的字符串。
+>
+> `scripts/apply-device-alarm-dictionaries.py` 负责重新生成这 4 段，并同步 PL35/36 的 `profile: palletizer` 与 `site.yaml` 的演示码；改字典时优先改脚本再执行，不要只改生成物。
+
 ```yaml
 alarmProfiles:
   stacker:
@@ -97,7 +111,7 @@ alarmProfiles:
 | `s7Value` | 仅网关使用：PLC 原始数值/字符串 → `code`。未配时也支持把 `code` 字符串直接写入 PLC（如 `20`）；未登记的原始值变为 `ALM-<raw>`，服务端仍会兜底显示 |
 
 - 新增异常类型时：先在对应 profile 添加 `{code,label,severity,advice,s7Value}`；若设备引用的是自定义 profile，可在设备上写 `alarmProfile: [...]`。
-- **演练**用的 7 个场景在 `config/site.yaml → scenarios`（`id/label/deviceId/code`），与真实告警字典相互独立；如新增了设备，可把它的场景加到这里，右上角「演练」就会列出来。
+- **演练**用的 8 个场景在 `config/site.yaml → scenarios`（`id/label/deviceId/code`），与真实告警字典相互独立；如新增了设备，可把它的场景加到这里，右上角「演练」就会列出来。
 - **告警复位/确认**：REST `POST /api/alarms/:id/ack`、`/clear` 由页面调用；`pipeline.alarm.allowAck=false` 可禁掉 REST（演练 reset 仍可用）。
 - 未知设备/未知码不会导致崩溃：服务端用 `未知设备 <id>`、`未登记告警 <code>` 兜底；但 3D 定位需要 `sceneNode` 或 `focus`。
 

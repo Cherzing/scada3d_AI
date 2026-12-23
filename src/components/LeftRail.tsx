@@ -47,7 +47,7 @@ export function LeftRail() {
       note: '顶升 97 · 搬运 49',
     },
     {
-      key: 'arm', label: '码垛机械臂', en: 'ROBOTS', icon: <Bot size={15} />,
+      key: 'arm', label: '码垛设备', en: 'PALLETIZING', icon: <Bot size={15} />,
       total: 8, active: s?.armWorking, unit: '台',
       note: '3F 后道码垛工段',
     },
@@ -61,7 +61,7 @@ export function LeftRail() {
   const floorsMeta: Record<FloorId, string> = {
     '1F': `${layoutStats.agvsByFloor?.['1F'] ?? 56} AGV · ${layoutStats.conveyorsByFloor?.['1F'] ?? 282} 输送段`,
     '2F': `${layoutStats.agvsByFloor?.['2F'] ?? 33} AGV · ${layoutStats.conveyorsByFloor?.['2F'] ?? 273} 输送段`,
-    '3F': `${layoutStats.agvsByFloor?.['3F'] ?? 57} AGV · ${layoutStats.conveyorsByFloor?.['3F'] ?? 185} 输送段 · 8 机械臂`,
+    '3F': `${layoutStats.agvsByFloor?.['3F'] ?? 57} AGV · ${layoutStats.conveyorsByFloor?.['3F'] ?? 185} 输送段 · 8 码垛设备`,
   };
 
   return (
@@ -100,7 +100,7 @@ export function LeftRail() {
             );
           })}
         </div>
-        <div className="fleet-note" title={`运行/活跃数为已接入 ${devices.length} 台样本统计；场景共 146 AGV、12 堆垛机、8 机械臂、740 输送段；其余为 CAD 布局中未接入告警/遥测的 AGV 与输送段。`}>
+        <div className="fleet-note" title={`运行/活跃数为已接入 ${devices.length} 台样本统计；场景共 146 AGV、12 堆垛机、8 码垛设备（6 台六轴机械手 + 2 台传统码垛机）、740 输送段；其余为 CAD 布局中未接入告警/遥测的 AGV 与输送段。`}>
           统计基于已接入 {devices.length} 台样本 · 场景 146 AGV / 740 段
         </div>
       </section>
