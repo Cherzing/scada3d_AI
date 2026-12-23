@@ -3219,28 +3219,28 @@ devices:
     description: 自动转盘缠膜机 · 预拉伸 250% · 转盘 Φ1.5 m · 3F 辅助车间 2 号
 
   # ------------------------------ AGV 示例 ------------------------------
-  - { id: AC101, name: AC101, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC101, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AC108, name: AC108, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC108, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AC116, name: AC116, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC116, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AC124, name: AC124, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC124, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AC136, name: AC136, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC136, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AC148, name: AC148, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC148, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AC155, name: AC155, type: agv, floor: 1F, zone: D 区 · 出库接驳, sceneNode: AC155, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AC201, name: AC201, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC201, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
-  - { id: AC205, name: AC205, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC205, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
-  - { id: AC210, name: AC210, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC210, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
-  - { id: AC218, name: AC218, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC218, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
-  - { id: AC227, name: AC227, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC227, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
-  - { id: AC233, name: AC233, type: agv, floor: 2F, zone: B 区 · 拣选接驳, sceneNode: AC233, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
-  - { id: AL301, name: AL301, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL301, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AL306, name: AL306, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL306, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AL312, name: AL312, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL312, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AL320, name: AL320, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL320, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AL332, name: AL332, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL332, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AL341, name: AL341, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AL341, profile: agv, priority: 4, description: 潜伏顶升式 AGV · 1.2 t }
-  - { id: AC302, name: AC302, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AC302, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
-  - { id: AC310, name: AC310, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AC310, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
-  - { id: AC316, name: AC316, type: agv, floor: 3F, zone: C 区 · 成品入库, sceneNode: AC316, profile: agv, priority: 4, description: 托盘搬运 AGV · 1.5 t }
+  - { id: '404', name: '404', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '404', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '414', name: '414', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '414', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '429', name: '429', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '429', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '440', name: '440', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '440', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '918', name: '918', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '918', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '962', name: '962', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '962', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '988', name: '988', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '988', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '411', name: '411', type: agv, floor: 2F, zone: 'B 区 · 拣选接驳', sceneNode: '411', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '421', name: '421', type: agv, floor: 2F, zone: 'B 区 · 拣选接驳', sceneNode: '421', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '427', name: '427', type: agv, floor: 2F, zone: 'B 区 · 拣选接驳', sceneNode: '427', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '830', name: '830', type: agv, floor: 2F, zone: 'B 区 · 拣选接驳', sceneNode: '830', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
+  - { id: '959', name: '959', type: agv, floor: 2F, zone: 'E 区 · 2F 辅助车间', sceneNode: '959', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
+  - { id: '983', name: '983', type: agv, floor: 2F, zone: 'E 区 · 2F 辅助车间', sceneNode: '983', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
+  - { id: '12101', name: '12101', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12101', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
+  - { id: '12106', name: '12106', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12106', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
+  - { id: '12112', name: '12112', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12112', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
+  - { id: '12151', name: '12151', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12151', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
+  - { id: '12163', name: '12163', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12163', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
+  - { id: '12236', name: '12236', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12236', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
+  - { id: '901', name: '901', type: agv, floor: 3F, zone: 'E 区 · 3F 辅助车间', sceneNode: '901', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
+  - { id: '909', name: '909', type: agv, floor: 3F, zone: 'E 区 · 3F 辅助车间', sceneNode: '909', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
+  - { id: '999', name: '999', type: agv, floor: 3F, zone: 'E 区 · 3F 辅助车间', sceneNode: '999', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
 
   # ------------------------------ 输送线（逻辑分组） ------------------------------
   - id: CP11

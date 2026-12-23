@@ -57,7 +57,7 @@ alarmProfiles:
 
 ## 5. 演示与预留
 
-- `config/site.yaml → agv-estop` 已改为 **AL312 / G1000（急停触发）**；`scripts/final-renders.mjs`、E2E、smoke、WCS bridge 示例已同步。
+- `config/site.yaml → agv-estop` 已改为 **12112 / G1000（急停触发）**；`scripts/final-renders.mjs`、E2E、smoke、WCS bridge 示例已同步。
 - 旧数字码 `129–132` 不再作为 `code`；为兼容旧采集，`G1000`（急停触发）上加了 `s7Value: 129`（gateway 会把原始数字 `129` 映射成 `G1000`）。其它旧码 130–132 如需兼容，在对应条目添加 `s7Value`，或
   - 在 WCS bridge 的 `mapping.code` / 数据源适配器里做映射；
   - 不要同时保留两套 `code`，否则同一故障会出现两个实例。

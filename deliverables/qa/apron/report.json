@@ -1,0 +1,85 @@
+{
+  "errors": [],
+  "stats": {
+    "names": [
+      [
+        "murata-side-beams-1F",
+        96
+      ],
+      [
+        "murata-end-beams-1F",
+        96
+      ],
+      [
+        "murata-cross-rails-1F",
+        144
+      ],
+      [
+        "murata-decks-1F",
+        48
+      ],
+      [
+        "murata-chain-beds-1F",
+        96
+      ],
+      [
+        "murata-chain-links-1F",
+        1620
+      ],
+      [
+        "murata-sprockets-1F",
+        192
+      ],
+      [
+        "murata-motor-guards-1F",
+        96
+      ],
+      [
+        "murata-motors-1F",
+        96
+      ],
+      [
+        "murata-gearboxes-1F",
+        48
+      ],
+      [
+        "murata-motor-fans-1F",
+        48
+      ],
+      [
+        "murata-legs-1F",
+        192
+      ],
+      [
+        "murata-feet-1F",
+        192
+      ],
+      [
+        "murata-sensor-posts-1F",
+        48
+      ],
+      [
+        "murata-sensors-1F",
+        48
+      ]
+    ],
+    "stats": {
+      "calls": 3280,
+      "triangles": 13785294
+    },
+    "cam": {
+      "position": [
+        -92,
+        47.999999999999986,
+        121.99999999999999
+      ],
+      "target": [
+        58.00000000000001,
+        9,
+        14.000000000000002
+      ],
+      "fov": 46
+    }
+  },
+  "generatedAt": "2026-12-23T09:05:07.366Z"
+}

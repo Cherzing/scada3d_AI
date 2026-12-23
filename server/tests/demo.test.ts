@@ -52,16 +52,16 @@ test('demo：trigger/clear/burst/reset、场景解析、未知设备兜底、重
   assert.equal(second.autoClearInMs, null);
   assert.equal(unwrap(await api(ctx, 'GET', '/api/alarms?status=active')).length, 1);
 
-  // 指定场景 agv-estop（AL312 / '129'）：AGV 急停
+  // 指定场景 agv-estop（12112 / '129'）：AGV 急停
   const agv = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }));
-  assert.equal(agv.record.deviceId, 'AL312');
+  assert.equal(agv.record.deviceId, '12112');
   assert.equal(agv.record.code, 'G1000');
   assert.equal(agv.record.label, '急停触发');
   assert.equal(agv.record.severity, 'critical');
   assert.equal(agv.record.deviceType, 'agv');
   assert.equal(agv.record.floor, '3F');
   assert.equal(agv.record.zone, 'C 区 · 成品入库');
-  assert.equal(agv.record.deviceName, 'AL312');
+  assert.equal(agv.record.deviceName, '12112');
   assert.equal(agv.record.location, '三层 · C 区 · 成品入库');
   assert.match(agv.record.advice, /急停按钮/);
 
@@ -333,7 +333,7 @@ test('自动演练节奏：约 4s 先 warning，autoClear 到点自动 cleared�
   const manualTrigger = unwrap(await api(manual, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'comm-loss' } }));
   assert.equal(manualTrigger.record.code, 'LINK-001');
   assert.equal(manualTrigger.record.severity, 'warning');
-  assert.equal(manualTrigger.record.deviceName, 'AC201');
+  assert.equal(manualTrigger.record.deviceName, '411');
 });
 
 test('ADMIN_TOKEN：/api/admin/reload 与 /api/demo/* 需管理令牌；ingest 仍用 edgeToken', async (t) => {

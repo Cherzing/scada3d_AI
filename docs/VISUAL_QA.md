@@ -98,7 +98,7 @@ link resumed · WS reconnect restores live status · WS reconnect continues even
 | `00-loading.png` | 启动页 |
 | `01-overview.png` | 全楼总览（带 UI、3 条活跃告警、UL06 告警针） |
 | `02-picking-2f.png` | 2F 拣选/缠膜层（2F 输送机过载告警 spotlight） |
-| `03-robotic-palletizing.png` | 3F 码垛车间（机械臂围栏/光栅、PL34/AL312 告警针） |
+| `03-robotic-palletizing.png` | 3F 码垛车间（机械臂围栏/光栅、PL34/12112 告警针） |
 | `04-agv-outbound.png` | 1F 出库接驳（AGV、输送线、控制柜、提升机告警） |
 | `05-stacker-focus.png` | 堆垛机告警定位（巷道纵深 + 设备面板 + 告警处置） |
 | `05b-arm-focus.png` | 机械臂设备面板（码垛循环 90%、节拍、底座标高） |

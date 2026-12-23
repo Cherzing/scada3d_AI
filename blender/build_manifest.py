@@ -453,6 +453,56 @@ def agv_mover_meta():
     }
 
 
+def agv_real_meta(model):
+    info = {
+        "C10": (
+            "C10 低平台 AGV（3F 成品入库）",
+            "1147.5 × 1035 × 255.8 mm（X×Z×Y，含胶条/轮组/顶板）",
+            "白色圆角车壳、黑色承载顶板、青色灯条、白底编号牌；无门架/叉臂。",
+        ),
+        "E10TC": (
+            "E10TC 超薄叉臂 AGV（1F 成品出库 / 2F 成品拣选）",
+            "1283.55 × 1069 × 169.5 mm（X×Z×Y）",
+            "蓝色超薄底盘 + 黑色承载面/顶板，前伸双叉臂；顶部/侧面绿色灯带。",
+        ),
+        "E10TH": (
+            "E10TH 门架举升式 AGV（2F/3F 辅助车间）",
+            "1394 × 1102 × 1880.4 mm（X×Z×Y）",
+            "蓝色底盘 + 黑色双立柱门架 + 前伸双叉臂，顶部红色/绿色指示灯。",
+        ),
+    }[model]
+    return {
+        "description": info[0] + " / TUSK site AGV",
+        "units": "m",
+        "upAxis": "+Y",
+        "origin": "地面中心（ground center），y=0；前进方向 +X",
+        "forwardAxis": "+X",
+        "root": "Root",
+        "size": {
+            "note": info[1],
+            "source": "tutorial/AGV/AGV图块.dwg DIMENSION_LINEAR + 现场视频/参考图片",
+        },
+        "textureSource": "编号由 Three.js 侧按 Excel 车辆编号绘制（agv-fleet-real.json），不烘进 GLB。",
+        "animatedNodes": {
+            "Beacon": {
+                "path": "material.emissive / material.emissiveIntensity",
+                "nodeType": "mesh",
+                "suggestedUse": "状态灯带（绿=运行、红=故障/急停）",
+            }
+        },
+        "nodesOfInterest": {
+            "Root": "顶层空节点（地面中心）；移动/旋转整车请操作 Root。",
+            "Body": "静态合并网格：车壳、顶板/货叉/门架、轮组、传感器与品牌细节。",
+            "Beacon": "独立发光灯带网格。",
+        },
+        "notes": [
+            info[2],
+            "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
+            "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。",
+        ],
+    }
+
+
 def pallet_meta(kind):
     names = {
         "tissue": ("纸品托盘 · 抽纸成品（云感柔肤 / 茶语 / 纯棉 / 清新）", "HENGAN 抽纸印刷箱 + 透明拉伸缠绕膜"),
@@ -511,8 +561,9 @@ def main():
         "crane_single": ("crane_single.glb", lambda g: crane_meta(False)),
         "crane_dual": ("crane_dual.glb", lambda g: crane_meta(True)),
         "robot_arm": ("robot_arm.glb", arm_meta),
-        "agv_lift": ("agv_lift.glb", lambda g: agv_lift_meta()),
-        "agv_mover": ("agv_mover.glb", lambda g: agv_mover_meta()),
+        "agv_c10": ("agv_c10.glb", lambda g: agv_real_meta("C10")),
+        "agv_e10tc": ("agv_e10tc.glb", lambda g: agv_real_meta("E10TC")),
+        "agv_e10th": ("agv_e10th.glb", lambda g: agv_real_meta("E10TH")),
         "pallet_tissue": ("pallet_tissue.glb", lambda g: pallet_meta("tissue")),
         "pallet_kraft": ("pallet_kraft.glb", lambda g: pallet_meta("kraft")),
         "pallet_roll": ("pallet_roll.glb", lambda g: pallet_meta("roll")),

@@ -16,6 +16,8 @@ export interface SceneMaterials {
   rackBlue: THREE.MeshStandardMaterial;
   rackBlueDark: THREE.MeshStandardMaterial;
   rackOrange: THREE.MeshStandardMaterial;
+  convBlue: THREE.MeshStandardMaterial;
+  convBlueDark: THREE.MeshStandardMaterial;
   wireDeck: THREE.MeshStandardMaterial;
   safetyYellow: THREE.MeshStandardMaterial;
   safetyRed: THREE.MeshStandardMaterial;
@@ -109,6 +111,9 @@ export function createMaterials(tex: SceneTextures): SceneMaterials {
     }),
     rackBlueDark: std({ color: '#1B385B', roughness: 0.46, metalness: 0.4, envMapIntensity: 0.8 }),
     rackOrange: std({ color: '#D26A34', roughness: 0.38, metalness: 0.35, envMapIntensity: 0.95 }),
+    // 现场照片：输送机纵梁/端座为工业钢蓝，中央台面略深，链条为发黑合金钢
+    convBlue: std({ color: '#1D5F9B', roughness: 0.36, metalness: 0.48, envMapIntensity: 0.95 }),
+    convBlueDark: std({ color: '#17466F', roughness: 0.42, metalness: 0.45, envMapIntensity: 0.85 }),
     wireDeck: std({ color: '#4A525B', roughness: 0.55, metalness: 0.58, envMapIntensity: 0.7 }),
     safetyYellow: std({ color: '#E9B12F', roughness: 0.44, metalness: 0.22, envMapIntensity: 0.85 }),
     safetyRed: std({ color: '#B92B22', roughness: 0.44, metalness: 0.32, envMapIntensity: 0.85 }),

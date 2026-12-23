@@ -1,7 +1,7 @@
 {
   "schema": "hengan-asset-manifest/1.0",
   "project": "恒安纸业重庆三期纸品立体库 · 高端写实数字孪生",
-  "generatedAt": "2026-12-22T03:15:47+00:00",
+  "generatedAt": "2026-12-23T08:48:05+00:00",
   "units": "m",
   "upAxis": "+Y",
   "handedness": "right-handed glTF 2.0",
@@ -2016,110 +2016,72 @@
         }
       }
     },
-    "agv_lift": {
-      "file": "agv_lift.glb",
-      "description": "AGV-L03 潜伏顶升式 AGV / latent lifting AGV",
+    "agv_c10": {
+      "file": "agv_c10.glb",
+      "description": "C10 低平台 AGV（3F 成品入库） / TUSK site AGV",
       "units": "m",
       "upAxis": "+Y",
       "origin": "地面中心（ground center），y=0；前进方向 +X",
       "forwardAxis": "+X",
       "root": "Root",
       "size": {
-        "note": "长 1.35 m（X）× 宽约 0.95 m（Z，含轮毂螺栓外包络 1.02 m）× 高约 0.56 m（Y，顶盘定位帽；顶升 +60 mm 后约 0.62 m）"
+        "note": "1147.5 × 1035 × 255.8 mm（X×Z×Y，含胶条/轮组/顶板）",
+        "source": "tutorial/AGV/AGV图块.dwg DIMENSION_LINEAR + 现场视频/参考图片"
       },
+      "textureSource": "编号由 Three.js 侧按 Excel 车辆编号绘制（agv-fleet-real.json），不烘进 GLB。",
       "animatedNodes": {
-        "LiftPlate": {
-          "path": "LiftPlate.position.y",
-          "initial": "LiftPlate.position = (-0.02, 0.500, 0.0)（glTF 米），顶盘工作面约 Y=0.533 m，定位帽顶约 Y=0.560 m",
-          "yRangeOffset": [
-            0.0,
-            0.06
-          ],
-          "absoluteYRange": [
-            0.5,
-            0.56
-          ],
-          "units": "m",
-          "motion": "沿世界 +Y 顶升；初始在低位，向上 +0.06 m（LiftPlate.position.y = 0.500 + lift * 0.06）。建议保持 x=-0.02、z=0 不变。",
-          "suggestedEasing": "0.4–0.7 s 顶升/回落，带轻微缓入缓出；顶升完成后才允许行走。",
-          "contains": "顶部圆形防滑顶升盘 + 中央旋转定位/举升头（节点原点在顶盘中心，便于只改 position.y）。"
-        },
         "Beacon": {
           "path": "material.emissive / material.emissiveIntensity",
-          "material": "AGVBeacon",
-          "initial": "on (cyan-blue emissive)",
           "nodeType": "mesh",
-          "suggestedUse": "状态灯带（青蓝=自动/任务、黄=避障、红=故障）"
+          "suggestedUse": "状态灯带（绿=运行、红=故障/急停）"
         }
       },
       "nodesOfInterest": {
-        "Root": "顶层空节点（地面中心），所有几何为其子节点；移动/旋转整个 AGV 请操作 Root。",
-        "Body": "静态合并网格：底盘、轮组、激光雷达、安全触边、急停、充电触点、散热格栅、品牌与铭牌、急停与状态显示等（多材质槽）。",
-        "LiftPlate": "可升降顶盘（独立网格节点，材质独立），初始位于低位；原点在顶盘中心。",
-        "Beacon": "前沿/侧沿状态灯带独立发光网格，材质 AGVBeacon。"
+        "Root": "顶层空节点（地面中心）；移动/旋转整车请操作 Root。",
+        "Body": "静态合并网格：车壳、顶板/货叉/门架、轮组、传感器与品牌细节。",
+        "Beacon": "独立发光灯带网格。"
       },
       "notes": [
-        "只保留 3 个动画相关节点名：Root / LiftPlate / Beacon；其余全部合并在 Body 内，draw call 数量 = Body 的材质槽数 + 2。",
-        "整机外形约 1.35 × 0.95 × 0.55 m（含顶升盘低位），不含天线；前进方向 +X，原点地面中心。",
-        "LiftPlate 初始 position=(-0.02, 0.500, 0.0)；顶盘工作面 Y≈0.533 m、定位帽顶 Y≈0.560 m；顶升行程 +0.06 m 后约 0.593 / 0.620 m。",
-        "顶面默认可承载托盘；如需与 pallet 组合，将 pallet 放在顶盘上，中心对齐，并随 LiftPlate 的位移叠加。",
-        "Lidar 前方安全扫描器/触边均在 +X 侧；背侧为充电触点与急停。"
+        "白色圆角车壳、黑色承载顶板、青色灯条、白底编号牌；无门架/叉臂。",
+        "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
+        "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。"
       ],
       "measured": {
-        "bytes": 2561556,
-        "sizeMB": 2.44,
-        "triangles": 31938,
-        "vertices": 39699,
-        "meshCount": 3,
-        "meshDefinitions": 3,
-        "primitiveCount": 34,
-        "nodeCount": 4,
-        "materialCount": 26,
-        "textureCount": 24,
-        "imageCount": 17,
+        "bytes": 127240,
+        "sizeMB": 0.12,
+        "triangles": 2812,
+        "vertices": 3193,
+        "meshCount": 2,
+        "meshDefinitions": 2,
+        "primitiveCount": 8,
+        "nodeCount": 3,
+        "materialCount": 7,
+        "textureCount": 0,
+        "imageCount": 0,
         "materials": [
-          "AGVBeacon",
-          "PaintGraphite",
-          "PaintOrange",
-          "DeckPlate",
-          "DarkSteel",
-          "RubberBlack",
-          "Rubber",
-          "SteelBrushed",
-          "PaintLightGray",
-          "SensorGlass",
-          "LedBlue",
-          "AGVDisplay",
-          "LedGreen",
-          "PaintYellow",
-          "WarnPinch",
-          "BrandAGV",
-          "PlateAGVLift",
-          "PlasticBlack",
-          "PlasticGray",
-          "Chrome",
-          "HandlingLabel",
-          "Galvanized",
-          "EStopYellow",
-          "EStopRed",
-          "PlasticWhite",
-          "WarnMech"
+          "AGVLedCyan",
+          "AGVWhite",
+          "AGVBlack",
+          "AGVSteel",
+          "AGVBlueLight",
+          "AGVGreenLight",
+          "AGVLedBlue"
         ],
         "bbox": {
           "min": [
-            -0.683,
-            -0.0003,
-            -0.5095
+            -0.5737,
+            0.0,
+            -0.5175
           ],
           "max": [
-            0.683,
-            0.558,
-            0.5095
+            0.5737,
+            0.2558,
+            0.5175
           ],
           "size": [
-            1.366,
-            0.5583,
-            1.019
+            1.1475,
+            0.2558,
+            1.035
           ]
         },
         "nodes": {
@@ -2148,22 +2110,22 @@
               1.0,
               1.0
             ],
-            "triangles": 264,
-            "vertices": 336,
+            "triangles": 88,
+            "vertices": 136,
             "primitiveCount": 1,
             "materials": [
-              "AGVBeacon"
+              "AGVLedCyan"
             ],
             "bboxWorld": {
               "min": [
-                -0.6635,
-                0.3275,
-                -0.4585
+                -0.5426,
+                0.1274,
+                -0.1342
               ],
               "max": [
-                0.6635,
-                0.3525,
-                0.4585
+                0.5426,
+                0.1473,
+                0.1342
               ]
             }
           },
@@ -2192,97 +2154,28 @@
               1.0,
               1.0
             ],
-            "triangles": 27678,
-            "vertices": 34281,
-            "primitiveCount": 25,
+            "triangles": 2724,
+            "vertices": 3057,
+            "primitiveCount": 7,
             "materials": [
-              "PaintGraphite",
-              "PaintOrange",
-              "DeckPlate",
-              "DarkSteel",
-              "RubberBlack",
-              "Rubber",
-              "SteelBrushed",
-              "PaintLightGray",
-              "SensorGlass",
-              "LedBlue",
-              "AGVDisplay",
-              "LedGreen",
-              "PaintYellow",
-              "WarnPinch",
-              "BrandAGV",
-              "PlateAGVLift",
-              "PlasticBlack",
-              "PlasticGray",
-              "Chrome",
-              "HandlingLabel",
-              "Galvanized",
-              "EStopYellow",
-              "EStopRed",
-              "PlasticWhite",
-              "WarnMech"
+              "AGVWhite",
+              "AGVBlack",
+              "AGVSteel",
+              "AGVBlueLight",
+              "AGVGreenLight",
+              "AGVLedCyan",
+              "AGVLedBlue"
             ],
             "bboxWorld": {
               "min": [
-                -0.683,
-                -0.0003,
-                -0.5095
+                -0.5737,
+                0.0,
+                -0.5175
               ],
               "max": [
-                0.683,
-                0.539,
-                0.5095
-              ]
-            }
-          },
-          "LiftPlate": {
-            "parent": "Root",
-            "path": "Root/LiftPlate",
-            "type": "mesh",
-            "worldPosition": [
-              -0.02,
-              0.5,
-              0.0
-            ],
-            "localTranslation": [
-              -0.02,
-              0.5,
-              0.0
-            ],
-            "localRotationQuat": [
-              0.0,
-              0.0,
-              0.0,
-              1.0
-            ],
-            "localScale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "triangles": 3996,
-            "vertices": 5082,
-            "primitiveCount": 8,
-            "materials": [
-              "PaintOrange",
-              "DarkSteel",
-              "PaintGraphite",
-              "PaintLightGray",
-              "RubberBlack",
-              "Rubber",
-              "SteelBrushed",
-              "Chrome"
-            ],
-            "bboxWorld": {
-              "min": [
-                -0.36,
-                0.442,
-                -0.34
-              ],
-              "max": [
-                0.32,
-                0.558,
-                0.34
+                0.5737,
+                0.2558,
+                0.5175
               ]
             }
           },
@@ -2307,127 +2200,82 @@
               1.0
             ],
             "localScale": [
-              1.0,
-              1.0,
-              1.0
+              0.9291,
+              0.9953,
+              0.9583
             ]
           }
         }
       }
     },
-    "agv_mover": {
-      "file": "agv_mover.glb",
-      "description": "AGV-M07 辊筒托盘搬运 AGV / roller pallet mover",
+    "agv_e10tc": {
+      "file": "agv_e10tc.glb",
+      "description": "E10TC 超薄叉臂 AGV（1F 成品出库 / 2F 成品拣选） / TUSK site AGV",
       "units": "m",
       "upAxis": "+Y",
       "origin": "地面中心（ground center），y=0；前进方向 +X",
       "forwardAxis": "+X",
       "root": "Root",
       "size": {
-        "note": "长 1.81 m（X）× 宽 1.19 m（Z）× 高 0.56 m（Y）；顶面辊筒线约在 Y=0.532 m"
+        "note": "1283.55 × 1069 × 169.5 mm（X×Z×Y）",
+        "source": "tutorial/AGV/AGV图块.dwg DIMENSION_LINEAR + 现场视频/参考图片"
       },
-      "rollerDeck": {
-        "node": "RollerDeck",
-        "rollerCount": 17,
-        "rollerCentersX": [
-          -0.72,
-          -0.63,
-          -0.54,
-          -0.45,
-          -0.36,
-          -0.27,
-          -0.18,
-          -0.09,
-          0.0,
-          0.09,
-          0.18,
-          0.27,
-          0.36,
-          0.45,
-          0.54,
-          0.63,
-          0.72
-        ],
-        "rollerAxis": "Z (glTF) / cylinder axis; rollers span y≈0.52, radius 0.052 m, center height Y=0.480 m",
-        "rollerTopY": 0.532,
-        "pitch": 0.09,
-        "note": "所有辊筒合并为一个 RollerDeck Mesh（静态）。如需旋转动画，可用 shader/贴图滚动，或在 Three.js 按以上 centers 生成独立辊筒；不建议再次拆节点。"
-      },
+      "textureSource": "编号由 Three.js 侧按 Excel 车辆编号绘制（agv-fleet-real.json），不烘进 GLB。",
       "animatedNodes": {
         "Beacon": {
           "path": "material.emissive / material.emissiveIntensity",
-          "material": "AGVBeacon",
-          "initial": "on (cyan-blue emissive)",
           "nodeType": "mesh",
-          "suggestedUse": "状态灯带"
+          "suggestedUse": "状态灯带（绿=运行、红=故障/急停）"
         }
       },
       "nodesOfInterest": {
-        "Root": "顶层空节点（地面中心）。",
-        "Body": "静态合并网格：低矮宽体底盘、橙色防撞包边、轮组、激光雷达、急停、充电触点、品牌/铭牌、急停与气动/电控细节。",
-        "RollerDeck": "顶部辊筒输送床（独立节点，含 17 根不锈钢辊筒、侧导轨、挡停块与链条护罩），可单独显示或整体替换；若需逐根辊筒旋转，可按 rollerDeck.rollerCentersX 生成动画或用 shader 法线/UV 流动替代。",
-        "Beacon": "前后灯带独立发光网格，材质 AGVBeacon。"
+        "Root": "顶层空节点（地面中心）；移动/旋转整车请操作 Root。",
+        "Body": "静态合并网格：车壳、顶板/货叉/门架、轮组、传感器与品牌细节。",
+        "Beacon": "独立发光灯带网格。"
       },
       "notes": [
-        "与 AGV-L03 同一设计语言（深灰机身 + 安全橙 + 青色状态灯 + 激光雷达），但轮廓明显不同：更长、更宽、更低的辊筒输送台面。",
-        "顶面辊筒中心高度 Y=0.480 m、辊顶 Y=0.532 m；托盘（pallet_*）可置于辊筒面上，中心对齐（请以实际包围盒为准微调）。",
-        "前进方向 +X，原点地面中心；与 AGV-L03 共用控制/材质约定。"
+        "蓝色超薄底盘 + 黑色承载面/顶板，前伸双叉臂；顶部/侧面绿色灯带。",
+        "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
+        "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。"
       ],
       "measured": {
-        "bytes": 2535812,
-        "sizeMB": 2.42,
-        "triangles": 31170,
-        "vertices": 38752,
-        "meshCount": 3,
-        "meshDefinitions": 3,
-        "primitiveCount": 37,
-        "nodeCount": 4,
-        "materialCount": 26,
-        "textureCount": 21,
-        "imageCount": 16,
+        "bytes": 126836,
+        "sizeMB": 0.12,
+        "triangles": 2796,
+        "vertices": 3124,
+        "meshCount": 2,
+        "meshDefinitions": 2,
+        "primitiveCount": 10,
+        "nodeCount": 3,
+        "materialCount": 9,
+        "textureCount": 0,
+        "imageCount": 0,
         "materials": [
-          "AGVBeacon",
-          "PaintGraphite",
-          "PaintOrange",
-          "DarkSteel",
-          "RubberBlack",
-          "Rubber",
-          "SteelBrushed",
-          "PaintLightGray",
-          "SensorGlass",
-          "LedBlue",
-          "AGVDisplay",
-          "LedGreen",
-          "BrandAGV",
-          "PlateAGVMover",
-          "PlasticBlack",
-          "PlasticGray",
-          "Chevron",
-          "Chrome",
-          "PaintYellow",
-          "HandlingLabel",
-          "WarnElectric",
-          "EStopYellow",
-          "EStopRed",
-          "PlasticWhite",
-          "WarnPinch",
-          "WarnMech"
+          "AGVLedGreen",
+          "AGVBlue",
+          "AGVBlueLight",
+          "AGVBlueDark",
+          "AGVBlack",
+          "AGVWhite",
+          "AGVGreenLight",
+          "AGVSteel",
+          "AGVLedBlue"
         ],
         "bbox": {
           "min": [
-            -0.949,
-            -0.0004,
-            -0.604
+            -0.6543,
+            0.003,
+            -0.5345
           ],
           "max": [
-            0.949,
-            0.573,
-            0.604
+            0.6293,
+            0.1725,
+            0.5345
           ],
           "size": [
-            1.898,
-            0.5734,
-            1.208
+            1.2836,
+            0.1695,
+            1.069
           ]
         },
         "nodes": {
@@ -2456,22 +2304,22 @@
               1.0,
               1.0
             ],
-            "triangles": 264,
-            "vertices": 336,
+            "triangles": 176,
+            "vertices": 240,
             "primitiveCount": 1,
             "materials": [
-              "AGVBeacon"
+              "AGVLedGreen"
             ],
             "bboxWorld": {
               "min": [
-                -0.924,
-                0.36,
-                -0.594
+                -0.6425,
+                0.1266,
+                -0.534
               ],
               "max": [
-                0.924,
-                0.384,
-                0.594
+                0.2605,
+                0.1516,
+                0.534
               ]
             }
           },
@@ -2500,100 +2348,30 @@
               1.0,
               1.0
             ],
-            "triangles": 19406,
-            "vertices": 24586,
-            "primitiveCount": 24,
+            "triangles": 2620,
+            "vertices": 2884,
+            "primitiveCount": 9,
             "materials": [
-              "PaintGraphite",
-              "PaintOrange",
-              "DarkSteel",
-              "RubberBlack",
-              "Rubber",
-              "SteelBrushed",
-              "PaintLightGray",
-              "SensorGlass",
-              "LedBlue",
-              "AGVDisplay",
-              "LedGreen",
-              "BrandAGV",
-              "PlateAGVMover",
-              "PlasticBlack",
-              "PlasticGray",
-              "Chevron",
-              "Chrome",
-              "PaintYellow",
-              "HandlingLabel",
-              "WarnElectric",
-              "EStopYellow",
-              "EStopRed",
-              "PlasticWhite",
-              "WarnPinch"
+              "AGVBlue",
+              "AGVBlueLight",
+              "AGVBlueDark",
+              "AGVBlack",
+              "AGVLedGreen",
+              "AGVWhite",
+              "AGVGreenLight",
+              "AGVSteel",
+              "AGVLedBlue"
             ],
             "bboxWorld": {
               "min": [
-                -0.949,
-                -0.0004,
-                -0.604
+                -0.6543,
+                0.003,
+                -0.5345
               ],
               "max": [
-                0.949,
-                0.558,
-                0.604
-              ]
-            }
-          },
-          "RollerDeck": {
-            "parent": "Root",
-            "path": "Root/RollerDeck",
-            "type": "mesh",
-            "worldPosition": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "localTranslation": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "localRotationQuat": [
-              0.0,
-              0.0,
-              0.0,
-              1.0
-            ],
-            "localScale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "triangles": 11500,
-            "vertices": 13830,
-            "primitiveCount": 12,
-            "materials": [
-              "DarkSteel",
-              "PaintGraphite",
-              "PaintOrange",
-              "SteelBrushed",
-              "Chrome",
-              "RubberBlack",
-              "PlasticBlack",
-              "SensorGlass",
-              "LedBlue",
-              "PaintLightGray",
-              "WarnMech",
-              "HandlingLabel"
-            ],
-            "bboxWorld": {
-              "min": [
-                -0.8345,
-                0.3648,
-                -0.544
-              ],
-              "max": [
-                0.8345,
-                0.573,
-                0.579
+                0.6293,
+                0.1725,
+                0.5345
               ]
             }
           },
@@ -2618,9 +2396,209 @@
               1.0
             ],
             "localScale": [
+              0.9794,
+              0.9971,
+              0.9789
+            ]
+          }
+        }
+      }
+    },
+    "agv_e10th": {
+      "file": "agv_e10th.glb",
+      "description": "E10TH 门架举升式 AGV（2F/3F 辅助车间） / TUSK site AGV",
+      "units": "m",
+      "upAxis": "+Y",
+      "origin": "地面中心（ground center），y=0；前进方向 +X",
+      "forwardAxis": "+X",
+      "root": "Root",
+      "size": {
+        "note": "1394 × 1102 × 1880.4 mm（X×Z×Y）",
+        "source": "tutorial/AGV/AGV图块.dwg DIMENSION_LINEAR + 现场视频/参考图片"
+      },
+      "textureSource": "编号由 Three.js 侧按 Excel 车辆编号绘制（agv-fleet-real.json），不烘进 GLB。",
+      "animatedNodes": {
+        "Beacon": {
+          "path": "material.emissive / material.emissiveIntensity",
+          "nodeType": "mesh",
+          "suggestedUse": "状态灯带（绿=运行、红=故障/急停）"
+        }
+      },
+      "nodesOfInterest": {
+        "Root": "顶层空节点（地面中心）；移动/旋转整车请操作 Root。",
+        "Body": "静态合并网格：车壳、顶板/货叉/门架、轮组、传感器与品牌细节。",
+        "Beacon": "独立发光灯带网格。"
+      },
+      "notes": [
+        "蓝色底盘 + 黑色双立柱门架 + 前伸双叉臂，顶部红色/绿色指示灯。",
+        "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
+        "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。"
+      ],
+      "measured": {
+        "bytes": 145696,
+        "sizeMB": 0.14,
+        "triangles": 3180,
+        "vertices": 3580,
+        "meshCount": 2,
+        "meshDefinitions": 2,
+        "primitiveCount": 12,
+        "nodeCount": 3,
+        "materialCount": 11,
+        "textureCount": 0,
+        "imageCount": 0,
+        "materials": [
+          "AGVLedGreen",
+          "AGVLedRed",
+          "AGVBlue",
+          "AGVBlueLight",
+          "AGVBlueDark",
+          "AGVBlack",
+          "AGVWhite",
+          "AGVGreenLight",
+          "AGVSteel",
+          "AGVRed",
+          "AGVLedBlue"
+        ],
+        "bbox": {
+          "min": [
+            -0.7049,
+            0.0,
+            -0.551
+          ],
+          "max": [
+            0.6891,
+            1.8804,
+            0.551
+          ],
+          "size": [
+            1.394,
+            1.8804,
+            1.102
+          ]
+        },
+        "nodes": {
+          "Beacon": {
+            "parent": "Root",
+            "path": "Root/Beacon",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
               1.0,
               1.0,
               1.0
+            ],
+            "triangles": 176,
+            "vertices": 208,
+            "primitiveCount": 2,
+            "materials": [
+              "AGVLedGreen",
+              "AGVLedRed"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.5701,
+                0.1362,
+                -0.5495
+              ],
+              "max": [
+                0.1388,
+                1.8804,
+                0.5495
+              ]
+            }
+          },
+          "Body": {
+            "parent": "Root",
+            "path": "Root/Body",
+            "type": "mesh",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "triangles": 3004,
+            "vertices": 3372,
+            "primitiveCount": 10,
+            "materials": [
+              "AGVBlue",
+              "AGVBlueLight",
+              "AGVBlueDark",
+              "AGVBlack",
+              "AGVLedGreen",
+              "AGVWhite",
+              "AGVGreenLight",
+              "AGVSteel",
+              "AGVRed",
+              "AGVLedBlue"
+            ],
+            "bboxWorld": {
+              "min": [
+                -0.7049,
+                0.0,
+                -0.551
+              ],
+              "max": [
+                0.6891,
+                1.8734,
+                0.551
+              ]
+            }
+          },
+          "Root": {
+            "parent": null,
+            "path": "Root",
+            "type": "empty",
+            "worldPosition": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localTranslation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "localRotationQuat": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "localScale": [
+              0.9915,
+              0.9944,
+              1.0073
             ]
           }
         }

@@ -27,29 +27,29 @@ curl -X POST http://127.0.0.1:8787/api/admin/reload -H "Content-Type: applicatio
 在 `config/devices.yaml` 的 `devices:` 列表追加一项：
 
 ```yaml
-  - id: AC157                 # 唯一编码；与现场 PLC/AGV 编号一致，也是告警/遥测的匹配键
-    name: AC157               # 展示名；若 id 与 name 相同，UI 会显示为「AGV AC157」
+  - id: '12199'               # 唯一编码；与现场车辆编号一致，也是告警/遥测的匹配键
+    name: '12199'             # 展示名；编号来自《设备ID设备类型所属楼层对应表.xlsx》
     type: agv                 # stacker | conveyor | agv | arm | lift | wrapper
-    floor: 2F                 # 1F | 2F | 3F
-    zone: B 区 · 拣选接驳      # 自由文本（用于面板/告警位置）
-    sceneNode: AC157          # 三维布局节点 id（可选；省略时用 id）
+    floor: 3F                 # 1F | 2F | 3F
+    zone: C 区 · 成品入库     # 自由文本（用于面板/告警位置）
+    sceneNode: '12199'        # 三维布局节点 id（可选；省略时用 id）
     profile: agv              # 告警字典；见 §2。省略时用 type 同名 profile
     plc: PLC-SRM-01           # 可选；必须存在于 plcs.yaml
     priority: 4               # 可选，列表排序权重（1 最高）
     enabled: true             # 可选，默认 true
-    description: 潜伏顶升式 AGV · 1.2 t
+    description: C10 · 低平台 AGV · 1.1475×1.035×0.2558 m
 ```
 
 ### 字段说明
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| `id` | ✓ | 全局唯一。现场设备码 / AGV 场景编号（AC101、UL01、PL31、P34007…）。重复或空会被配置校验拒绝 |
+| `id` | ✓ | 全局唯一。现场设备码 / AGV 现场车辆编号（404、411、12112、UL01、PL31、P34007…）。重复或空会被配置校验拒绝 |
 | `name` | ✓ | 中文/编号展示名 |
 | `type` | ✓ | `stacker` 堆垛机、`conveyor` 输送机、`agv` AGV、`arm` 机械臂、`lift` 提升机、`wrapper` 缠膜机 |
 | `floor` | ✓ | `1F` / `2F` / `3F`；堆垛机/提升机建议写 `1F`（它们贯穿全楼，3D 中始终显示） |
 | `zone` | ✓ | 区域文案 |
-| `sceneNode` |  | 关联三维布局节点 id。CAD 布局可用的 id：堆垛机 `UL01..UL12`、AGV `AC101..AC156 / AC201..AC233 / AC301..AC316 / AL301..AL341`、机械臂 `PL31..PL38`、缠膜机 `F2-WRAP1 / F3-WRAP1 / F3-WRAP2`、提升机 `D-LF01/02`；输送线可填任一对应段的 id（如 `P02002`、`F2-C2001`）。**没有匹配时不会崩**：仍会出现在告警/台账，3D 中不绑定模型 |
+| `sceneNode` |  | 关联三维布局节点 id。AGV 使用 Excel 现场编号：1F `404..995`、2F `411..983`、3F `900..999` 与 `12101..12236`；堆垛机 `UL01..UL12`、机械臂 `PL31..PL38`、缠膜机 `F2-WRAP1 / F3-WRAP1 / F3-WRAP2`、提升机 `D-LF01/02`；输送线可填任一对应段的 id（如 `P02002`、`F2-C2001`）。**没有匹配时不会崩**：仍会出现在告警/台账，3D 中不绑定模型 |
 | `focus` |  | 可选 `[x,y,z]` 世界坐标（米），用于无匹配模型设备的三维告警针/定位；cameras 中坐标即此坐标系（+X 向东、+Y 向上、+Z 向南） |
 | `profile` / `alarmProfile` |  | 引用 `alarmProfiles` 的键；若现场对这台设备有独有告警字典，可写内联 `alarmProfile: [{code,label,severity,advice,...}]` |
 | `plc` |  | 对应 `plcs.yaml` 中 PLC 的 `id`；不接 S7 可省略 |
@@ -213,7 +213,7 @@ $env:EDGE_TOKEN = "<与 pipeline.edgeToken 相同>"; npm run gateway
 ```yaml
 scenarios:
   - { id: crane-fork, label: 堆垛机短叉出叉超时, deviceId: UL03, code: 20 }
-  - { id: agv-estop, label: AGV 急停, deviceId: AL312, code: 'G1000' }
+  - { id: agv-estop, label: AGV 急停, deviceId: '12112', code: 'G1000' }
 ```
 
 > 注意：演练接口接受任意已配置 deviceId + 告警码（即使未列在 scenarios），也可用 `deviceId`/`code` 触发；用于验收新加的设备。

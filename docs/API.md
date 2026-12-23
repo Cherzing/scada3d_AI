@@ -177,7 +177,7 @@ curl -s http://127.0.0.1:8787/api/bootstrap | jq '.data | {alarms:(.alarms|lengt
 ```json
 {
   "cranes": [ { "id":"UL01", "x":34.8, "lift":9.2, "fork":0.12, "load":true, "moving":true, "velocity":1.8, "state":"running", "aisle":1 } ],
-  "agvs":   [ { "id":"AC101", "x":-11.2, "z":-65.6, "yaw":0, "y":0, "load":false, "state":"running", "battery":86.4, "speed":0.3 } ],
+  "agvs":   [ { "id":"404", "x":-11.2, "z":-65.6, "yaw":0, "y":0, "load":false, "state":"running", "battery":86.4, "speed":0.3 } ],
   "arms":   [ { "id":"PL31", "phase":0.42, "state":"running", "cycles":4350 } ],
   "conveyors": [ { "floor":"1F", "running":true, "speed":1.0, "phase":0.33 } ],
   "conveyorPhase": 0.31, "ts": "2026-…Z", "synthetic": true

@@ -42,6 +42,9 @@ const raw1 = JSON.parse(m1[1]);
 const raw2 = loadJson(path.join(SRC, 'hengan_2f.json')).prefabList;
 const raw3 = loadJson(path.join(SRC, 'hengan_3f.json')).prefabList;
 const rawCore = raw3.filter((p) => p?.position && p.category !== 'device' && p.category !== 'conveyor_straight' && p.category !== 'static');
+// DWG「重庆恒安编号图纸.dwg」→ 1F 平面块 A$C13AE4415（handle 2660404，层 04_Murata_cv）
+// 内 22 排 / 48 个 Murata 双链输送单元的实测外廓（毫米；行由北向南排列）。
+const apronDwg = loadJson(path.join(SRC, 'dwg_apron_1f.json')).meta;
 
 /* ------------------------------------------------------------------ */
 /* 2. 核心：货架 / 巷道 / 堆垛机 / 轨道                                 */
@@ -66,6 +69,15 @@ const RACK_DEPTH = 2.2;
 const RACK_BASE_Y = 0.8;
 const RACK_LEVEL_H = 2.25;
 const RACK_BEAM_H = 0.14;
+
+// 货架西端输送机带锚点：
+//  - 横向：DWG 行内单元外包络（含 20 mm 单元间隙）东端统一落在货架西端线前 0.15 m；
+//  - 纵向：DWG 北端排 Ay=84486.5 落在原 1F 月台最南排 z=62.56，向南只做整体平移，不压缩排距。
+const APRON_EAST_X = RACK_X0 - 0.15;
+const APRON_NORTH_ANCHOR_Z = 62.56;
+const APRON_NORTH_Y_MM = 84486.5;
+const APRON_UNIT_GAP_M = (apronDwg.unitGapMm ?? 20) / 1000;
+const APRON_DECK_HEIGHT = 0.72;
 
 const aislePairs = [];
 for (let i = 0; i < rackRaw.length; i += 2) {
@@ -152,8 +164,16 @@ function addConveyor(c) {
 }
 
 // --- 1F: CAD 提取数据（M）---
+// 原 cad_1f_floorplan.html 的 48 个 ASRS-APRON 段是旧派生的 1~2 m 通用链条机，
+// 已由下面从 DWG 原块实测的 48 个 Murata 单元取代。旧 ID 保留并顺序重绑，保证
+// config/devices.yaml（如 P01004）与遥测定位连续。
+const legacyApronIds = raw1
+  .filter((p) => (p.type === 'Chain' || p.type === 'Roller') && p.x > 0)
+  .sort((a, b) => (Math.abs(b.z - a.z) > 0.01 ? b.z - a.z : a.x - b.x))
+  .map((p) => p.name);
 for (const p of raw1) {
   if (p.type === 'Chain' || p.type === 'Roller') {
+    if (p.x > 0) continue; // 西端靠货架带由 DWG Murata 单元重建
     addConveyor({
       id: p.name,
       floor: '1F',
@@ -196,6 +216,48 @@ for (const p of raw1) {
       z: round(p.z),
       yaw: round((p.rot_deg ?? 0) * DEG, 4),
     });
+  }
+}
+
+// --- 1F 西端靠货架 Murata 双链输送机带（DWG A$C13AE4415 实测）---
+{
+  const dwgUnits = apronDwg.rows.flatMap((row) =>
+    row.units.map((u) => ({ ...u, rowY: row.row_y_mm })),
+  );
+  if (legacyApronIds.length !== dwgUnits.length) {
+    throw new Error(`DWG apron unit count mismatch: legacy=${legacyApronIds.length}, dwg=${dwgUnits.length}`);
+  }
+  let unitIndex = 0;
+  for (const row of apronDwg.rows) {
+    const units = [...row.units].sort((a, b) => a.ax0_mm - b.ax0_mm);
+    const rowLengthM = row.total_length_mm / 1000;
+    let cursorX = APRON_EAST_X - rowLengthM;
+    const z = round(APRON_NORTH_ANCHOR_Z - (APRON_NORTH_Y_MM - row.row_y_mm) / 1000, 3);
+    for (const u of units) {
+      const length = round(u.length_mm / 1000, 3);
+      const width = round(u.width_mm / 1000, 3);
+      addConveyor({
+        id: legacyApronIds[unitIndex++],
+        floor: '1F',
+        x: round(cursorX + length / 2, 3),
+        z,
+        y: 0,
+        length,
+        width,
+        yaw: round((u.rot_deg * DEG) % (Math.PI * 2), 4),
+        kind: 'chain',
+        deckHeight: APRON_DECK_HEIGHT,
+        zone: 'ASRS-APRON',
+        template: 'murata',
+        unitType: u.unit,
+        chainCount: 2,
+        palletFrame: [u.pallet_frame_mm[0] / 1000, u.pallet_frame_mm[1] / 1000],
+        dwgHandle: u.handle,
+        dwgBlock: u.block,
+        dwgRowY: row.row_y_mm,
+      });
+      cursorX += length + APRON_UNIT_GAP_M;
+    }
   }
 }
 
@@ -277,6 +339,44 @@ const agvsUniq = agvs.filter((a) => {
   return true;
 });
 
+// 现场 146 台 AGV 的编号/车型/区域（来源于《设备ID设备类型所属楼层对应表.xlsx》）。
+// 车型按表头绑定：C10 / E10TC / E10TH，而不是按场景旧 AC/AL 编号猜。
+const fleetFile = JSON.parse(fs.readFileSync(path.join(SRC, 'agv-fleet-real.json'), 'utf8'));
+const fleetAreas = fleetFile.areas;
+const agvGroupSpecs = [
+  { area: fleetAreas[1], floor: '1F', zone: 'OUTBOUND', match: (a) => a.floor === '1F' },
+  { area: fleetAreas[2], floor: '2F', zone: 'PICK', match: (a) => a.floor === '2F' && Number(a.id.slice(2)) <= 221 },
+  { area: fleetAreas[3], floor: '2F', zone: 'EAST', match: (a) => a.floor === '2F' && Number(a.id.slice(2)) >= 222 },
+  { area: fleetAreas[0], floor: '3F', zone: 'INBOUND', match: (a) => a.floor === '3F' && a.id.startsWith('AL') },
+  { area: fleetAreas[4], floor: '3F', zone: 'EAST', match: (a) => a.floor === '3F' && a.id.startsWith('AC') },
+];
+const fleetUsed = new Set();
+const agvsReal = [];
+for (const spec of agvGroupSpecs) {
+  const rows = agvsUniq
+    .filter((a) => !fleetUsed.has(a.id) && spec.match(a))
+    .sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+  if (rows.length !== spec.area.ids.length) {
+    throw new Error(`AGV 分组数量不一致: ${spec.area.area} 场景 ${rows.length} / Excel ${spec.area.ids.length}`);
+  }
+  rows.forEach((a, i) => {
+    fleetUsed.add(a.id);
+    agvsReal.push({
+      id: spec.area.ids[i],
+      kind: spec.area.kind,
+      model: spec.area.model,
+      floor: spec.floor,
+      x: a.x,
+      z: a.z,
+      y: a.y,
+      yaw: a.yaw,
+      zone: spec.zone,
+      area: spec.area.area,
+    });
+  });
+}
+if (agvsReal.length !== 146) throw new Error(`AGV 总数应为 146，实际 ${agvsReal.length}`);
+
 // 缠膜机去重（2F 的 F2-WRAP1 与 3F 的 F3-WRAP1 坐标相同但属于不同楼层）
 const wrapperSeen = new Set();
 const wrappersUniq = wrappers.filter((w) => {
@@ -356,16 +456,16 @@ const stats = {
   dualMast: cranes.filter((c) => c.kind === 'dual').length,
   conveyors: conveyors.length,
   conveyorsByFloor: Object.fromEntries(['1F', '2F', '3F'].map((f) => [f, conveyors.filter((c) => c.floor === f).length])),
-  agvs: agvsUniq.length,
-  agvsByFloor: Object.fromEntries(['1F', '2F', '3F'].map((f) => [f, agvsUniq.filter((a) => a.floor === f).length])),
+  agvs: agvsReal.length,
+  agvsByFloor: Object.fromEntries(['1F', '2F', '3F'].map((f) => [f, agvsReal.filter((a) => a.floor === f).length])),
   arms: arms.length,
   lifts: lifts.length,
   wrappers: wrappersUniq.length,
   fences: fences.length,
   controlCases: controlCases.length,
   bounds: {
-    x: [Math.min(...conveyors.map((c) => c.x), ...agvsUniq.map((a) => a.x), -38), Math.max(...conveyors.map((c) => c.x), ...agvsUniq.map((a) => a.x), 218)],
-    z: [Math.min(...conveyors.map((c) => c.z), ...agvsUniq.map((a) => a.z), -98), Math.max(...conveyors.map((c) => c.z), ...agvsUniq.map((a) => a.z), 78)],
+    x: [Math.min(...conveyors.map((c) => c.x), ...agvsReal.map((a) => a.x), -38), Math.max(...conveyors.map((c) => c.x), ...agvsReal.map((a) => a.x), 218)],
+    z: [Math.min(...conveyors.map((c) => c.z), ...agvsReal.map((a) => a.z), -98), Math.max(...conveyors.map((c) => c.z), ...agvsReal.map((a) => a.z), 78)],
   },
 };
 
@@ -377,6 +477,7 @@ const out = {
     coordinateSystem: 'three.js: +X east, +Y up, +Z south',
     sources: [
       'DWG 重庆恒安编号图纸.dwg（2,051,985 objects；核心设备层：0立库设备 / TUSK--设备 / TUSK--AGV路线 / TUSK--托盘 / TUSK--区域规划）',
+      'data-source/dwg_apron_1f.json（DWG 1F 平面块 A$C13AE4415 内 Murata 双链输送带：22 排 / 48 单元，实测外廓 2500×1260 / 1800×1060 / 1120×1260 mm）',
       'data-source/cad_1f_floorplan.html（1F CAD 提取：282 段输送线、56 台 AGV、81 片围栏、12 台控制柜）',
       'data-source/hengan_2f.json（2F：274 段输送线、33 台 AGV、1 台缠膜机）',
       'data-source/hengan_3f.json（3F：188 段输送线、57 台 AGV、8 台机械臂、2 台缠膜机）',
@@ -384,8 +485,9 @@ const out = {
     notes: [
       '24 条货架、12 台堆垛机、12 条轨道为三层共用核心，坐标取自 2F/3F 一致数据；',
       '货架尺寸取自 DWG 命名块：RACK 双工位长 117.6 m（49×2.4 m）、RACK L 高 21.4 m（9×2.25 m），98 单列 × 9 层 × 双深；',
+      '1F 西端靠货架 48 段为 DWG Murata 双链单元：每排 1800+2500(+1120) mm、20 mm 单元间隙、双链/双黄边/每单元一套电机；东端统一收敛到货架西端线前 0.15 m，排距按 DWG 1:1 mm 还原；',
       '堆垛机编号 UL01–UL12 由南向北（Z 大→小）与现场一致，UL05–UL08 为双立柱；',
-      'AGV 名称与坐标保留 CAD 原数据；1F AC101–AC156，2F AC201–AC233，3F AL301–AL341 / AC301–AC316；',
+      'AGV 编号取 Excel 设备表，车型按列名绑定：1F 404–995(E10TC)、2F 411–975(E10TC)+505–983(E10TH)、3F 12101–12236(C10)+900–999(E10TH)；',
       '场景为剖切展示模型：保留夹层平台、结构柱与背墙，不封屋顶/南墙。',
     ],
   },
@@ -404,7 +506,7 @@ const out = {
   rails,
   lifts,
   conveyors,
-  agvs: agvsUniq,
+  agvs: agvsReal,
   arms,
   wrappers: wrappersUniq,
   fences,

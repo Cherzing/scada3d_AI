@@ -53,21 +53,20 @@ SHOTS = {
         lens=52, span=2.4, power=0.82, exposure=0.04, bg="studio",
         title="HA-410 腕部与真空夹具", sub="wrist J4–J6 · quick-change vacuum / clamp gripper",
     ),
-    "agv_lift": dict(
-        glb="agv_lift.glb", camera=(1.85, -2.15, 1.16), target=(0.02, 0.0, 0.31),
-        lens=54, span=1.9, power=0.82, exposure=0.04, bg="studio",
-        title="AGV-L03 潜伏顶升式 AGV", sub="latent lifting AGV · 1000 kg · 60 mm lift",
+    "agv_c10": dict(
+        glb="agv_c10.glb", camera=(1.95, -2.25, 1.32), target=(0.0, 0.0, 0.12),
+        lens=54, span=1.72, power=0.82, exposure=0.04, bg="studio",
+        title="C10 低平台 AGV · 3F 成品入库", sub="1147.5 × 1035 × 255.8 mm · DWG AGV图块实测",
     ),
-    "agv_mover": dict(
-        glb="agv_mover.glb", camera=(2.55, -2.75, 1.42), target=(0.05, 0.0, 0.34),
-        lens=54, span=2.5, power=0.82, exposure=0.04, bg="studio",
-        title="AGV-M07 辊筒托盘搬运 AGV", sub="roller pallet mover · 1500 kg",
+    "agv_e10tc": dict(
+        glb="agv_e10tc.glb", camera=(2.15, -2.55, 1.05), target=(0.0, 0.0, 0.085),
+        lens=54, span=1.85, power=0.82, exposure=0.04, bg="studio",
+        title="E10TC 超薄叉臂 AGV · 1F / 2F 成品线", sub="1283.55 × 1069 × 169.5 mm · DWG AGV图块实测",
     ),
-    "agv_pair": dict(
-        glb=None, camera=(3.55, -4.20, 2.25), target=(0.0, 0.08, 0.31),
-        lens=50, span=4.4, power=0.84, exposure=0.04, bg="studio",
-        title="AGV 车队  /  LIFT + MOVER", sub="same design language · two distinct logistics functions",
-        extra_glbs=[("agv_lift.glb", (-0.85, 0.06, 0.0), 0.06), ("agv_mover.glb", (0.35, 0.25, 0.0), -0.14)],
+    "agv_e10th": dict(
+        glb="agv_e10th.glb", camera=(3.05, -3.65, 2.15), target=(0.0, 0.0, 0.94),
+        lens=52, span=2.65, power=0.82, exposure=0.04, bg="studio",
+        title="E10TH 门架举升式 AGV · 2F / 3F 辅助车间", sub="1394 × 1102 × 1880.4 mm · DWG AGV图块实测",
     ),
     "pallet_tissue": dict(
         glb="pallet_tissue.glb", camera=(2.28, -3.12, 1.95), target=(0.0, 0.0, 0.72),

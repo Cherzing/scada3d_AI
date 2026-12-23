@@ -19,13 +19,13 @@ test('直接 JSON：raised，保留 eventId/时间戳', () => {
 
 test('包装 data + 状态 CLEAR → cleared，备用字段名', () => {
   const out = mapWcsMessage(
-    { data: { equipCode: 'AL312', code: 'G1000', status: 'CLEAR', alarmTime: 1797900000000 } },
+    { data: { equipCode: '12112', code: 'G1000', status: 'CLEAR', alarmTime: 1797900000000 } },
     {},
     'http',
   );
-  assert.equal(out[0].deviceId, 'AL312');
+  assert.equal(out[0].deviceId, '12112');
   assert.equal(out[0].state, 'cleared');
-  assert.match(out[0].eventId, /^wcs:AL312:G1000:0:/);
+  assert.match(out[0].eventId, /^wcs:12112:G1000:0:/);
 });
 
 test('数组 → 多条；equipmentCode / alarmType / active', () => {
@@ -43,7 +43,7 @@ test('数组 → 多条；equipmentCode / alarmType / active', () => {
 
 test('{events:[]} 批量包装', () => {
   const out = mapWcsMessage(
-    { events: [{ deviceId: 'AC101', alarmCode: '131', active: 1 }, { deviceId: 'AC101', alarmCode: '131', active: 0 }] },
+    { events: [{ deviceId: '404', alarmCode: '131', active: 1 }, { deviceId: '404', alarmCode: '131', active: 0 }] },
     {},
     'http',
   );

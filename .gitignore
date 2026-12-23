@@ -6,4 +6,7 @@
 /.asset-cache/
 *.log
 *.tsbuildinfo
+__pycache__/
+*.pyc
+*.blend1
 .DS_Store

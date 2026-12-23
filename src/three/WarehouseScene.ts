@@ -297,7 +297,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   // 加载 GLB（并行；缺失时使用兜底程序化模型）
   let models: ModelMap = {};
   let loadedModels = 0;
-  const modelKeys = ['crane_single', 'crane_dual', 'agv_lift', 'agv_mover', 'robot_arm', 'pallet_tissue', 'pallet_kraft', 'pallet_roll'] as const;
+  const modelKeys = ['crane_single', 'crane_dual', 'agv_c10', 'agv_e10tc', 'agv_e10th', 'robot_arm', 'pallet_tissue', 'pallet_kraft', 'pallet_roll'] as const;
   try {
     models = await loadAllModels();
     loadedModels = modelKeys.filter((k) => !!models[k]).length;

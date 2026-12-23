@@ -386,7 +386,7 @@ sequenceDiagram
 ### 9.2 演练模拟器（默认）
 
 - 自动演练（`source.mode=simulator` 且 `alarm.autoSimulate=true`）：启动后约 **4s** 注入第 1 条 **warning**（优先 `site.scenarios` 中 severity=warning 的项），约 6.5s 第 2 条 warning，约 10s 第 3 条（critical/任意）——活跃上限 3、不会一上来满屏 critical；之后每 2s 以 `injectRatePerDevice × 已登记设备数 × 2` 的概率在活跃 <3 时补充；每条到 `autoClearMinSeconds..autoClearMaxSeconds` 自动 `cleared`。`autoSimulate=false` 时不做任何自动注入（仍允许手动 trigger/clear）。
-- 场景来自 `site.yaml` 的 `scenarios`（如 `crane-fork`→UL03/20 短叉出叉超时、`agv-estop`→AL312/G1000 急停触发、`arm-servo`→PL34/ARM-202 J2 轴伺服过流、`conveyor-jam`→CP33/CONV-210、`lift-door`→D-LF01/LIFT-101 1F 层门联锁断开、`wrapper-film`→F3-WRAP1/WRAP-201 膜卷断膜、`palletizer-jam`→PL35/PAL-209 纸箱来料堵塞、`comm-loss`→AC201/LINK-001）。
+- 场景来自 `site.yaml` 的 `scenarios`（如 `crane-fork`→UL03/20 短叉出叉超时、`agv-estop`→12112/G1000 急停触发、`arm-servo`→PL34/ARM-202 J2 轴伺服过流、`conveyor-jam`→CP33/CONV-210、`lift-door`→D-LF01/LIFT-101 1F 层门联锁断开、`wrapper-film`→F3-WRAP1/WRAP-201 膜卷断膜、`palletizer-jam`→PL35/PAL-209 纸箱来料堵塞、`comm-loss`→411/LINK-001）。
 - 告警文案/严重度/建议来自 `devices.yaml` 的 `alarmProfiles`（按 `device.profile ?? device.type` 解析）；`location = 楼层中文名 · zone`；未知设备/未知码使用兜底（见 §9.3）。
 
 ### 9.3 未知设备 / 未知告警码兜底

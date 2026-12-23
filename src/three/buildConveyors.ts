@@ -82,10 +82,15 @@ export function buildConveyors(
   const pickables: { mesh: THREE.InstancedMesh; instanceDevices: string[] }[] = [];
 
   const beltGeo = new THREE.BoxGeometry(1, 1, 1);
+  // 链轮轴线沿局部 Z（横向），外缘在两端绕过纵梁——与现场 04_Murata_cv 双链单元一致。
+  const sprocketGeo = new THREE.CylinderGeometry(1, 1, 1, 16);
+  sprocketGeo.rotateX(Math.PI / 2);
 
   for (const floor of ['1F', '2F', '3F'] as FloorId[]) {
     const g = floorGroups[floor];
     const items = layout.conveyors.filter((c) => c.floor === floor);
+    const legacyItems = items.filter((c) => c.template !== 'murata');
+    const murataItems = items.filter((c) => c.template === 'murata');
     const candidates = deviceLocations.filter((d) => d.floor === floor);
     const logical = (c: Conveyor): string | null => {
       if (!candidates.length) return null;
@@ -96,8 +101,9 @@ export function buildConveyors(
       }
       return best?.id ?? null;
     };
-    const instanceDevices = items.map((c) => logical(c) ?? '');
 
+    /* -------------------- 通用链/辊道/皮带（历史派生数据） -------------------- */
+    const legacyDevices = legacyItems.map((c) => logical(c) ?? '');
     const belts: MatrixSpec[] = [];
     const frames: MatrixSpec[] = [];
     const guides: MatrixSpec[] = [];
@@ -108,8 +114,8 @@ export function buildConveyors(
     const cartonsGold: MatrixSpec[] = [];
     const cartonsKraft: MatrixSpec[] = [];
 
-    for (let idx = 0; idx < items.length; idx++) {
-      const c = items[idx];
+    for (let idx = 0; idx < legacyItems.length; idx++) {
+      const c = legacyItems[idx];
       const L = c.length;
       const w = c.width;
       const h = c.deckHeight;
@@ -152,23 +158,17 @@ export function buildConveyors(
     }
 
     const beltMesh = buildInstanced(g, beltGeo, mats.belt, belts, { name: `belt-${floor}`, cast: false });
-    if (beltMesh) pickables.push({ mesh: beltMesh, instanceDevices });
+    if (beltMesh) pickables.push({ mesh: beltMesh, instanceDevices: legacyDevices });
     const frameMesh = buildInstanced(g, beltGeo, mats.galvanized, frames, { name: `conv-frame-${floor}` });
-    if (frameMesh) pickables.push({ mesh: frameMesh, instanceDevices });
+    if (frameMesh) pickables.push({ mesh: frameMesh, instanceDevices: legacyDevices });
     const guideMesh = buildInstanced(g, beltGeo, mats.safetyYellow, guides, { name: `conv-guides-${floor}` });
-    if (guideMesh) pickables.push({ mesh: guideMesh, instanceDevices });
+    if (guideMesh) pickables.push({ mesh: guideMesh, instanceDevices: legacyDevices });
     const legMesh = buildInstanced(g, beltGeo, mats.steelDark, legs, { name: `conv-legs-${floor}` });
-    if (legMesh) pickables.push({ mesh: legMesh, instanceDevices });
+    if (legMesh) pickables.push({ mesh: legMesh, instanceDevices: legacyDevices });
     buildInstanced(g, beltGeo, mats.steelDark, motors, { name: `conv-motors-${floor}` });
     buildInstanced(g, beltGeo, mats.steelDark, feet, { name: `conv-feet-${floor}`, cast: false });
 
     // 纸箱（成品箱）——使用独立材质与实例
-    const place = (specs: MatrixSpec[], mat: THREE.Material, name: string) => {
-      if (!specs.length) return;
-      const m = buildInstanced(g, beltGeo, mat, specs, { name: `${name}-${floor}` });
-      if (m) pickables.push({ mesh: m, instanceDevices: specs.map(() => candidates[0]?.id ?? '') });
-    };
-    // 对于纸箱的拾取映射，用最近的逻辑输送线；重新构造逐实例映射（顺序与 specs 一致）
     const placeMapped = (specs: MatrixSpec[], mat: THREE.Material, name: string) => {
       if (!specs.length) return;
       const m = buildInstanced(g, beltGeo, mat, specs, { name: `${name}-${floor}` });
@@ -191,7 +191,110 @@ export function buildConveyors(
     placeMapped(cartonsBlue, mats.boxTissueBlue, 'carton-blue');
     placeMapped(cartonsGold, mats.boxTissueGold, 'carton-gold');
     placeMapped(cartonsKraft, mats.boxKraft, 'carton-kraft');
-    void place;
+
+    /* -------------------- 1F 西端靠货架 Murata 双链机组 -------------------- */
+    if (murataItems.length) {
+      const devices = murataItems.map((c) => logical(c) ?? '');
+      const sideBeams: MatrixSpec[] = [];
+      const endBeams: MatrixSpec[] = [];
+      const crossRails: MatrixSpec[] = [];
+      const decks: MatrixSpec[] = [];
+      const chainBeds: MatrixSpec[] = [];
+      const chainLinks: MatrixSpec[] = [];
+      const sprockets: MatrixSpec[] = [];
+      const guards: MatrixSpec[] = [];
+      const motorBodies: MatrixSpec[] = [];
+      const gearboxHousings: MatrixSpec[] = [];
+      const motorFans: MatrixSpec[] = [];
+      const unitLegs: MatrixSpec[] = [];
+      const levelFeet: MatrixSpec[] = [];
+      const sensorPosts: MatrixSpec[] = [];
+      const sensors: MatrixSpec[] = [];
+
+      const LINK_PITCH = 0.115;
+      const LINK_LEN = 0.078;
+
+      for (const c of murataItems) {
+        const L = c.length;
+        const w = c.width;
+        const h = c.deckHeight;
+        const chainZ = w / 2 - 0.135;
+        const beamZ = w / 2 - 0.055;
+        const deckW = Math.max(0.56, 2 * (chainZ - 0.065));
+        const motorLen = Math.min(0.5, L * 0.36);
+
+        // 现场蓝漆纵梁/端座：两根长侧梁 + 两端封板 + 底部横撑
+        sideBeams.push(composeLocal(c, [0, h - 0.15, beamZ], [L - 0.02, 0.31, 0.10]));
+        sideBeams.push(composeLocal(c, [0, h - 0.15, -beamZ], [L - 0.02, 0.31, 0.10]));
+        endBeams.push(composeLocal(c, [-(L / 2 - 0.045), h - 0.19, 0], [0.09, 0.22, w - 0.02]));
+        endBeams.push(composeLocal(c, [L / 2 - 0.045, h - 0.19, 0], [0.09, 0.22, w - 0.02]));
+        for (const rx of [-L * 0.3, 0, L * 0.3]) {
+          crossRails.push(composeLocal(c, [rx, h - 0.19, 0], [0.10, 0.12, w - 0.20]));
+        }
+
+        // 中央钢蓝台面（低于两侧链条面）
+        decks.push(composeLocal(c, [0, h - 0.055, 0], [L - 0.11, 0.055, deckW]));
+
+        // 左右两条链道：暗色承托条 + 逐节链板（两条链，不再是整张皮带）
+        for (const sz of [-1, 1]) {
+          const z = sz * chainZ;
+          chainBeds.push(composeLocal(c, [0, h - 0.012, z], [L - 0.07, 0.03, 0.13]));
+          const first = -L / 2 + 0.072;
+          const last = L / 2 - 0.072;
+          const n = Math.max(3, Math.floor((last - first) / LINK_PITCH) + 1);
+          for (let k = 0; k < n; k++) {
+            const lx = Math.min(last, first + k * LINK_PITCH);
+            chainLinks.push(composeLocal(c, [lx, h + 0.012, z], [LINK_LEN, 0.026, 0.088]));
+          }
+          // 两端外露链轮
+          sprockets.push(composeLocal(c, [L / 2 - 0.008, h - 0.07, z], [0.092, 0.092, 0.115]));
+          sprockets.push(composeLocal(c, [-L / 2 + 0.008, h - 0.07, z], [0.092, 0.092, 0.115]));
+        }
+
+        // 驱动：每单元一套减速电机，居中卧装；黄色护边对称布置在电机两侧
+        motorBodies.push(composeLocal(c, [-0.025, h + 0.105, 0], [0.30, 0.215, 0.255]));
+        motorBodies.push(composeLocal(c, [0.0, h + 0.215, 0], [0.21, 0.045, 0.20]));
+        gearboxHousings.push(composeLocal(c, [0.205, h + 0.085, 0], [0.18, 0.185, 0.225]));
+        motorFans.push(composeLocal(c, [-0.195, h + 0.115, 0], [0.075, 0.155, 0.16]));
+        for (const sz of [-1, 1]) {
+          guards.push(composeLocal(c, [0.0, h + 0.032, sz * Math.min(chainZ - 0.105, 0.36)], [motorLen, 0.068, 0.085]));
+        }
+
+        // 支腿、地脚：与现场照片的落地安装一致
+        const legH = Math.max(0.2, h - 0.31);
+        for (const lx of [-(L / 2 - 0.24), L / 2 - 0.24]) {
+          for (const sz of [-1, 1]) {
+            const z = sz * (beamZ - 0.01);
+            unitLegs.push(composeLocal(c, [lx, legH / 2 + 0.022, z], [0.065, legH, 0.065]));
+            levelFeet.push(composeLocal(c, [lx, 0.022, z], [0.17, 0.044, 0.17]));
+          }
+        }
+
+        // DWG 的 rot 0°/180° 交替：决定端部光电支架朝向（朝货架/朝外）
+        sensorPosts.push(composeLocal(c, [L / 2 - 0.17, h + 0.135, beamZ + 0.018], [0.035, 0.25, 0.035]));
+        sensors.push(composeLocal(c, [L / 2 - 0.17, h + 0.275, beamZ + 0.018], [0.085, 0.11, 0.065]));
+      }
+
+      const nameOf = (part: string) => `murata-${part}-${floor}`;
+      const addPick = (mesh: THREE.InstancedMesh | null) => {
+        if (mesh) pickables.push({ mesh, instanceDevices: devices });
+      };
+      addPick(buildInstanced(g, beltGeo, mats.convBlue, sideBeams, { name: nameOf('side-beams') }));
+      buildInstanced(g, beltGeo, mats.convBlueDark, endBeams, { name: nameOf('end-beams') });
+      buildInstanced(g, beltGeo, mats.convBlueDark, crossRails, { name: nameOf('cross-rails') });
+      addPick(buildInstanced(g, beltGeo, mats.convBlueDark, decks, { name: nameOf('decks') }));
+      buildInstanced(g, beltGeo, mats.steelDark, chainBeds, { name: nameOf('chain-beds') });
+      buildInstanced(g, beltGeo, mats.steel, chainLinks, { name: nameOf('chain-links'), cast: false });
+      buildInstanced(g, sprocketGeo, mats.steelDark, sprockets, { name: nameOf('sprockets') });
+      buildInstanced(g, beltGeo, mats.safetyYellow, guards, { name: nameOf('motor-guards') });
+      addPick(buildInstanced(g, beltGeo, mats.steelDark, motorBodies, { name: nameOf('motors') }));
+      buildInstanced(g, beltGeo, mats.steel, gearboxHousings, { name: nameOf('gearboxes') });
+      buildInstanced(g, beltGeo, mats.steelLight, motorFans, { name: nameOf('motor-fans') });
+      buildInstanced(g, beltGeo, mats.convBlue, unitLegs, { name: nameOf('legs') });
+      buildInstanced(g, beltGeo, mats.galvanized, levelFeet, { name: nameOf('feet'), cast: false });
+      buildInstanced(g, beltGeo, mats.galvanized, sensorPosts, { name: nameOf('sensor-posts'), cast: false });
+      buildInstanced(g, beltGeo, mats.structureDark, sensors, { name: nameOf('sensors'), cast: false });
+    }
   }
 
   let phase = 0;
@@ -201,6 +304,7 @@ export function buildConveyors(
     pickables,
     update(_t, dt, running) {
       phase = (phase + dt * 0.33) % 1;
+      // 仅通用皮带使用滚动贴图；双链机组的链板/链轮为独立实体。
       tex.belt.offset.x = running ? -phase * 0.85 : 0;
     },
   };

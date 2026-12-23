@@ -57,7 +57,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.ok(Array.isArray(ul03.alarmProfile));
   assert.ok(ul03.alarmProfile.some((p: any) => p.code === '20' && p.severity === 'critical'));
   assert.equal(ul03.enabled, true);
-  const agv = boot.devices.find((d: any) => d.id === 'AC201');
+  const agv = boot.devices.find((d: any) => d.id === '411');
   assert.equal(agv.type, 'agv');
   assert.ok(agv.alarmProfile.some((p: any) => p.code === 'LINK-001'));
 
@@ -157,7 +157,7 @@ test('遥测与指标联动：告警设备 state=alarm（堆垛机/AGV/机械臂
   t.after(() => ctx.close());
 
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'crane-fork' } }); // UL03
-  await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }); // AL312
+  await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }); // 12112
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'arm-servo' } }); // PL34
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'conveyor-jam' } }); // CP33 (2F)
   const state = unwrap(await api(ctx, 'GET', '/api/state'));
@@ -165,7 +165,7 @@ test('遥测与指标联动：告警设备 state=alarm（堆垛机/AGV/机械臂
   assert.equal(crane.state, 'alarm');
   assert.equal(crane.moving, false);
   assert.equal(crane.velocity, 0);
-  const agv = state.telemetry.agvs.find((a: any) => a.id === 'AL312');
+  const agv = state.telemetry.agvs.find((a: any) => a.id === '12112');
   assert.equal(agv.state, 'alarm');
   assert.equal(agv.speed, 0);
   assert.equal(agv.y, 12);
@@ -587,7 +587,7 @@ test('遥测覆盖：simulator 模式忽略覆盖；http 模式使用真实遥�
   assert.equal(realBoot.metrics.link.connected, true);
 
   const agvs = [
-    { id: 'AC101', x: -10, z: -30, yaw: 0, y: 0.35, load: true, state: 'running', battery: 80, speed: 1.1 },
+    { id: '404', x: -10, z: -30, yaw: 0, y: 0.35, load: true, state: 'running', battery: 80, speed: 1.1 },
   ];
   const arms = [{ id: 'PL31', phase: 0.25, state: 'running', cycles: 10 }];
   const realPost = await api(real, 'POST', '/api/ingest/telemetry', {
@@ -616,12 +616,12 @@ test('遥测覆盖：simulator 模式忽略覆盖；http 模式使用真实遥�
   // 部分更新：只传 agvs，其他数组沿用上次覆盖
   const partial = await api(real, 'POST', '/api/ingest/telemetry', {
     token: TEST_EDGE_TOKEN,
-    body: { agvs: [{ ...agvs[0], id: 'AC108', x: -5, state: 'idle', speed: 0 }] },
+    body: { agvs: [{ ...agvs[0], id: '414', x: -5, state: 'idle', speed: 0 }] },
   });
   assert.equal(partial.body.data.counts.cranes, 12);
   assert.equal(partial.body.data.counts.agvs, 1);
   state = unwrap(await api(real, 'GET', '/api/state'));
-  assert.equal(state.telemetry.agvs[0].id, 'AC108');
+  assert.equal(state.telemetry.agvs[0].id, '414');
   assert.equal(state.telemetry.cranes.length, 12);
 
   // http 模式下 ingest 事件默认 source=http（事件未带 source 时）

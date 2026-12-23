@@ -1,0 +1,1142 @@
+{
+  "meta": {
+    "title": "1F 货架西端 Murata 双链输送机带（DWG 权威外廓）",
+    "source": "重庆恒安编号图纸.dwg → Model_Space 块 A$C13AE4415（handle 2660404，图层 04_Murata_cv）内的 48 个 INSERT",
+    "coordinateNote": "ax/ay 为 A$C13AE4415 块内局部图纸坐标（mm）；长向沿图纸 X，宽向沿 Y；单位外廓、托盘框、双链与黄边带取自命名/匿名块几何。",
+    "rowCount": 22,
+    "unitCount": 48,
+    "unitGapMm": 20,
+    "unitBlocks": {
+      "2663593": {
+        "unit": "medium",
+        "label": "中单元",
+        "length_mm": 1800,
+        "width_mm": 1060,
+        "frame_mm": [
+          1200,
+          1000
+        ]
+      },
+      "2181471": {
+        "unit": "large",
+        "label": "大单元",
+        "length_mm": 2500,
+        "width_mm": 1260,
+        "frame_mm": [
+          1000,
+          1200
+        ]
+      },
+      "2665091": {
+        "unit": "short",
+        "label": "短单元",
+        "length_mm": 1120,
+        "width_mm": 1260,
+        "frame_mm": [
+          1000,
+          1200
+        ]
+      },
+      "2662826": {
+        "unit": "short",
+        "label": "短单元",
+        "length_mm": 1120,
+        "width_mm": 1260,
+        "frame_mm": [
+          1000,
+          1200
+        ]
+      }
+    },
+    "rows": [
+      {
+        "row_y_mm": 84486.5,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661401",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 93960.5,
+            "ax1_mm": 95760.5,
+            "ay0_mm": 83956.5,
+            "ay1_mm": 85016.5
+          },
+          {
+            "block": "2181471",
+            "handle": "2661377",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 83856.5,
+            "ay1_mm": 85116.5
+          }
+        ]
+      },
+      {
+        "row_y_mm": 81784.7,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661352",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 81254.7,
+            "ay1_mm": 82314.7
+          },
+          {
+            "block": "2181471",
+            "handle": "2661328",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 81154.7,
+            "ay1_mm": 82414.7
+          }
+        ]
+      },
+      {
+        "row_y_mm": 78984.7,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661303",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 78454.7,
+            "ay1_mm": 79514.7
+          },
+          {
+            "block": "2181471",
+            "handle": "2661279",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 78354.7,
+            "ay1_mm": 79614.7
+          }
+        ]
+      },
+      {
+        "row_y_mm": 73686.5,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661450",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 93960.5,
+            "ax1_mm": 95760.5,
+            "ay0_mm": 73156.5,
+            "ay1_mm": 74216.5
+          },
+          {
+            "block": "2181471",
+            "handle": "2661426",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 73056.5,
+            "ay1_mm": 74316.5
+          }
+        ]
+      },
+      {
+        "row_y_mm": 72186.5,
+        "chain_sequence": [
+          "large"
+        ],
+        "total_length_mm": 2500,
+        "units": [
+          {
+            "block": "2181471",
+            "handle": "2661475",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 71556.5,
+            "ay1_mm": 72816.5
+          }
+        ]
+      },
+      {
+        "row_y_mm": 68184.7,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661254",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 67654.7,
+            "ay1_mm": 68714.7
+          },
+          {
+            "block": "2181471",
+            "handle": "2661230",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 67554.7,
+            "ay1_mm": 68814.7
+          }
+        ]
+      },
+      {
+        "row_y_mm": 64086.5,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661205",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 63556.5,
+            "ay1_mm": 64616.5
+          },
+          {
+            "block": "2181471",
+            "handle": "2661181",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 63456.5,
+            "ay1_mm": 64716.5
+          }
+        ]
+      },
+      {
+        "row_y_mm": 61386.5,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661524",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 93960.5,
+            "ax1_mm": 95760.5,
+            "ay0_mm": 60856.5,
+            "ay1_mm": 61916.5
+          },
+          {
+            "block": "2181471",
+            "handle": "2661500",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 60756.5,
+            "ay1_mm": 62016.5
+          }
+        ]
+      },
+      {
+        "row_y_mm": 52835.0,
+        "chain_sequence": [
+          "medium",
+          "large",
+          "short"
+        ],
+        "total_length_mm": 5460,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661919",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 52305.0,
+            "ay1_mm": 53365.0
+          },
+          {
+            "block": "2181471",
+            "handle": "2661943",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 52205.0,
+            "ay1_mm": 53465.0
+          },
+          {
+            "block": "2665091",
+            "handle": "2661967",
+            "unit": "short",
+            "label": "短单元",
+            "length_mm": 1120,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 98300.2,
+            "ax1_mm": 99420.2,
+            "ay0_mm": 52205.0,
+            "ay1_mm": 53465.0
+          }
+        ]
+      },
+      {
+        "row_y_mm": 48735.0,
+        "chain_sequence": [
+          "medium",
+          "large",
+          "short"
+        ],
+        "total_length_mm": 5460,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661847",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 48205.0,
+            "ay1_mm": 49265.0
+          },
+          {
+            "block": "2181471",
+            "handle": "2661871",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 48105.0,
+            "ay1_mm": 49365.0
+          },
+          {
+            "block": "2665091",
+            "handle": "2661895",
+            "unit": "short",
+            "label": "短单元",
+            "length_mm": 1120,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 98300.2,
+            "ax1_mm": 99420.2,
+            "ay0_mm": 48105.0,
+            "ay1_mm": 49365.0
+          }
+        ]
+      },
+      {
+        "row_y_mm": 46035.0,
+        "chain_sequence": [
+          "medium",
+          "large",
+          "short"
+        ],
+        "total_length_mm": 5460,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661994",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 45505.0,
+            "ay1_mm": 46565.0
+          },
+          {
+            "block": "2181471",
+            "handle": "2662018",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 45405.0,
+            "ay1_mm": 46665.0
+          },
+          {
+            "block": "2662826",
+            "handle": "2662042",
+            "unit": "short",
+            "label": "短单元",
+            "length_mm": 1120,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 98300.2,
+            "ax1_mm": 99420.2,
+            "ay0_mm": 45405.0,
+            "ay1_mm": 46665.0
+          }
+        ]
+      },
+      {
+        "row_y_mm": 41935.0,
+        "chain_sequence": [
+          "medium",
+          "large",
+          "short"
+        ],
+        "total_length_mm": 5460,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661775",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 41405.0,
+            "ay1_mm": 42465.0
+          },
+          {
+            "block": "2181471",
+            "handle": "2661799",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 41305.0,
+            "ay1_mm": 42565.0
+          },
+          {
+            "block": "2665091",
+            "handle": "2661823",
+            "unit": "short",
+            "label": "短单元",
+            "length_mm": 1120,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 98300.2,
+            "ax1_mm": 99420.2,
+            "ay0_mm": 41305.0,
+            "ay1_mm": 42565.0
+          }
+        ]
+      },
+      {
+        "row_y_mm": 37935.0,
+        "chain_sequence": [
+          "medium",
+          "large",
+          "short"
+        ],
+        "total_length_mm": 5460,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661654",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 37405.0,
+            "ay1_mm": 38465.0
+          },
+          {
+            "block": "2181471",
+            "handle": "2661678",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 37305.0,
+            "ay1_mm": 38565.0
+          },
+          {
+            "block": "2662826",
+            "handle": "2661702",
+            "unit": "short",
+            "label": "短单元",
+            "length_mm": 1120,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 98300.2,
+            "ax1_mm": 99420.2,
+            "ay0_mm": 37305.0,
+            "ay1_mm": 38565.0
+          }
+        ]
+      },
+      {
+        "row_y_mm": 36436.8,
+        "chain_sequence": [
+          "large",
+          "short"
+        ],
+        "total_length_mm": 3640,
+        "units": [
+          {
+            "block": "2181471",
+            "handle": "2661727",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95750.5,
+            "ax1_mm": 98250.5,
+            "ay0_mm": 35806.8,
+            "ay1_mm": 37066.8
+          },
+          {
+            "block": "2662826",
+            "handle": "2661751",
+            "unit": "short",
+            "label": "短单元",
+            "length_mm": 1120,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 98270.5,
+            "ax1_mm": 99390.5,
+            "ay0_mm": 35806.8,
+            "ay1_mm": 37066.8
+          }
+        ]
+      },
+      {
+        "row_y_mm": 31135.0,
+        "chain_sequence": [
+          "medium",
+          "large",
+          "short"
+        ],
+        "total_length_mm": 5460,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661156",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 30605.0,
+            "ay1_mm": 31665.0
+          },
+          {
+            "block": "2181471",
+            "handle": "2661606",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 30505.0,
+            "ay1_mm": 31765.0
+          },
+          {
+            "block": "2665091",
+            "handle": "2661630",
+            "unit": "short",
+            "label": "短单元",
+            "length_mm": 1120,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 98300.2,
+            "ax1_mm": 99420.2,
+            "ay0_mm": 30505.0,
+            "ay1_mm": 31765.0
+          }
+        ]
+      },
+      {
+        "row_y_mm": 26626.8,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661131",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.2,
+            "ax1_mm": 95760.2,
+            "ay0_mm": 26096.8,
+            "ay1_mm": 27156.8
+          },
+          {
+            "block": "2181471",
+            "handle": "2661107",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.2,
+            "ax1_mm": 98280.2,
+            "ay0_mm": 25996.8,
+            "ay1_mm": 27256.8
+          }
+        ]
+      },
+      {
+        "row_y_mm": 23926.8,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661573",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 93960.5,
+            "ax1_mm": 95760.5,
+            "ay0_mm": 23396.8,
+            "ay1_mm": 24456.8
+          },
+          {
+            "block": "2181471",
+            "handle": "2661549",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 23296.8,
+            "ay1_mm": 24556.8
+          }
+        ]
+      },
+      {
+        "row_y_mm": 19825.0,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661082",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.5,
+            "ax1_mm": 95760.5,
+            "ay0_mm": 19295.0,
+            "ay1_mm": 20355.0
+          },
+          {
+            "block": "2181471",
+            "handle": "2661058",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 19195.0,
+            "ay1_mm": 20455.0
+          }
+        ]
+      },
+      {
+        "row_y_mm": 15826.8,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2661033",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 93960.5,
+            "ax1_mm": 95760.5,
+            "ay0_mm": 15296.8,
+            "ay1_mm": 16356.8
+          },
+          {
+            "block": "2181471",
+            "handle": "2661009",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 15196.8,
+            "ay1_mm": 16456.8
+          }
+        ]
+      },
+      {
+        "row_y_mm": 14326.8,
+        "chain_sequence": [
+          "large"
+        ],
+        "total_length_mm": 2500,
+        "units": [
+          {
+            "block": "2181471",
+            "handle": "2660985",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 180.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 13696.8,
+            "ay1_mm": 14956.8
+          }
+        ]
+      },
+      {
+        "row_y_mm": 9026.8,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2660960",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.5,
+            "ax1_mm": 95760.5,
+            "ay0_mm": 8496.8,
+            "ay1_mm": 9556.8
+          },
+          {
+            "block": "2181471",
+            "handle": "2660936",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 8396.8,
+            "ay1_mm": 9656.8
+          }
+        ]
+      },
+      {
+        "row_y_mm": 6226.8,
+        "chain_sequence": [
+          "medium",
+          "large"
+        ],
+        "total_length_mm": 4320,
+        "units": [
+          {
+            "block": "2663593",
+            "handle": "2660911",
+            "unit": "medium",
+            "label": "中单元",
+            "length_mm": 1800,
+            "width_mm": 1060,
+            "pallet_frame_mm": [
+              1200,
+              1000
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 93960.5,
+            "ax1_mm": 95760.5,
+            "ay0_mm": 5696.8,
+            "ay1_mm": 6756.8
+          },
+          {
+            "block": "2181471",
+            "handle": "2660887",
+            "unit": "large",
+            "label": "大单元",
+            "length_mm": 2500,
+            "width_mm": 1260,
+            "pallet_frame_mm": [
+              1000,
+              1200
+            ],
+            "chain_count": 2,
+            "rot_deg": 0.0,
+            "ax0_mm": 95780.5,
+            "ax1_mm": 98280.5,
+            "ay0_mm": 5596.8,
+            "ay1_mm": 6856.8
+          }
+        ]
+      }
+    ]
+  }
+}

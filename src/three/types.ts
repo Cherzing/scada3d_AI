@@ -50,17 +50,31 @@ export interface Conveyor {
   kind: 'chain' | 'roller';
   deckHeight: number;
   zone: string;
+  /** DWG 成套输送单元模板；缺省为通用实例链/辊道 */
+  template?: 'murata';
+  /** 单元规格：DWG Murata 大/中/短单元 */
+  unitType?: 'large' | 'medium' | 'short';
+  /** 双链输送机的并行链条数（现场为 2） */
+  chainCount?: number;
+  /** 托盘框平面尺寸 [沿长向, 沿宽向]（m） */
+  palletFrame?: [number, number];
+  /** 溯源：DWG 匿名块 INSERT handle / 块定义 handle / 所在排 Ay（mm） */
+  dwgHandle?: string;
+  dwgBlock?: string;
+  dwgRowY?: number;
 }
 
 export interface Agv {
   id: string;
-  kind: 'lift' | 'mover';
+  kind: 'c10' | 'e10tc' | 'e10th';
+  model?: string;
   floor: FloorId;
   x: number;
   z: number;
   y: number;
   yaw: number;
   zone: string;
+  area?: string;
 }
 
 export interface Arm {

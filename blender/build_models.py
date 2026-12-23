@@ -19,6 +19,7 @@ import build_lib as L
 import build_crane
 import build_arm
 import build_agv
+import build_agv_real
 import build_pallets
 import build_facilities
 
@@ -40,10 +41,12 @@ def main():
         build_crane.build_crane(True)
     if wanted("robot_arm"):
         build_arm.build_arm()
-    if wanted("agv_lift"):
-        build_agv.build_agv_lift()
-    if wanted("agv_mover"):
-        build_agv.build_agv_mover()
+    if wanted("agv_c10"):
+        build_agv_real.build_c10()
+    if wanted("agv_e10tc"):
+        build_agv_real.build_e10tc()
+    if wanted("agv_e10th"):
+        build_agv_real.build_e10th()
     if wanted("pallet_tissue"):
         build_pallets.build_pallet_tissue()
     if wanted("pallet_kraft"):

@@ -156,7 +156,7 @@ test('lastSeq 续传：?lastSeq= 与 in-band hello 只重放不 snapshot；lastS
   const probe2 = await connectWs(`${ctx.wsUrl}?lastSeq=${lastSeq1}`);
   const hello2 = await probe2.waitFor((m) => m.type === 'hello');
   assert.equal(hello2.seq, lastSeq1);
-  const replayCleared = await probe2.waitFor((m) => m.type === 'alarm' && m.op === 'cleared' && m.record.deviceId === 'AL312');
+  const replayCleared = await probe2.waitFor((m) => m.type === 'alarm' && m.op === 'cleared' && m.record.deviceId === '12112');
   const replayRaised = await probe2.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.id === triggerC.record.id);
   assert.ok(replayCleared.seq > lastSeq1);
   assert.ok(replayRaised.seq > replayCleared.seq);
@@ -244,7 +244,7 @@ test('环形缓冲超界：断线期间事实消息超过 replayBufferSize → �
   // 回退 snapshot：包含当前 3 条活跃告警（crane-fork 已 clear），activeIds 与 alarms 对齐
   assert.equal(snap2.alarms.length, 3);
   assert.equal(snap2.activeIds.length, 3);
-  assert.deepEqual(new Set(snap2.alarms.map((a: any) => a.deviceId)), new Set(['AL312', 'PL34', 'CP33']));
+  assert.deepEqual(new Set(snap2.alarms.map((a: any) => a.deviceId)), new Set(['12112', 'PL34', 'CP33']));
   assert.equal(snap2.alarms.some((a: any) => a.id === t1.record.id), false);
   assert.equal(probe2.messages.slice(0, 2).some((m) => m.type === 'alarm'), false);
 

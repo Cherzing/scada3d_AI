@@ -293,7 +293,7 @@ test('parseStreamFields：单字段 JSON / payload / 扁平字段（数字 edgeS
   // 2) 扁平字段
   const flat = parseStreamFields([
     'eventId', 'flat-001',
-    'deviceId', 'AL312',
+    'deviceId', '12112',
     'code', 'G1000',
     'state', 'raised',
     'source', 's7',
@@ -303,7 +303,7 @@ test('parseStreamFields：单字段 JSON / payload / 扁平字段（数字 edgeS
   assert.equal(flat.ok, true);
   if (flat.ok) {
     const event = flat.events[0] as any;
-    assert.equal(event.deviceId, 'AL312');
+    assert.equal(event.deviceId, '12112');
     assert.equal(event.code, 'G1000');
     assert.equal(event.edgeSeq, 42);
     assert.equal(typeof event.edgeSeq, 'number');
@@ -312,7 +312,7 @@ test('parseStreamFields：单字段 JSON / payload / 扁平字段（数字 edgeS
     assert.equal(validated.errors.length, 0);
     assert.equal(validated.valid.length, 1);
     assert.equal(validated.valid[0]!.eventId, 'flat-001');
-    assert.equal(validated.valid[0]!.deviceId, 'AL312');
+    assert.equal(validated.valid[0]!.deviceId, '12112');
     assert.equal(validated.valid[0]!.code, 'G1000');
     assert.equal(validated.valid[0]!.edgeSeq, 42);
     assert.equal(validated.valid[0]!.source, 's7');

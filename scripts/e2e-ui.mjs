@@ -163,7 +163,7 @@ const afterReconnect = await page.evaluate(() => ({
 check('WS reconnect restores live status', afterReconnect.ws === 'live', JSON.stringify(afterReconnect));
 // 触发一条新事件，确认重连后服务器→浏览器的增量帧继续流动（seq 仅随事实事件递增）
 await page.evaluate(async () => {
-  await fetch('/api/demo/scenario', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'trigger', deviceId: 'AC102', code: 'A0701' }) });
+  await fetch('/api/demo/scenario', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'trigger', deviceId: '405', code: 'A0701' }) });
 });
 await page.waitForFunction((n) => (window.__twinnStore.getState().metrics?.link.lastSeq ?? 0) > n, seqBefore, { timeout: 7000 }).catch(() => {});
 const seqAfterEvent = await page.evaluate(() => window.__twinnStore.getState().metrics?.link.lastSeq ?? 0);

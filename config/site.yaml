@@ -106,7 +106,7 @@ scenarios:
     code: '20'
   - id: agv-estop
     label: AGV 急停
-    deviceId: AL312
+    deviceId: '12112'
     code: 'G1000'
   - id: arm-servo
     label: 机械手 J2 轴伺服过流
@@ -130,5 +130,5 @@ scenarios:
     code: 'PAL-209'
   - id: comm-loss
     label: 通讯抖动（质量不良）
-    deviceId: AC201
+    deviceId: '411'
     code: LINK-001

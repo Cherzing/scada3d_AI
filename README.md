@@ -95,7 +95,7 @@ npm start             # http://127.0.0.1:8787
   - 42,336 个货位 → 约 13,700 个在库托盘（演示库存，占用率≈32%）；货架内托盘使用 5–7 个实例化部件的轻量 LOD；8 个 3F 缓存托盘使用完整 GLB。
   - 146 台 AGV：1F/2F 在总览使用高模；3F 仅在拉近到码垛区时切换高模；远景使用轻量代理，避免总览被 146×3.2 万三角形拖垮。
   - 12 台堆垛机 / 8 台码垛设备：高模用于主画面，阴影用低面数代理投射（`tools`: `buildEquipment.ts` 中 `addShadowProxy`）。
-  - 输送线 740 段（皮带、纵梁、支腿、护栏）全部按楼层实例化。
+  - 输送线 740 段全部按楼层实例化；其中 **1F 西端靠货架 22 排 / 48 个单元按 DWG Murata 实测外廓重建**（2500×1260 / 1800×1060 / 1120×1260 mm，20 mm 单元间隙、双链/双黄边/每单元电机，东端统一贴齐货架西端线）；其余为历史通用输送机模型。
 - 实测（Intel Iris Xe / Edge headless / 1600×1000 / DPR1，独立 rAF 计数）：DWG 尺寸修正后总览约 **5–7 FPS**，`DC≈3.3k / TRI≈13.9M`（货位从 21,600 增加到 42,336，实例几何同步增多）。这是本机核显 + headless 的真实值；`?quality=low` 会关闭 shadow pass、降 DPR 至 0.8，并进一步简化；要在工控机/大屏上流畅交互，建议独立显卡、降低窗口分辨率或使用 `?quality=low`。成图是静态渲染，不受交互帧率影响。生产工控机请以目标机实测为准（见 §8）。
 - 画面风格：工业黄昏 + 写实材质 + 克制 UI；不是霓虹赛博风。UI 设计 token 在 [`src/styles/global.css`](src/styles/global.css)。
 
@@ -167,14 +167,15 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 **只加一台设备的最小示例**（追加到 `devices.yaml` 的 `devices:` 下）：
 
 ```yaml
-  - id: AC157
-    name: AC157
+  - id: '12199'
+    name: '12199'
     type: agv                 # stacker | conveyor | agv | arm | lift | wrapper
-    floor: 2F                 # 1F | 2F | 3F
-    zone: B 区 · 拣选接驳
-    sceneNode: AC157          # 三维布局里的节点 id；没有匹配则仍可列表/定位（需配 focus 坐标）但不绑定 3D 模型
+    floor: 3F                 # 1F | 2F | 3F
+    zone: C 区 · 成品入库
+    sceneNode: '12199'        # 三维布局里的节点 id；没有匹配则仍可列表/定位（需配 focus 坐标）但不绑定 3D 模型
     profile: agv
     plc: PLC-SRM-01           # 与 plcs.yaml 对应；不接 S7 可省略
+    description: C10 · 低平台 AGV · 1.1475×1.035×0.2558 m
 ```
 
 - 添加后无需重启：调用 `POST /api/admin/reload`（或保存后文件监听）；WS 会广播 `config.reloaded`，页面自动刷新配置。**建议每次改完先 `npm run gateway -- --dry-run` 校验。**
@@ -189,9 +190,10 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 - **CAD 解析**：原 DWG `AC1032` 共 **2,051,985** 个对象、1,463,633 条 LINE、186,306 条 ARC、7,252 条 MTEXT 等；相关设备层：`0立库设备` 2,144、`TUSK--设备` 10,590、`TUSK--AGV路线` 706、`TUSK--托盘` 450、`TUSK--区域规划` 118；提取到现场标注「成品出库口 / 空托盘入库口 / 拣货区域 / 空托盘跺 / 实托盘 / 上层1分3」。审计结果在 [`docs/cad-audit.json`](docs/cad-audit.json)。
 - **布局**（[`docs/SITE_RECONSTRUCTION.md`](docs/SITE_RECONSTRUCTION.md) 有完整口径与创作决策）：
   - 12 条巷道 / 24 排货架：DWG 命名块 `RACK 双工位` 长 117.6 m（49×2.4 m），`RACK L` 高 21.4 m（9×2.25 m）；按 98 单列 × 9 层 × 双深 = **42,336 货位**；12 台堆垛机（8 单立柱 UL01–04/09–12，4 双立柱 UL05–08），场景按 22.2 m 等比拉高。
+  - 1F 靠货架 Murata 双链机组：DWG 平面块 `A$C13AE4415` 内 22 排 / 48 单元（19 中 1800×1060、22 大 2500×1260、7 短 1120×1260 mm），各排按 2/3 单元串联为 4320/5460/3640/2500 mm 外廓；`data-source/dwg_apron_1f.json` + `scripts/build-layout.mjs` 重建，单元东端面统一 x=5.85 m 对货架 x0=6.0 m，20 mm 单元间隙与排距按 DWG 1:1 保留。
   - 三层标高 +0 / +6 / +12 m：1F 56 AGV + 282 段输送线；2F 33 AGV + 273 段输送线 + 1 缠膜机；3F 57 AGV + 185 段输送线 + 8 机械臂 + 2 缠膜机；提升机 2 台；1F 围栏 81 片 + 控制柜 12 台；合计 740 段输送线。
   - 货架长/高/层距/列数直接取 DWG 命名块尺寸；3F 机械臂区 Z 向避让输送线 4.35m、3F 西侧无配套的孤立输送段不建（不建整层夹层）、增加屋面/西墙与剖切等仍是展示决策。
-- **Blender 资产**：10 件原创 GLB（crane single/dual、robot_arm、agv_lift、agv_mover、pallet_tissue/kraft/roll、control_cabinet、hmi_pedestal），由 [`blender/build_assets.py`](blender/build_assets.py) 全程序化生成，含 2048² atlas、PBR、独立发光灯、可动画节点（`Carriage`/`Fork`/`J1..J6`/`LiftPlate` 等）；源 `.blend`、校验脚本、13 张 1600×1000 Cycles 渲染与 contact sheet 在 [`deliverables/asset-previews/`](deliverables/asset-previews/)。集成约定见 [`public/models/manifest.json`](public/models/manifest.json)。
+- **Blender 资产**：11 件 GLB（crane single/dual、robot_arm、现场 AGV `agv_c10` / `agv_e10tc` / `agv_e10th`、pallet_tissue/kraft/roll、control_cabinet、hmi_pedestal）。AGV 按 `tutorial/AGV/AGV图块.dwg` 的标注尺寸（C10 1147.5×1035×255.8、E10TC 1283.55×1069×169.5、E10TH 1394×1102×1880.4 mm）由 [`blender/build_agv_real.py`](blender/build_agv_real.py) 建模；现场 5 个区域的车型/编号见 [`docs/AGV_FLEET_REAL.md`](docs/AGV_FLEET_REAL.md)。集成约定见 [`public/models/manifest.json`](public/models/manifest.json)。
 - **场景细节**：货架立柱/横梁/支撑/层板/斜撑/货位标签/端头防撞/巷道灯箱；滚筒/链条输送机（皮带流动贴图、护栏、驱动电机、纸箱）；AGV 高/低 LOD；安全围栏、控制柜 HMI、提升机、缠膜机、托盘堆、锥桶、消防管、屋面桁架、天窗、结构柱、排水沟分缝、地面标线与 CAD 标注字；高窗内置暮色天光。
 - **动画**：堆垛机行走/升降/货叉（遥测驱动 + 指数平滑）、四元数最短路径朝向；机械臂按 manifest 的 6.4s 码垛关键帧（J1..J6），各臂错相；AGV 安全走廊往返；缠膜机转盘旋转；链条纹理流动；告警光柱/呼吸环/标记。
 - **不自称的事情**：现场设备外观（AGV/堆垛机/机械臂的具体品牌型号、涂装、结构细节）暂无现场视频/照片，因此是**原创通用工业设计**，不是对某台实机的精确复刻；见 §8。

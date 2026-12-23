@@ -50,8 +50,8 @@ def main():
     man = json.loads(MANIFEST.read_text(encoding="utf-8"))
     models = man["models"]
     print("== files / budgets ==")
-    budgets = {"crane_single": 90000, "crane_dual": 90000, "robot_arm": 70000, "agv_lift": 35000,
-               "agv_mover": 35000, "pallet_tissue": 15000, "pallet_kraft": 15000, "pallet_roll": 15000}
+    budgets = {"crane_single": 90000, "crane_dual": 90000, "robot_arm": 70000, "agv_c10": 12000,
+               "agv_e10tc": 12000, "agv_e10th": 12000, "pallet_tissue": 15000, "pallet_kraft": 15000, "pallet_roll": 15000}
     for key, v in models.items():
         mt = v["measured"]
         p = MODELS / v["file"]
@@ -128,20 +128,20 @@ def main():
     origin = [0.0, 0.0, 0.0]
     check(origin == [0.0, 0.0, 0.0], "robot_arm: rotating ArmRoot around Y leaves ground origin unchanged (0,0,0)")
     print("\n== AGVs ==")
-    gl = Glb(MODELS / models["agv_lift"]["file"])
-    for n in ("Root", "Body", "LiftPlate", "Beacon"):
-        check(n in [x.get("name") for x in gl.nodes], f"agv_lift: node {n} present")
-    lp = gl.nodes[gl.node_index("LiftPlate")]
-    lt = lp.get("translation", [0, 0, 0])
-    check(abs(lt[0] + 0.02) < 1e-4 and abs(lt[1] - 0.5) < 1e-4 and abs(lt[2]) < 1e-4,
-          f"agv_lift: LiftPlate initial position = {lt} (expected -0.02, 0.50, 0.0)")
-    check(gl.nodes[gl.parents[gl.node_index("LiftPlate")]].get("name") == "Root", "agv_lift: LiftPlate child of Root")
-    gm = Glb(MODELS / models["agv_mover"]["file"])
-    for n in ("Root", "Body", "RollerDeck", "Beacon"):
-        check(n in [x.get("name") for x in gm.nodes], f"agv_mover: node {n} present")
-    for g_, key in ((gl, "agv_lift"), (gm, "agv_mover")):
-        be = [m for m in g_.json["materials"] if m.get("name") == "AGVBeacon"][0]
-        check(max(be.get("emissiveFactor", [0, 0, 0])) > 0, f"{key}: AGVBeacon emissive")
+    agv_dims = {
+        "agv_c10": (1.1475, 0.2558, 1.035),
+        "agv_e10tc": (1.2836, 0.1695, 1.069),
+        "agv_e10th": (1.394, 1.8804, 1.102),
+    }
+    for key, exp in agv_dims.items():
+        g = Glb(MODELS / models[key]["file"])
+        names = [x.get("name") for x in g.nodes]
+        for n in ("Root", "Body", "Beacon"):
+            check(n in names, f"{key}: node {n} present")
+        for n in ("Body", "Beacon"):
+            check(g.nodes[g.parents[g.node_index(n)]].get("name") == "Root", f"{key}: {n} child of Root")
+        size = models[key]["measured"]["bbox"]["size"]
+        check(all(abs(size[i] - exp[i]) < 0.002 for i in range(3)), f"{key}: DWG bbox {size} ≈ {exp}")
     print("\n== pallets ==")
     for key in ("pallet_tissue", "pallet_kraft", "pallet_roll"):
         g = Glb(MODELS / models[key]["file"])

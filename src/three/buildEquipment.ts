@@ -54,9 +54,136 @@ interface AgvPartGroup {
   center: THREE.Vector3;
   ids: string[];
   proxy: THREE.InstancedMesh;
+  labels: THREE.Mesh | null;
   states: AgvState[];
   moving: boolean;
-  kind: 'lift' | 'mover';
+  kind: Agv['kind'];
+}
+
+const AGV_KIND_INFO: Record<Agv['kind'], { model: 'agv_c10' | 'agv_e10tc' | 'agv_e10th'; L: number; W: number; H: number; labelX: number; labelY: number; labelW: number; labelH: number }> = {
+  c10: { model: 'agv_c10', L: 1.1475, W: 1.035, H: 0.2558, labelX: 0.17, labelY: 0.108, labelW: 0.42, labelH: 0.055 },
+  e10tc: { model: 'agv_e10tc', L: 1.2836, W: 1.069, H: 0.1695, labelX: -0.17, labelY: 0.110, labelW: 0.44, labelH: 0.050 },
+  e10th: { model: 'agv_e10th', L: 1.394, W: 1.102, H: 1.8804, labelX: -0.17, labelY: 0.113, labelW: 0.46, labelH: 0.052 },
+};
+
+/**
+ * 全部 AGV 编号放在一张纹理图集里，全部编号牌合成一个动态 Mesh。
+ * 每台车左右两侧各一块；编号来自 Excel 的现场车辆编号，不是车型。
+ */
+function makeAgvNumberAtlas(ids: string[]): { material: THREE.MeshBasicMaterial; cell: Map<string, number>; cols: number; rows: number } {
+  const cols = 16;
+  const rows = Math.max(1, Math.ceil(ids.length / cols));
+  const cw = 160;
+  const ch = 40;
+  const canvas = document.createElement('canvas');
+  canvas.width = cols * cw;
+  canvas.height = rows * ch;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const cell = new Map<string, number>();
+  ids.forEach((id, i) => {
+    cell.set(id, i);
+    const x = (i % cols) * cw;
+    const y = Math.floor(i / cols) * ch;
+    ctx.fillStyle = '#f6f6ef';
+    ctx.beginPath();
+    ctx.roundRect(x + 4, y + 3, cw - 8, ch - 6, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#17355a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // 编号：现场车辆编号（例如 404 / 12101），不写车型名
+    ctx.fillStyle = '#101820';
+    ctx.font = '900 31px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(id, x + cw * 0.54, y + ch * 0.53);
+    ctx.fillStyle = '#d64a27';
+    ctx.fillRect(x + 10, y + ch * 0.35, 4, ch * 0.30);
+  });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    fog: true,
+  });
+  return { material, cell, cols, rows };
+}
+
+function makeAgvLabels(
+  kind: Agv['kind'],
+  ids: string[],
+  atlas: { material: THREE.MeshBasicMaterial; cell: Map<string, number>; cols: number; rows: number },
+): THREE.Mesh {
+  const info = AGV_KIND_INFO[kind];
+  const hw = info.labelW / 2;
+  const hh = info.labelH / 2;
+  const zz = info.W / 2 + 0.007;
+  const positions = new Float32Array(ids.length * 8 * 3);
+  const uvs = new Float32Array(ids.length * 8 * 2);
+  const indices: number[] = [];
+  const cols = atlas.cols;
+  const rows = atlas.rows;
+  ids.forEach((id, i) => {
+    const cell = atlas.cell.get(id) ?? 0;
+    const col = cell % cols;
+    const row = Math.floor(cell / cols);
+    const u0 = col / cols + 0.02 / cols;
+    const u1 = (col + 1) / cols - 0.02 / cols;
+    const vTop = 1 - row / rows - 0.02 / rows;
+    const vBottom = 1 - (row + 1) / rows + 0.02 / rows;
+    // 两个侧面各四个角。−Z 侧 U 反向，保证从背面看字不镜像。
+    const u = i * 16;
+    uvs.set([u0, vBottom, u1, vBottom, u1, vTop, u0, vTop], u);
+    uvs.set([u0, vBottom, u1, vBottom, u1, vTop, u0, vTop], u + 8);
+    const b = i * 8;
+    indices.push(b, b + 1, b + 2, b, b + 2, b + 3, b + 4, b + 5, b + 6, b + 4, b + 6, b + 7);
+  });
+  const geo = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(positions, 3);
+  posAttr.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', posAttr);
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  const mesh = new THREE.Mesh(geo, atlas.material);
+  mesh.name = `agv-labels-${kind}`;
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 3;
+  mesh.userData.labelGeom = { hw, hh, x: info.labelX, y: info.labelY, zz };
+  return mesh;
+}
+
+/** 每帧按车辆当前位姿更新两块编号牌的 8 个顶点（纯 JS，无自定义 shader）。 */
+function updateAgvLabels(mesh: THREE.Mesh, states: AgvState[]): void {
+  const geo = mesh.geometry;
+  const attr = geo.getAttribute('position') as THREE.BufferAttribute;
+  const arr = attr.array as Float32Array;
+  const { hw, hh, x, y, zz } = mesh.userData.labelGeom as { hw: number; hh: number; x: number; y: number; zz: number };
+  for (let i = 0; i < states.length; i++) {
+    const st = states[i];
+    const c = Math.cos(st.cur.yaw);
+    const s = Math.sin(st.cur.yaw);
+    const cy = st.cur.y + y;
+    const b = i * 24;
+    const set = (k: number, lx: number, ly: number, lz: number) => {
+      arr[b + k * 3] = st.cur.x + lx * c + lz * s;
+      arr[b + k * 3 + 1] = cy + ly;
+      arr[b + k * 3 + 2] = st.cur.z - lx * s + lz * c;
+    };
+    // +Z 侧（由内向外看 u0→u1）
+    set(0, x - hw, -hh, zz); set(1, x + hw, -hh, zz); set(2, x + hw, hh, zz); set(3, x - hw, hh, zz);
+    // −Z 侧：X 反向，U 仍按几何顺序排，保证文字可读
+    set(4, x + hw, -hh, -zz); set(5, x - hw, -hh, -zz); set(6, x - hw, hh, -zz); set(7, x + hw, hh, -zz);
+  }
+  attr.needsUpdate = true;
 }
 
 export interface EquipmentBuild {
@@ -246,7 +373,7 @@ function fallbackArm(mats: SceneMaterials): { root: THREE.Group; joints: ArmStat
   return { root, joints };
 }
 
-function fallbackAgvParts(kind: 'lift' | 'mover', count: number, mats: SceneMaterials): { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[] {
+function fallbackAgvParts(kind: Agv['kind'], count: number, mats: SceneMaterials): { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[] {
   const parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[] = [];
   const m = (x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
     const mat = new THREE.Matrix4();
@@ -260,22 +387,21 @@ function fallbackAgvParts(kind: 'lift' | 'mover', count: number, mats: SceneMate
     im.frustumCulled = false;
     parts.push({ mesh: im, local });
   };
-  const L = kind === 'lift' ? 1.32 : 1.86;
-  const W = kind === 'lift' ? 0.94 : 1.16;
-  add(unitBoxGeo, mats.structureDark, m(0, 0.26, 0, L, 0.36, W));
-  add(unitBoxGeo, mats.safetyYellow, m(0, 0.44, 0, L - 0.14, 0.06, W - 0.1));
-  if (kind === 'lift') {
-    add(unitCylGeo, mats.steelDark, m(0, 0.52, 0, 0.42, 0.12, 0.42));
-    add(unitCylGeo, mats.boxTissueBlue, m(0, 0.62, 0, 0.32, 0.08, 0.32), false);
+  const { L, W, H } = AGV_KIND_INFO[kind];
+  // 远景轻量代理使用 DWG 实车尺寸：C10/E10TC 低平台，E10TH 带高门架
+  add(unitBoxGeo, mats.structureDark, m(0, Math.max(0.08, H * 0.42), 0, L * 0.88, Math.max(0.16, H * 0.72), W));
+  if (kind === 'e10tc') {
+    add(unitBoxGeo, mats.rubber, m(-0.19, 0.152, 0, 0.80, 0.03, W * 0.80), false);
+    for (const z of [-0.27, 0.27]) add(unitBoxGeo, mats.rubber, m(0.42, 0.126, z, 0.44, 0.045, 0.13), false);
+    add(unitBoxGeo, mats.emissiveCool, m(-0.64, 0.13, 0, 0.02, 0.02, W * 0.32), false);
+  } else if (kind === 'e10th') {
+    add(unitBoxGeo, mats.structureDark, m(-0.545, 0.96, 0, 0.12, 1.78, 0.46), false);
+    add(unitBoxGeo, mats.rubber, m(0.19, 0.245, 0, 1.02, 0.045, W * 0.52), false);
+    add(unitBoxGeo, mats.emissiveCool, m(-0.545, 1.875, 0, 0.16, 0.04, 0.30), false);
   } else {
-    add(unitBoxGeo, mats.galvanized, m(0, 0.5, 0, L - 0.25, 0.08, W - 0.2));
-    for (let i = -2; i <= 2; i++) add(unitCylGeo, mats.steelDark, m(i * 0.3, 0.56, 0, 0.09, W - 0.24, 0.09), false);
-  }
-  add(unitBoxGeo, mats.rubber, m(0, 0.22, W / 2 + 0.015, L - 0.15, 0.1, 0.05));
-  add(unitBoxGeo, mats.rubber, m(0, 0.22, -W / 2 - 0.015, L - 0.15, 0.1, 0.05));
-  add(unitBoxGeo, mats.emissiveCool, m(L / 2 + 0.005, 0.38, 0, 0.035, 0.055, W * 0.55), false);
-  for (const x of [-L * 0.3, L * 0.3]) for (const z of [-W * 0.37, W * 0.37]) {
-    add(unitCylGeo, mats.rubber, new THREE.Matrix4().compose(new THREE.Vector3(x, 0.14, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), new THREE.Vector3(0.15, 0.09, 0.15)));
+    add(unitBoxGeo, mats.rubber, m(0.04, 0.245, 0, 0.94, 0.036, W * 0.76), false);
+    add(unitBoxGeo, mats.emissiveCool, m(-0.578, 0.138, 0, 0.02, 0.02, W * 0.27), false);
+    add(unitBoxGeo, mats.emissiveCool, m(0.578, 0.138, 0, 0.02, 0.02, W * 0.27), false);
   }
   return parts;
 }
@@ -479,6 +605,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
 
   /* ---------- AGV（按楼层 + 型号合并实例化） ---------- */
   const agvByFloorKind = new Map<string, Agv[]>();
+  const agvNumberAtlas = makeAgvNumberAtlas(layout.agvs.map((a) => a.id));
   for (const a of layout.agvs) {
     const key = `${a.floor}:${a.kind}`;
     if (!agvByFloorKind.has(key)) agvByFloorKind.set(key, []);
@@ -491,7 +618,9 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     const sub = new THREE.Group();
     sub.name = `agvs-${key}`;
     parent.add(sub);
-    const model = models[kind === 'lift' ? 'agv_lift' : 'agv_mover'];
+    const labelMesh = makeAgvLabels(kind, list.map((a) => a.id), agvNumberAtlas);
+    sub.add(labelMesh);
+    const model = models[AGV_KIND_INFO[kind].model];
     let parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[];
     let lowParts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[] = [];
     let glbGroup: THREE.Group | null = null;
@@ -514,7 +643,9 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       parts = fallbackAgvParts(kind, list.length, mats);
       for (const p of parts) sub.add(p.mesh);
     }
-    const proxyGeo = new THREE.BoxGeometry(kind === 'lift' ? 1.5 : 2.0, kind === 'lift' ? 0.95 : 0.9, kind === 'lift' ? 1.1 : 1.35);
+    const agvInfo = AGV_KIND_INFO[kind];
+    const proxyH = Math.max(agvInfo.H + 0.06, kind === 'e10th' ? 1.88 : 0.46);
+    const proxyGeo = new THREE.BoxGeometry(agvInfo.L, proxyH, agvInfo.W);
     const proxy = new THREE.InstancedMesh(proxyGeo, invisibleMat, list.length);
     proxy.name = `agv-proxy-${key}`;
     proxy.frustumCulled = false;
@@ -550,7 +681,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     });
     const cx = list.reduce((s, a) => s + a.x, 0) / list.length;
     const cz = list.reduce((s, a) => s + a.z, 0) / list.length;
-    agvGroups.push({ parts, lowParts, glbGroup, lowGroup, center: new THREE.Vector3(cx, floor === '3F' ? 12 : floor === '2F' ? 6 : 0, cz), ids: list.map((a) => a.id), proxy, states, moving: false, kind });
+    agvGroups.push({ parts, lowParts, glbGroup, lowGroup, center: new THREE.Vector3(cx, floor === '3F' ? 12 : floor === '2F' ? 6 : 0, cz), ids: list.map((a) => a.id), proxy, labels: labelMesh, states, moving: false, kind });
   }
 
   /* ---------- 更新循环 ---------- */
@@ -666,6 +797,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
         const useGlb = dist < (grp.center.y >= 11 ? 72 : 64);
         grp.glbGroup.visible = useGlb;
         grp.lowGroup.visible = !useGlb;
+        if (grp.labels) grp.labels.visible = useGlb;
       }
       let moving = false;
       for (const st of grp.states) {
@@ -708,13 +840,15 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
           part.mesh.setMatrixAt(i, partM);
         }
         // 代理盒（略高于模型中心）
-        proxyLocal.makeTranslation(0, grp.kind === 'lift' ? 0.48 : 0.5, 0);
+        const pinfo = AGV_KIND_INFO[grp.kind];
+        proxyLocal.makeTranslation(0, Math.max(pinfo.H + 0.06, grp.kind === 'e10th' ? 1.88 : 0.46) / 2, 0);
         partM.multiplyMatrices(rootM, proxyLocal);
         grp.proxy.setMatrixAt(i, partM);
       }
       for (const part of grp.parts) part.mesh.instanceMatrix.needsUpdate = true;
       for (const part of grp.lowParts) part.mesh.instanceMatrix.needsUpdate = true;
       grp.proxy.instanceMatrix.needsUpdate = true;
+      if (grp.labels) updateAgvLabels(grp.labels, grp.states);
     }
   }
 
@@ -725,7 +859,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     const a = arms.get(deviceId);
     if (a) return { pos: [a.worldX, 16.4, a.worldZ], floor: '3F', radius: 2.8 };
     const g = agvs.get(deviceId);
-    if (g) return { pos: [g.cur.x, g.cur.y + 1.55, g.cur.z], floor: g.cfg.floor, radius: 1.1 };
+    if (g) return { pos: [g.cur.x, g.cur.y + AGV_KIND_INFO[g.cfg.kind].H + 0.35, g.cur.z], floor: g.cfg.floor, radius: 1.1 };
     return null;
   }
 
