@@ -95,8 +95,8 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(boot.telemetry.conveyors.length, 3);
   assert.equal(boot.telemetry.synthetic, true);
   for (const crane of boot.telemetry.cranes) {
-    assert.ok(crane.x >= 8.2 && crane.x <= 61.4, `crane x out of range: ${crane.x}`);
-    assert.ok(crane.lift >= 1.0 && crane.lift <= 17.5, `crane lift out of range: ${crane.lift}`);
+    assert.ok(crane.x >= 8.2 && crane.x <= 121.6, `crane x out of range: ${crane.x}`);
+    assert.ok(crane.lift >= 1.0 && crane.lift <= 20.6, `crane lift out of range: ${crane.lift}`);
     assert.ok(crane.fork >= -0.9 && crane.fork <= 0.9, `crane fork out of range: ${crane.fork}`);
     assert.ok(['running', 'idle', 'alarm'].includes(crane.state));
     assert.equal(typeof crane.aisle, 'number');

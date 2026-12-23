@@ -3,7 +3,7 @@
  *
  * 遥测（TelemetrySnapshot）：
  *  - source.mode === 'simulator'：由设备清单生成确定性的演示运动（synthetic=true）。
- *      · 堆垛机：x ∈ [8.2, 61.4] m 往返、lift ∈ [1.0, 17.5] m、fork ∈ [-0.9, 0.9] m、load 布尔、alarm 时 state=alarm；
+ *      · 堆垛机：x ∈ [8.2, 121.6] m 往返、lift ∈ [1.0, 20.6] m、fork ∈ [-0.9, 0.9] m、load 布尔、alarm 时 state=alarm；
  *      · AGV：按楼层安全走廊给每条 AGV 固定 z 车道，并在各自锚点附近做小幅 x 往返
  *        （1F x -20..-2 / z -70..-8；2F x -22..-10 / z -75..60；3F x 126..202 / z 44..58），y = 楼面标高 0/6/12（不含模型贴地偏移）；
  *      · 机械臂：phase ∈ [0,1) 循环；cycles 为“今日循环数”，自站点时区 00:00 起从 0 递增；
@@ -150,11 +150,11 @@ function generateCranes(catalog: AlarmCatalog, nowMs: number, active: Set<string
     const phase = i * 0.48;
     const w = TWO_PI / period;
     const angle = u * w + phase;
-    const x = 34.8 + 26.6 * Math.sin(angle);
-    const lift = 9.25 + 8.25 * Math.sin((u * TWO_PI) / 29 + phase * 1.6);
+    const x = 64.8 + 56.8 * Math.sin(angle);
+    const lift = 10.8 + 9.8 * Math.sin((u * TWO_PI) / 29 + phase * 1.6);
     const fork = 0.9 * Math.sin((u * TWO_PI) / 15 + phase * 2.1);
     const cos = Math.cos(angle);
-    const velocity = 26.6 * w * Math.abs(cos);
+    const velocity = 56.8 * w * Math.abs(cos);
     // 行程两端保留约 30% 的停靠/取放货时间（|cos| ≤ 0.45 视为 idle），craneRunning 稳定在 8~11。
     const moving = Math.abs(cos) > 0.45;
     const digits = /(\d+)/.exec(device.id);
@@ -162,8 +162,8 @@ function generateCranes(catalog: AlarmCatalog, nowMs: number, active: Set<string
     const isAlarm = active.has(device.id);
     return {
       id: device.id,
-      x: round(clamp(x, 8.2, 61.4), 3),
-      lift: round(clamp(lift, 1.0, 17.5), 3),
+      x: round(clamp(x, 8.2, 121.6), 3),
+      lift: round(clamp(lift, 1.0, 20.6), 3),
       fork: round(clamp(fork, -0.9, 0.9), 3),
       load: Math.sin((u * TWO_PI) / 70 + phase) > -0.15,
       moving: isAlarm ? false : moving,

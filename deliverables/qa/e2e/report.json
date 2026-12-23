@@ -13,7 +13,7 @@
     {
       "name": "UL03 alarm raised via pipeline",
       "ok": true,
-      "extra": "ba07f636-7a76-40f1-b62b-636edbe2ce04"
+      "extra": "ab1ffa11-a04d-4b63-aae0-9625c93fbc4a"
     },
     {
       "name": "device panel opened on locate",
@@ -28,7 +28,7 @@
     {
       "name": "alarm markers rendered",
       "ok": true,
-      "extra": "pins=3"
+      "extra": "pins=4"
     },
     {
       "name": "device panel shows telemetry",
@@ -58,7 +58,7 @@
     {
       "name": "orbit changed camera",
       "ok": true,
-      "extra": "{\"position\":[-30.46123116513089,31.841811332652245,142.0418541268532],\"target\":[58.00000000000001,9,14.000000000000002],\"fov\":46}"
+      "extra": "{\"position\":[-30.826657242402028,31.92417445376644,141.77386806856737],\"target\":[58.00000000000001,9,14.000000000000002],\"fov\":46}"
     },
     {
       "name": "alarm center visible",
@@ -93,14 +93,14 @@
     {
       "name": "WS reconnect restores live status",
       "ok": true,
-      "extra": "{\"ws\":\"live\",\"seq\":40194,\"replay\":\"实时链路WS · PUSH\"}"
+      "extra": "{\"ws\":\"live\",\"seq\":45184,\"replay\":\"实时链路WS · PUSH\"}"
     },
     {
       "name": "WS reconnect continues event flow",
       "ok": true,
-      "extra": "40179 -> 40197"
+      "extra": "45175 -> 45187"
     }
   ],
   "logs": [],
-  "at": "2026-12-23T03:34:50.369Z"
+  "at": "2026-12-23T03:51:50.562Z"
 }

@@ -584,7 +584,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       if (tt) {
         st.hasTelemetry = true;
         st.target.x = THREE.MathUtils.clamp(tt.x, st.cfg.x0, st.cfg.x1);
-        st.target.lift = THREE.MathUtils.clamp(tt.lift, 1.2, 18.6);
+        st.target.lift = THREE.MathUtils.clamp(tt.lift, 1.2, 20.6);
         st.target.fork = THREE.MathUtils.clamp(tt.fork, -1.1, 1.1);
         st.load = !!tt.load;
       }
@@ -592,7 +592,10 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       st.cur.lift += (st.target.lift - st.cur.lift) * kC;
       st.cur.fork += (st.target.fork - st.cur.fork) * kC;
       st.root.position.x = st.cur.x;
-      if (st.carriage) st.carriage.position.y = st.carriageBaseY + (st.cur.lift - st.initialLift);
+      if (st.carriage) {
+        const scaleY = st.cfg.mastHeight / 19.5;
+        st.carriage.position.y = st.cur.lift / scaleY;
+      }
       if (st.fork) st.fork.position.z = st.forkBaseZ + st.cur.fork * 1.5;
     }
 
