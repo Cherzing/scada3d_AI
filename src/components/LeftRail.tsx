@@ -30,7 +30,7 @@ export function LeftRail() {
   const s = metrics?.site;
   const l = metrics?.link;
   const stored = s?.palletsStored;
-  const totalPos = s?.positionsTotal ?? 21600;
+  const totalPos = s?.positionsTotal ?? 42336;
   const pct = s?.occupancyPct ?? (stored != null ? (stored / totalPos) * 100 : 0);
   const R = 26;
   const C = 2 * Math.PI * R;

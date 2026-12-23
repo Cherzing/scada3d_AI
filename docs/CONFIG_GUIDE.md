@@ -246,7 +246,7 @@ scenarios:
 - `FloorId`: `1F | 2F | 3F`
 - `AlarmRecord` 关键字段：`id, eventId, deviceId, deviceName, deviceType, floor, zone, code, label, severity, status(active|acknowledged|cleared|suppressed), raisedAt, updatedAt, clearedAt, ackedAt, source, advice, location, repeatCount, seq`
 - `TelemetrySnapshot`: `cranes[{id,x,lift,fork,load,...}]`, `agvs[{id,x,z,yaw,load,state,battery,speed}]`, `arms[{id,phase,state,cycles}]`, `conveyors[{floor,running,speed,phase}]`, `conveyorPhase`（**全量快照**，4Hz；前端不依赖其做告警判定）
-- `metrics.site`：`positionsTotal(21600), palletsStored, occupancyPct, inboundToday, outboundToday, throughputPerHour, craneRunning/Total, agvActive/Total, armWorking/Total, conveyorRunning/Total, alarmFreeMinutes`（演示模式下除总量外为模拟值）
+- `metrics.site`：`positionsTotal(42336), palletsStored, occupancyPct, inboundToday, outboundToday, throughputPerHour, craneRunning/Total, agvActive/Total, armWorking/Total, conveyorRunning/Total, alarmFreeMinutes`（演示模式下除总量外为模拟值）
 - WS：`hello → snapshot`（首连）/ `hello → 重放`（lastSeq 有效）/ `alarm`（增量）/ `telemetry`（4Hz 全量）/ `metrics`（1Hz）/ `pong`；详见 `docs/API.md` §6。
 
 ---

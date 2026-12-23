@@ -6,7 +6,7 @@
  * 流程：
  *  A. 模拟器模式（临时端口 + 临时 SQLite）
  *     - 启动后约 4s 自动出现首条 warning 告警（WS 实时收到 raised）；
- *     - /api/health + /api/bootstrap 校验（布局总量 21600 / 146 AGV / 740 输送机等）；
+ *     - /api/health + /api/bootstrap 校验（布局总量 42336 / 146 AGV / 740 输送机等）；
  *     - demo trigger → WS raised → ack → WS acknowledged → clear → WS cleared；
  *     - WS 断线续传：断开期间触发 2 条告警，带 ?lastSeq= 重连只重放缺失事实、不发 snapshot；
  *     - /api/admin/reload 无变更重载。
@@ -198,7 +198,7 @@ async function main(): Promise<number> {
     const site = boot.metrics.site;
     check(
       'health + bootstrap 字段与布局总量',
-      health.status === 'ok' && health.mode === 'simulator' && boot.devices.length === 54 && boot.telemetry.cranes.length === 12 && boot.telemetry.agvs.length === 22 && boot.telemetry.arms.length === 8 && site.positionsTotal === 21600 && site.agvTotal === 146 && site.conveyorTotal === 740 && site.craneTotal === 12 && site.armTotal === 8,
+      health.status === 'ok' && health.mode === 'simulator' && boot.devices.length === 54 && boot.telemetry.cranes.length === 12 && boot.telemetry.agvs.length === 22 && boot.telemetry.arms.length === 8 && site.positionsTotal === 42336 && site.agvTotal === 146 && site.conveyorTotal === 740 && site.craneTotal === 12 && site.armTotal === 8,
       `devices=${boot.devices.length} cranes=${boot.telemetry.cranes.length} agvs=${boot.telemetry.agvs.length} positions=${site.positionsTotal} AGV total=${site.agvTotal} conveyor total=${site.conveyorTotal} occupancy=${site.occupancyPct}%`,
     );
     check('遥测：AGV y=楼面标高、arms cycles 为今日循环、synthetic=true', boot.telemetry.synthetic === true && boot.telemetry.agvs.every((a: any) => [0, 6, 12].includes(a.y)) && boot.telemetry.arms.every((a: any) => a.cycles >= 0 && a.cycles < 100000), `agv y 集合=${[...new Set(boot.telemetry.agvs.map((a: any) => a.y))].join('/')} arm cycles 范围=${Math.min(...boot.telemetry.arms.map((a: any) => a.cycles))}..${Math.max(...boot.telemetry.arms.map((a: any) => a.cycles))}`);

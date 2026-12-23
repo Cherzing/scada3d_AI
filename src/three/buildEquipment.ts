@@ -323,6 +323,8 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     let forkBaseZ = 0;
     if (model) {
       root = cloneModel(model);
+      // GLB 基准高 19.5 m；DWG 货架高 21.4 m，按布局的 mastHeight 等比拉高。
+      root.scale.y = cfg.mastHeight / 19.5;
       const candidate = new THREE.Group();
       candidate.add(root);
       candidate.updateMatrixWorld(true);
@@ -354,6 +356,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     } else {
       const fb = fallbackCrane(cfg.kind, mats);
       root = fb.root;
+      root.scale.y = cfg.mastHeight / 19.5;
       carriage = fb.carriage;
       fork = fb.fork;
       carriageBaseY = fb.carriageBaseY;
@@ -366,7 +369,8 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       o.userData.deviceId = cfg.id;
     });
     // 初始位置分散在巷道中，避免 12 台整齐停在原点
-    const curX = cfg.x0 + 2 + ((idx * 7.3) % 46);
+    const travel = Math.max(1, cfg.x1 - cfg.x0 - 4);
+    const curX = cfg.x0 + 2 + ((idx * 17.3) % travel);
     const curLift = 3.2 + (idx % 4) * 3.4;
     root.position.set(curX, 0, cfg.z);
     group.add(root);
@@ -714,7 +718,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
   function getAnchor(deviceId: string): { pos: [number, number, number]; floor: FloorId | 'ALL'; radius: number } | null {
     const c = cranes.get(deviceId);
     // 告警针锚定在货架顶以上（约 20.4m），避免被高位货架遮挡，始终能在总览中看到堆垛机告警
-    if (c) return { pos: [c.cur.x, 20.6, c.cfg.z], floor: 'ALL', radius: 2.4 };
+  if (c) return { pos: [c.cur.x, c.cfg.mastHeight + 1.4, c.cfg.z], floor: 'ALL', radius: 2.4 };
     const a = arms.get(deviceId);
     if (a) return { pos: [a.worldX, 16.4, a.worldZ], floor: '3F', radius: 2.8 };
     const g = agvs.get(deviceId);

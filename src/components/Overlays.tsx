@@ -68,7 +68,7 @@ export function LoadingScreen({ ready, sceneReady, error, onRetry }: { ready: bo
           纸品智能立体库
           <small>数字孪生运营中心</small>
         </h1>
-        <p className="boot-lead">把 12 条巷道、21,600 个货位与三层作业面，放进同一束光里。</p>
+        <p className="boot-lead">把 12 条巷道、42,336 个货位与三层作业面，放进同一束光里。</p>
         <div className="boot-meter">
           <span className="boot-meter__fill" style={{ width: `${pct}%` }} />
           <span className="boot-meter__head" style={{ left: `${pct}%` }} />
@@ -106,7 +106,7 @@ export function LoadingScreen({ ready, sceneReady, error, onRetry }: { ready: bo
       </div>
 
       <div className="boot-foot">
-        <span>12 巷道 · 21,600 货位</span>
+        <span>12 巷道 · 42,336 货位</span>
         <span>146 AGV · 12 堆垛机 · 8 码垛设备 · 740 输送段</span>
         <span>实时事件 · WebSocket 推送 · 前端零轮询</span>
       </div>

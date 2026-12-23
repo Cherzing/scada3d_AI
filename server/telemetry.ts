@@ -26,8 +26,8 @@ import type {
 import type { AlarmCatalog } from './catalog.js';
 import { clamp, round, secondsSinceStartOfDay } from './time-utils.js';
 
-/** 立体库货位总数（与三维布局一致：21600 个货位）。 */
-export const TOTAL_POSITIONS = 21_600;
+/** 立体库货位总数（DWG：24 排 × 98 列 × 9 层 × 2 深 = 42336）。 */
+export const TOTAL_POSITIONS = 42_336;
 
 /** 现场布局设备总数（devices.yaml 只列出已接入演示的子集；总量与三维布局保持一致）。 */
 export const LAYOUT_DEVICE_TOTALS = {
@@ -371,7 +371,7 @@ export class TelemetryService {
 
   /**
    * 由遥测 + 事实库聚合出的站点指标。
-   *  - 总量与三维布局一致：货位 21600、堆垛机 12、机械臂 8、AGV 146、输送机 740（devices.yaml 只列已接入子集）；
+   *  - 总量与三维布局一致：货位 42336、堆垛机 12、机械臂 8、AGV 146、输送机 740（devices.yaml 只列已接入子集）；
    *  - 演示模式：running/active 由遥测状态驱动并约束在合理区间（crane 8~11、arm 6~8、AGV 12~24、输送机 580~660 轻微波动）；
    *  - 真实模式：running 数直接来自 ingest 的真实遥测（未接入时为 0）；
    *  - 库存/出入库/吞吐为演示估算（未接 WMS），告警相关计数来自事实库。
@@ -402,7 +402,7 @@ export class TelemetryService {
     const runningArms = snapshot.arms.filter((a) => a.state === 'running').length;
     const secondsToday = secondsSinceStartOfDay(timezone, nowMs);
     const u = nowMs / 1000;
-    // 库存：初始约 13784 / 21600 = 63.8%，随时间小幅波动；occupancyPct 始终按 stored/total 动态计算。
+    // 库存：初始约 13784 / 42336 = 32.6%，随时间小幅波动；occupancyPct 始终按 stored/total 动态计算。
     const palletsStored = clamp(
       Math.round(13_784 + 70 * Math.sin((u * TWO_PI) / 7200) + 22 * Math.sin(u / 173) + 8 * Math.sin(u / 29)),
       0,

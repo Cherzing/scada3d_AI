@@ -534,7 +534,7 @@ sequenceDiagram
 - 网关 `--dry-run`：12 台 PLC / 176 个点位全部通过地址校验（`DBX→X, DBW→W, DBD→D, DBB→B` 抽样打印）。
 - `npx esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=server/dist/index.js`：打包通过（≈183KB）；`server/tsconfig.json` 类型检查 0 错误。
 - 静态根因回归：工作树路径含 `.agents`，`res.sendFile(绝对路径)` 被 `send` 当 dotfile → 404；改为 `{root: distDir}` 相对路径后 `/`、`/index.html`、`/favicon.svg`、`/foo`（Accept: text/html）均 200，未知资源/`/api/*` 仍 JSON 404。
-- 指标/遥测：`positionsTotal=21600`、`palletsStored≈13784`、`occupancyPct≈63.8`（动态）；`craneTotal=12/armTotal=8/agvTotal=146/conveyorTotal=740`；演示 running 区间 `crane 8~11 / arm 6~8 / AGV 12~24 / conveyor 580~660`；AGV `y∈{0,6,12}`；`arms.cycles` 今日循环数千（非 2.5 亿）。
+- 指标/遥测：`positionsTotal=42336`（DWG 货架 98 列×9 层×双深×24 排）、`palletsStored≈13784`、`occupancyPct≈32.6`（动态）；`craneTotal=12/armTotal=8/agvTotal=146/conveyorTotal=740`；演示 running 区间 `crane 8~11 / arm 6~8 / AGV 12~24 / conveyor 580~660`；AGV `y∈{0,6,12}`；`arms.cycles` 今日循环数千（非 2.5 亿）。
 
 ### 12.4 测试命令
 
@@ -572,7 +572,7 @@ npx esbuild server/index.ts --bundle --platform=node --format=esm --packages=ext
 3. **WS 环形缓冲为内存态**：服务重启后缓冲清空；`lastSeq < 重启时 seq` 的客户端回退 snapshot（状态不丢，来自 SQLite）。重启前缓冲内的事实消息不会重放，但 snapshot 覆盖最终状态；`config.reloaded`/`demo.event` 等瞬时通知在回退 snapshot 时不会补发（前端以 snapshot.configVersion 为准）。
 4. **遥测/metrics 可丢**：不入缓冲、不重放；慢客户端（`bufferedAmount>阈值`）跳过 telemetry/metrics。这是设计取舍（运动动画可丢，告警不可丢）。
 5. **真实遥测需自带**：非 simulator 模式不生成演示运动；未 `POST /api/ingest/telemetry` 时数组为空（`synthetic=false`）。`positionsTotal/pallets/inbound/outbound/throughput` 等经营 KPI 仍为演示估算（未接 WMS/WCS），仅告警计数来自事实库；真实模式 running 数只统计 ingest 覆盖中已接入设备（总量用布局常量）。
-6. **布局总量 vs 已接入设备**：`devices.yaml` 只列 54 台演示/已接入设备（12 堆垛机、8 机械臂、2 提升机、3 缠膜机、22 AGV、7 输送线）；`metrics.site` 的 `agvTotal=146/conveyorTotal=740/positionsTotal=21600` 为三维布局总量，遥测只覆盖已接入设备；前端需按设备 id 合并（未接入设备的运动/状态不在 telemetry 里）。
+6. **布局总量 vs 已接入设备**：`devices.yaml` 只列 54 台演示/已接入设备（12 堆垛机、8 机械臂、2 提升机、3 缠膜机、22 AGV、7 输送线）；`metrics.site` 的 `agvTotal=146/conveyorTotal=740/positionsTotal=42336` 为三维布局总量，遥测只覆盖已接入设备；前端需按设备 id 合并（未接入设备的运动/状态不在 telemetry 里）。
 7. **演练自动告警为演示语义**：`injectRatePerDevice` 概率注入仅用于演练；`autoSimulate` 在 `source.mode≠simulator` 时不自动注入；`demo` 接口受 `site.demo`/`mode` 与可选 `ADMIN_TOKEN` 保护，但**默认查询 API/WS/SSE 不鉴权**——生产必须置于内网/反向代理鉴权后。
 8. **`allowAck=false`** 只限制 REST ack/clear；`/api/demo/scenario` 的 clear/reset 属演练通道不受其限制（演练接口本身受 demo 守卫）。生产真实模式 `site.demo=false` 时 demo 接口 403。
 9. **MQTT/Redis 未连真实 broker 做集成测试**：仅纯解析映射单测 + 按库标准 API 实现；上线前需现场联调。Redis 毒消息（无法解析）会被 ACK 丢弃并打日志（避免永久 pending）；如需死信队列由部署侧按日志补充。Redis Streams 依赖 Redis 持久化配置（AOF/RDB）；本服务不管理 Redis 高可用。

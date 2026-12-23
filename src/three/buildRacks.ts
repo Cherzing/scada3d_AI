@@ -66,6 +66,9 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
   const L = layout.site.rack.levels;
   const B = layout.site.rack.bayCount;
   const rowH = layout.site.rack.baseY + L * layout.site.rack.levelH + 0.32;
+  const rackX0 = layout.site.rack.x0;
+  const rackX1 = layout.site.rack.x1;
+  const gantryY = layout.rails[0]?.gantryY ?? rowH + 1.3;
 
   for (const row of layout.racks) {
     const bayW = (row.x1 - row.x0) / B;
@@ -157,22 +160,25 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
     });
     const mat = new THREE.MeshBasicMaterial({ map: signTex, toneMapped: true, fog: true });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.16), mat);
-    sign.position.set(5.72, 19.05, a.centerZ);
+    sign.position.set(rackX0 - 0.28, rowH + 0.75, a.centerZ);
     sign.rotation.y = -Math.PI / 2;
     sign.name = `aisle-sign-${a.id}`;
     group.add(sign);
     signs.push(sign);
     // 细支架
-    addBox(group, mats.structureDark, [0.08, 1.5, 0.08], [5.83, 19.05, a.centerZ - 0.9], { cast: false });
-    addBox(group, mats.structureDark, [0.08, 1.5, 0.08], [5.83, 19.05, a.centerZ + 0.9], { cast: false });
-    addBox(group, mats.structureDark, [0.08, 0.08, 1.9], [5.83, 19.72, a.centerZ], { cast: false });
+    addBox(group, mats.structureDark, [0.08, 1.5, 0.08], [rackX0 - 0.17, rowH + 0.75, a.centerZ - 0.9], { cast: false });
+    addBox(group, mats.structureDark, [0.08, 1.5, 0.08], [rackX0 - 0.17, rowH + 0.75, a.centerZ + 0.9], { cast: false });
+    addBox(group, mats.structureDark, [0.08, 0.08, 1.9], [rackX0 - 0.17, rowH + 1.42, a.centerZ], { cast: false });
   }
 
   // 顶部导向轨 / 天轨（位于堆垛机顶）
   for (const a of layout.aisles) {
-    addBox(group, mats.steelDark, [64.6, 0.12, 0.16], [35.7, 19.72, a.centerZ], { cast: false });
-    addBox(group, mats.structureDark, [0.12, 0.5, 0.12], [4.2, 19.5, a.centerZ], { cast: false });
-    addBox(group, mats.structureDark, [0.12, 0.5, 0.12], [67.2, 19.5, a.centerZ], { cast: false });
+    const rail = layout.rails[0];
+    const railLen = rail ? rail.x1 - rail.x0 : (rackX1 - rackX0) + 1.2;
+    const railCenter = rail ? (rail.x0 + rail.x1) / 2 : (rackX0 + rackX1) / 2;
+    addBox(group, mats.steelDark, [railLen, 0.12, 0.16], [railCenter, gantryY, a.centerZ], { cast: false });
+    addBox(group, mats.structureDark, [0.12, 0.5, 0.12], [rail ? rail.x0 + 0.5 : rackX0 - 1.3, gantryY - 0.22, a.centerZ], { cast: false });
+    addBox(group, mats.structureDark, [0.12, 0.5, 0.12], [rail ? rail.x1 - 0.5 : rackX1 + 1.3, gantryY - 0.22, a.centerZ], { cast: false });
   }
 
   /* ---------------- 货位占用与装载 ---------------- */

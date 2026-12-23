@@ -80,7 +80,7 @@ link resumed · WS reconnect restores live status · WS reconnect continues even
 2. **真实 AGV/Lothar 未接**：`hengan_cq_wcs_backend` 是既有 RuoYi WCS（含 Lothar 接口配置），本项目的 AGV 遥测是模拟器；WCS/Lothar 与 3D 的映射、任务/库存/KPI 接入未实现，属后续集成点。
 3. **MQTT/Redis Streams 未连真实 broker**：有适配器与单测，无现场集成。
 4. **WMS/库存 KPI 未接**：在库托盘、今日入/出库、吞吐、MTTR 为演示估算。
-5. **性能（本轮修正了上一版的虚高验收）**：上一版 HUD 用被 `Math.min(0.06, dt)` 钳位后的 dt 计算 FPS，永远显示 ≥16.7 FPS；独立 rAF 实测只有 **8–10 FPS**（Intel Iris Xe / Edge headless / 1600×1000 / DPR1，DC≈2.7k、TRI≈8.3M）。本轮已改为真实墙钟 dt，并做了货架托盘阴影裁剪、AGV 远景 LOD、props 静态合批（DC 3.7k→2.7k）、`quality=low` 关阴影/DPR0.8；仍未达到 24 FPS，不能吹。未测 4K/多屏/低配工控机/Chrome/Firefox/Safari；`?quality=low` / `?post=on` 需按目标机验收。3D 场景对高分屏做了 DPR 上限但未逐机型调优。
+5. **性能（本轮修正了上一版的虚高验收）**：上一版 HUD 用被 `Math.min(0.06, dt)` 钳位后的 dt 计算 FPS，永远显示 ≥16.7 FPS；独立 rAF 实测只有 **8–10 FPS**（Intel Iris Xe / Edge headless / 1600×1000 / DPR1，DC≈2.7k、TRI≈8.3M）。本轮已改为真实墙钟 dt，并做了货架托盘阴影裁剪、AGV 远景 LOD、props 静态合批（DC 3.7k→2.7k）、`quality=low` 关阴影/DPR0.8；**DWG 尺寸修正把货位从 21,600 增加到 42,336 后，总览又降到 5–7 FPS（DC≈3.3k、TRI≈13.9M）**；仍未达到 24 FPS，不能吹。未测 4K/多屏/低配工控机/Chrome/Firefox/Safari；`?quality=low` / `?post=on` 需按目标机验收。3D 场景对高分屏做了 DPR 上限但未逐机型调优。
 6. **设备外观**：无现场视频/照片；堆垛机/机械臂/AGV/缠膜机/夹具/纸箱 SKU 均为原创通用设计；如要“像现场那台”，请提供视频/照片后按 `blender/build_assets.py` 重建。
 7. **2F 配景仍偏程序化**：4 组 HMI 工位只是氛围，不是完整拣选工位/料箱输送/人员动作仿真；月台、货车、叉车、人员均无。
 8. **构图/细节**：05b 上方仍有屋面桁架斜撑入画（有工业现场感但非最干净的构图）；01 前景右下有少量空地；UI 在 1366×768 已保证主内容不裁，但左侧链路条为空间让位被隐藏，需从顶部导航进入。

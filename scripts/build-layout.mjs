@@ -55,14 +55,16 @@ const rackRaw = raw3
 if (rackRaw.length !== 24) throw new Error(`expected 24 rack rows, got ${rackRaw.length}`);
 
 const RACK_X0 = 6.0;
-const RACK_X1 = 66.0;
-const RACK_BAYS = 50;
+// DWG 命名块「RACK 双工位」的实测长度：49 个 2.4 m 双工位 = 117.6 m。
+// 取 98 个 1.2 m 单货格与 2.4 m 双工位同宽，便于货位/动画按单列建模。
+const RACK_LENGTH = 117.6;
+const RACK_X1 = RACK_X0 + RACK_LENGTH;
+const RACK_BAYS = 98;
 const RACK_LEVELS = 9;
 const RACK_DEPTH = 2.2;
-const RACK_BASE_Y = 0.16;
-// 9 层纸品托盘：1.98m 层高既保证 1.4–1.5m 托盘+货叉净空，也让 19.5m 堆垛机
-// 在各层满载时仍可高出货架顶部约 1.2m（从剖视角度可辨认、可定位）。
-const RACK_LEVEL_H = 1.98;
+// DWG「RACK L」立面块：9 个 2.25 m 层间、总高 21.4 m。
+const RACK_BASE_Y = 0.8;
+const RACK_LEVEL_H = 2.25;
 const RACK_BEAM_H = 0.14;
 
 const aislePairs = [];
@@ -112,9 +114,11 @@ const cranes = aisles.map((a, idx) => ({
   z: round(a.centerZ, 3),
   x: 8.2,
   x0: 8.0,
-  x1: 61.4,
-  height: 19.4,
-  mastHeight: 19.2,
+  // 货架端部 123.6 m，堆垛机保留端部安全距离
+  x1: RACK_X1 - 2.0,
+  // 货架 21.4 m，堆垛机需高于架顶；GLB 基准高 19.5 m，由场景按 mastHeight 等比拉高
+  height: 22.2,
+  mastHeight: 22.0,
 }));
 
 // 顶部轨道/天轨（与巷道同高）；底部导轨由 scene 根据 aisle 生成。
@@ -122,10 +126,10 @@ const rails = aisles.map((a, idx) => ({
   id: `RAIL-${String(idx + 1).padStart(2, '0')}`,
   aisle: a.no,
   z: round(a.centerZ, 3),
-  x0: 3.4,
-  x1: 68.0,
+  x0: RACK_X0 - 1.8,
+  x1: 124.0,
   y: 0.04,
-  gantryY: 19.55,
+  gantryY: 22.15,
 }));
 
 /* ------------------------------------------------------------------ */
@@ -293,20 +297,23 @@ const lifts = [
 // 剖视模型：西侧高架库大厅 + 东侧后道车间。只保留结构梁柱、局部夹层平台与背墙，
 // 不封屋顶与南墙，便于从西南侧看清三层作业面。
 const structure = {
-  westHall: { x0: -38, x1: 72, z0: -96, z1: 78, ground: 0, roof: 22.4 },
-  eastHall: { x0: 72, x1: 218, z0: -98, z1: 78, ground: 0, roof: 17.6 },
+  // 高架库大厅按 DWG 货架末端（x≈123.6）向东留出端部通道，西厅边界取 124 m。
+  westHall: { x0: -38, x1: 124, z0: -96, z1: 78, ground: 0, roof: 24.5 },
+  eastHall: { x0: 124, x1: 218, z0: -98, z1: 78, ground: 0, roof: 17.6 },
   slabs: [
     // ground floor
     { level: '1F', y: 0, x0: -38, x1: 218, z0: -98, z1: 78 },
   ],
   decks: [
     { id: '2F-W', floor: '2F', y: 6, x0: -34, x1: 6.2, z0: -84, z1: 76 },
-    { id: '2F-E', floor: '2F', y: 6, x0: 112, x1: 154, z0: -96, z1: -60 },
-    { id: '3F-E', floor: '3F', y: 12, x0: 112, x1: 216, z0: -96, z1: 76 },
+    { id: '2F-E', floor: '2F', y: 6, x0: 124, x1: 154, z0: -96, z1: -60 },
+    { id: '2F-S', floor: '2F', y: 6, x0: 112, x1: 124, z0: -96, z1: -60 },
+    { id: '3F-E', floor: '3F', y: 12, x0: 124, x1: 216, z0: -96, z1: 76 },
+    { id: '3F-S', floor: '3F', y: 12, x0: 112, x1: 124, z0: -96, z1: -60 },
   ],
   // 结构柱（按 12m 柱距，取与 CAD 轴网相近的排布）
   columnGrid: {
-    x: [-36, -24, -12, 0, 12, 24, 36, 48, 60, 72, 88, 104, 120, 136, 152, 168, 184, 200, 216],
+    x: [-36, -24, -12, 0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 124, 136, 152, 168, 184, 200, 216],
     z: [-96, -72, -48, -24, 0, 24, 48, 76],
   },
 };
@@ -321,18 +328,18 @@ const floorLabels = [
   { id: 'L-PICK-3', text: '拣货区域', floor: '2F', x: -22, z: -58, yaw: 0, tone: 'cyan', size: 1.6 },
   { id: 'L-PICK-4', text: '拣货区域', floor: '2F', x: -18.5, z: 52.5, yaw: 0, tone: 'cyan', size: 2.0 },
   { id: 'L-PICK-5', text: '2F 拣选 / PICKING', floor: '2F', x: -15, z: 63, yaw: 0, tone: 'paper', size: 1.4 },
-  { id: 'L-IN-1', text: '成品入库口', floor: '3F', x: 119, z: 70, yaw: 0, tone: 'amber', size: 1.6 },
+  { id: 'L-IN-1', text: '成品入库口', floor: '3F', x: 130, z: 70, yaw: 0, tone: 'amber', size: 1.6 },
   { id: 'L-PALL-1', text: '码垛工段', floor: '3F', x: 158, z: 34, yaw: 0, tone: 'amber', size: 2.0 },
-  { id: 'L-WRAP-1', text: '缠膜工位', floor: '2F', x: 122, z: -58, yaw: 0, tone: 'paper', size: 1.4 },
+  { id: 'L-WRAP-1', text: '缠膜工位', floor: '2F', x: 128, z: -58, yaw: 0, tone: 'paper', size: 1.4 },
 ];
 
 // 亮点区域（用于小地图与相机）
 const zones = [
-  { id: 'ASRS', label: '高架立体库', floor: 'all', x0: 0, x1: 72, z0: -57, z1: 76, tone: 'blue' },
+  { id: 'ASRS', label: '高架立体库', floor: 'all', x0: 0, x1: 124, z0: -57, z1: 76, tone: 'blue' },
   { id: 'PICK', label: '2F 拣选线', floor: '2F', x0: -36, x1: 8, z0: -84, z1: 76, tone: 'cyan' },
   { id: 'OUTBOUND', label: '1F 出库接驳', floor: '1F', x0: -34, x1: 8, z0: -84, z1: 76, tone: 'amber' },
-  { id: 'INBOUND', label: '3F 码垛 / 入库', floor: '3F', x0: 112, x1: 216, z0: -96, z1: 76, tone: 'amber' },
-  { id: 'WRAP', label: '2F 缠膜', floor: '2F', x0: 112, x1: 154, z0: -96, z1: -60, tone: 'paper' },
+  { id: 'INBOUND', label: '3F 码垛 / 入库', floor: '3F', x0: 124, x1: 216, z0: -96, z1: 76, tone: 'amber' },
+  { id: 'WRAP', label: '2F 缠膜', floor: '2F', x0: 124, x1: 154, z0: -96, z1: -60, tone: 'paper' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -376,7 +383,7 @@ const out = {
     ],
     notes: [
       '24 条货架、12 台堆垛机、12 条轨道为三层共用核心，坐标取自 2F/3F 一致数据；',
-      '货架 x 统一为 6.0–66.0 m、50 货格 × 9 层 × 双深，isles 中心由成对货架 z 均值计算；',
+      '货架尺寸取自 DWG 命名块：RACK 双工位长 117.6 m（49×2.4 m）、RACK L 高 21.4 m（9×2.25 m），98 单列 × 9 层 × 双深；',
       '堆垛机编号 UL01–UL12 由南向北（Z 大→小）与现场一致，UL05–UL08 为双立柱；',
       'AGV 名称与坐标保留 CAD 原数据；1F AC101–AC156，2F AC201–AC233，3F AL301–AL341 / AC301–AC316；',
       '场景为剖切展示模型：保留夹层平台、结构柱与背墙，不封屋顶/南墙。',
@@ -385,7 +392,7 @@ const out = {
   site: {
     bounds: { x0: -42, x1: 222, z0: -102, z1: 82 },
     levels: [0, 6, 12],
-    roof: { west: 22.4, east: 17.6 },
+    roof: { west: 24.5, east: 17.6 },
     rack: {
       x0: RACK_X0, x1: RACK_X1, bayCount: RACK_BAYS, levels: RACK_LEVELS,
       depth: RACK_DEPTH, baseY: RACK_BASE_Y, levelH: RACK_LEVEL_H, beamH: RACK_BEAM_H,

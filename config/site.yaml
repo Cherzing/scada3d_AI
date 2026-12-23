@@ -41,16 +41,16 @@ cameras:
   - id: overview
     label: 全景总览
     description: 三期立体库 · 全楼剖视
-    position: [-38, 26, 84]
-    target: [14, 8.2, 30]
-    fov: 44
+    position: [-92, 48, 122]
+    target: [58, 9, 14]
+    fov: 46
     floor: all
   - id: asrs
     label: 立体库区
     description: 12 巷道 · 12 台堆垛机
-    position: [-36, 25, 86]
-    target: [32, 9, 22]
-    fov: 40
+    position: [-82, 42, 110]
+    target: [64, 10, 20]
+    fov: 42
     floor: all
   - id: picking
     label: 2F 拣选
@@ -76,9 +76,9 @@ cameras:
   - id: top
     label: 俯视
     description: 总平面 · 货位俯瞰
-    position: [28, 112, 30]
-    target: [34, 0, 14]
-    fov: 36
+    position: [65, 210, 24]
+    target: [65, 0, 6]
+    fov: 42
     floor: all
 
 zones:

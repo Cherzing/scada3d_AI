@@ -179,6 +179,13 @@ export interface HallBuild {
 export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallPanel: THREE.Texture }): HallBuild {
   const group = new THREE.Group();
   group.name = 'hall';
+  const westHall = layout.structure.westHall;
+  const eastHall = layout.structure.eastHall;
+  const WEST_W = westHall.x1 - westHall.x0;
+  const WEST_CX = (westHall.x0 + westHall.x1) / 2;
+  const WEST_ROOF = westHall.roof;
+  const EAST_W = eastHall.x1 - eastHall.x0;
+  const EAST_CX = (eastHall.x0 + eastHall.x1) / 2;
   const floorGroups: Record<FloorId, THREE.Group> = {
     '1F': new THREE.Group(),
     '2F': new THREE.Group(),
@@ -220,19 +227,19 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
   westWallMat.map.wrapS = westWallMat.map.wrapT = THREE.RepeatWrapping;
   westWallMat.map.repeat.set(18, 4.6);
   westWallMat.map.needsUpdate = true;
-  addBox(group, westWallMat, [110, 22.4, 0.5], [17, 11.2, -96.6], { cast: false });
+  addBox(group, westWallMat, [WEST_W, WEST_ROOF, 0.5], [WEST_CX, WEST_ROOF / 2, -96.6], { cast: false });
   // 东侧后道车间背墙
   const eastWallMat = mats.wall.clone();
   eastWallMat.map = tex.wallPanel.clone();
   eastWallMat.map.wrapS = eastWallMat.map.wrapT = THREE.RepeatWrapping;
   eastWallMat.map.repeat.set(24, 3.7);
   eastWallMat.map.needsUpdate = true;
-  addBox(group, eastWallMat, [146, 19.0, 0.5], [145, 9.5, -98.2], { cast: false });
+  addBox(group, eastWallMat, [EAST_W, 19.0, 0.5], [EAST_CX, 9.5, -98.2], { cast: false });
   // 墙脚勒脚
   addBox(group, mats.structureDark, [256, 1.3, 0.35], [90, 0.65, -96.15], { cast: false });
   // 压顶线
-  addBox(group, mats.structure, [110, 0.35, 0.75], [17, 22.45, -96.6], { cast: false });
-  addBox(group, mats.structure, [146, 0.3, 0.75], [145, 19.05, -98.2], { cast: false });
+  addBox(group, mats.structure, [WEST_W, 0.35, 0.75], [WEST_CX, WEST_ROOF + 0.05, -96.6], { cast: false });
+  addBox(group, mats.structure, [EAST_W, 0.3, 0.75], [EAST_CX, 19.05, -98.2], { cast: false });
 
   // 西侧半剖外墙（高 12.6m）：为 2F 拣选与 1F 接驳视角提供围合，同时不遮挡总览俯瞰
   const westFacadeMat = mats.wall.clone();
@@ -263,7 +270,7 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
   // 西侧高窗
   const winTex = makeWindowTexture();
   const winMat = new THREE.MeshBasicMaterial({ map: winTex, toneMapped: false, fog: true });
-  const westWindows = [-28, -16, -4, 8, 20, 32, 44, 56, 67];
+  const westWindows = [-28, -16, -4, 8, 20, 32, 44, 56, 68, 80, 92, 104, 116];
   for (const x of westWindows) {
     addBox(group, mats.structureDark, [6.2, 5.4, 0.16], [x, 17.1, -96.28], { cast: false, receive: false });
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(5.7, 4.8), winMat);
@@ -276,7 +283,7 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
     for (const dy of [-1.6, 0, 1.6]) addBox(group, mats.structureDark, [5.8, 0.09, 0.1], [x, 17.15 + dy, -96.12], { cast: false, receive: false });
   }
   // 东侧高窗
-  for (const x of [88, 104, 120, 136, 152, 168, 184, 200, 211]) {
+  for (const x of [132, 148, 164, 180, 196, 211]) {
     addBox(group, mats.structureDark, [6.4, 5.2, 0.16], [x, 15.7, -97.9], { cast: false, receive: false });
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 4.6), winMat);
     pane.position.set(x, 15.75, -97.8);
@@ -301,17 +308,17 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
     if (near) hazardBands.push({ p: [x, 1.25, z], s: [0.6, 0.55, 0.66] });
   }
   // 西大厅：后墙 + 西侧 + 东侧分界
-  for (let x = -36; x <= 72; x += 12) addColumn(x, -96.0, 22.4);
+  for (let x = -36; x <= westHall.x1; x += 12) addColumn(x, -96.0, WEST_ROOF);
   // 西侧边柱由半剖外墙承担，主视角不再放置遮挡画面的独立高柱
-  for (let z = -72; z <= 72; z += 24) addColumn(72, z, 22.4, z > 40);
+  for (let z = -72; z <= 72; z += 24) addColumn(westHall.x1, z, WEST_ROOF, z > 40);
   // 夹层支撑柱（利用西侧边柱与东侧短柱，避免在拣选/AGV 主通道中央立柱）
   for (const z of [-72]) addColumn(4.6, z, 12.4, false);
   // 东大厅
-  for (let x = 72; x <= 216; x += 12) addColumn(x, -98.0, 19.0);
+  for (let x = eastHall.x0; x <= 216; x += 12) addColumn(x, -98.0, 19.0);
   for (let z = -72; z <= 72; z += 24) addColumn(216, z, 19.0, true);
   // 东侧后道车间采用大跨度夹层：仅保留后墙与东侧山墙柱，不在机械臂作业区中央立柱
-  addColumn(112, -94, 19.0);
-  addColumn(114, 74, 19.0);
+  addColumn(eastHall.x0 + 2, -94, 19.0);
+  addColumn(eastHall.x0 + 2, 74, 19.0);
   addColumn(214, 74, 19.0, true);
   addInstancedBoxes(group, mats.structure, colBoxes, { name: 'structure-columns' });
   addInstancedBoxes(group, mats.structureMid, flangeBoxes, { name: 'column-flanges' });
@@ -381,41 +388,41 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
 
   /* ---------------- 屋面桁架（剖切展示，仅保留结构逻辑） ---------------- */
   const truss: BoxSpec[] = [];
-  const trussX = [0, 14, 28, 42, 56, 70];
+  const trussX = [0, 16, 32, 48, 64, 80, 96, 112, 124];
   for (const x of trussX) {
     // 上弦 / 下弦
-    truss.push({ p: [x, 22.32, -9], s: [0.18, 0.2, 174] });
-    truss.push({ p: [x, 21.32, -9], s: [0.18, 0.18, 174] });
+    truss.push({ p: [x, WEST_ROOF - 0.18, -9], s: [0.18, 0.2, 174] });
+    truss.push({ p: [x, WEST_ROOF - 1.18, -9], s: [0.18, 0.18, 174] });
     for (let z = -94; z <= 76; z += 8) {
-      truss.push({ p: [x, 21.82, z], s: [0.11, 0.98, 0.12] });
+      truss.push({ p: [x, WEST_ROOF - 0.68, z], s: [0.11, 0.98, 0.12] });
       const ang = (z / 8) % 2 === 0 ? Math.PI / 4 : -Math.PI / 4;
-      truss.push({ p: [x, 21.83, z + 4], s: [0.085, 5.7, 0.085], rx: ang });
+      truss.push({ p: [x, WEST_ROOF - 0.67, z + 4], s: [0.085, 5.7, 0.085], rx: ang });
     }
   }
   // 纵向檩条
   for (const z of [-94, -70, -46, -22, 2, 26, 50, 74]) {
-    truss.push({ p: [35, 22.46, z], s: [72, 0.13, 0.13] });
+    truss.push({ p: [WEST_CX, WEST_ROOF + 0.06, z], s: [WEST_W - 4, 0.13, 0.13] });
   }
   addInstancedBoxes(group, mats.structure, truss, { cast: false, receive: false, name: 'roof-truss' });
 
   // 消防主管（红色）
   for (const z of [-84, -60, -36, -12, 12, 36, 60]) {
-    addCylinder(group, mats.safetyRed, 0.075, 70, [35, 21.05, z], 'x', { cast: false, receive: false });
+    addCylinder(group, mats.safetyRed, 0.075, WEST_W - 6, [WEST_CX, WEST_ROOF - 1.45, z], 'x', { cast: false, receive: false });
   }
 
   /* ---------------- 东侧后道车间屋面（仅 3F 码垛区；从室内机位可见天窗与桁架） ---------------- */
   {
     // 屋面板
-    addBox(group, mats.structureDark, [106.5, 0.28, 176.5], [165.2, 19.3, -10], { cast: false, receive: false });
-    addBox(group, mats.structure, [106.5, 0.16, 0.55], [165.2, 19.22, 78], { cast: false, receive: false });
+    addBox(group, mats.structureDark, [EAST_W, 0.28, 176.5], [EAST_CX, 19.3, -10], { cast: false, receive: false });
+    addBox(group, mats.structure, [EAST_W, 0.16, 0.55], [EAST_CX, 19.22, 78], { cast: false, receive: false });
     // 屋面下弦桁架
     const eastTruss: BoxSpec[] = [];
     for (const z of [-72, -36, 0, 36, 72]) {
-      eastTruss.push({ p: [165, 18.42, z], s: [104, 0.16, 0.16] });
-      eastTruss.push({ p: [165, 18.95, z], s: [104, 0.14, 0.14] });
-      for (let x = 114; x <= 216; x += 8) {
+      eastTruss.push({ p: [EAST_CX, 18.42, z], s: [EAST_W - 2, 0.16, 0.16] });
+      eastTruss.push({ p: [EAST_CX, 18.95, z], s: [EAST_W - 2, 0.14, 0.14] });
+      for (let x = eastHall.x0 + 4; x <= 216; x += 8) {
         eastTruss.push({ p: [x, 18.68, z], s: [0.1, 0.55, 0.12] });
-        eastTruss.push({ p: [x + 4, 18.68, z], s: [0.08, 5.65, 0.08], rz: ((x - 114) / 8) % 2 === 0 ? Math.PI / 4 : -Math.PI / 4 });
+        eastTruss.push({ p: [x + 4, 18.68, z], s: [0.08, 5.65, 0.08], rz: ((x - eastHall.x0 - 4) / 8) % 2 === 0 ? Math.PI / 4 : -Math.PI / 4 });
       }
     }
     addInstancedBoxes(group, mats.structureMid, eastTruss, { cast: false, receive: false, name: 'east-roof-truss' });
@@ -477,13 +484,13 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
   const cables: BoxSpec[] = [];
   const westLampPoints: [number, number, number][] = [];
   for (const a of layout.aisles) {
-    for (const x of [18, 46]) {
-      fixtureHousings.push({ p: [x, 20.98, a.centerZ], s: [7.0, 0.15, 0.42] });
-      fixtureStrips.push({ p: [x, 20.89, a.centerZ], s: [6.4, 0.035, 0.26] });
-      cables.push({ p: [x - 2.8, 21.45, a.centerZ], s: [0.025, 0.8, 0.025] });
-      cables.push({ p: [x + 2.8, 21.45, a.centerZ], s: [0.025, 0.8, 0.025] });
+    for (const x of [18, 46, 74, 102]) {
+      fixtureHousings.push({ p: [x, WEST_ROOF - 3.5, a.centerZ], s: [7.0, 0.15, 0.42] });
+      fixtureStrips.push({ p: [x, WEST_ROOF - 3.59, a.centerZ], s: [6.4, 0.035, 0.26] });
+      cables.push({ p: [x - 2.8, WEST_ROOF - 3.03, a.centerZ], s: [0.025, 0.8, 0.025] });
+      cables.push({ p: [x + 2.8, WEST_ROOF - 3.03, a.centerZ], s: [0.025, 0.8, 0.025] });
     }
-    westLampPoints.push([18, 20.4, a.centerZ], [46, 20.4, a.centerZ]);
+    westLampPoints.push([18, WEST_ROOF - 4.05, a.centerZ], [46, WEST_ROOF - 4.05, a.centerZ], [74, WEST_ROOF - 4.05, a.centerZ], [102, WEST_ROOF - 4.05, a.centerZ]);
   }
   // 东厅工位灯
   const eastLampPoints: [number, number, number][] = [];
@@ -501,7 +508,7 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
   addInstancedBoxes(group, mats.structureDark, cables, { cast: false, receive: false, name: 'fixture-cables' });
 
   // 实际点光源：控制数量与强度，避免性能崩坏
-  const pickLampIdx = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
+  const pickLampIdx = Array.from({ length: Math.min(12, Math.ceil(westLampPoints.length / 4)) }, (_, i) => i * 4);
   for (const i of pickLampIdx) {
     const [x, y, z] = westLampPoints[i];
     const l = new THREE.PointLight('#FFD8A8', 140, 30, 1.7);

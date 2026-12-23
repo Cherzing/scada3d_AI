@@ -66,14 +66,14 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(boot.metrics.alarms.active, 0);
   // 站点指标与三维布局总量一致；running/active 由模拟器驱动并约束在合理区间
   const siteMetrics = boot.metrics.site;
-  assert.equal(siteMetrics.positionsTotal, 21600);
+  assert.equal(siteMetrics.positionsTotal, 42336);
   assert.equal(siteMetrics.craneTotal, 12);
   assert.equal(siteMetrics.agvTotal, 146);
   assert.equal(siteMetrics.armTotal, 8);
   assert.equal(siteMetrics.conveyorTotal, 740);
   assert.ok(siteMetrics.palletsStored >= 13000 && siteMetrics.palletsStored <= 14500, `pallets=${siteMetrics.palletsStored}`);
-  assert.equal(siteMetrics.occupancyPct, Math.round((siteMetrics.palletsStored / 21600) * 1000) / 10);
-  assert.ok(siteMetrics.occupancyPct >= 62 && siteMetrics.occupancyPct <= 66, `occupancy=${siteMetrics.occupancyPct}`);
+  assert.equal(siteMetrics.occupancyPct, Math.round((siteMetrics.palletsStored / 42336) * 1000) / 10);
+  assert.ok(siteMetrics.occupancyPct >= 30 && siteMetrics.occupancyPct <= 35, `occupancy=${siteMetrics.occupancyPct}`);
   assert.ok(siteMetrics.craneRunning >= 8 && siteMetrics.craneRunning <= 11, `craneRunning=${siteMetrics.craneRunning}`);
   assert.ok(siteMetrics.armWorking >= 6 && siteMetrics.armWorking <= 8, `armWorking=${siteMetrics.armWorking}`);
   assert.ok(siteMetrics.agvActive >= 12 && siteMetrics.agvActive <= 24, `agvActive=${siteMetrics.agvActive}`);
@@ -144,7 +144,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
 
   // GET /api/metrics：与 bootstrap/WS metrics 同源
   const metrics = unwrap(await api(ctx, 'GET', '/api/metrics'));
-  assert.equal(metrics.site.positionsTotal, 21600);
+  assert.equal(metrics.site.positionsTotal, 42336);
   assert.equal(metrics.site.agvTotal, 146);
   assert.equal(metrics.site.conveyorTotal, 740);
   assert.equal(typeof metrics.alarms.active, 'number');

@@ -57,7 +57,7 @@ test('WS 首连：hello+snapshot → alarm / ack / clear / metrics / ping / resy
   const metrics = await probe.waitFor((m) => m.type === 'metrics', 0, 3000);
   assert.equal(metrics.metrics === undefined, true);
   assert.equal(typeof metrics.alarms.active, 'number');
-  assert.equal(metrics.site.positionsTotal, 21600);
+  assert.equal(metrics.site.positionsTotal, 42336);
   assert.equal(metrics.link.mode, 'simulator');
   assert.equal(metrics.link.wsClients, 1);
 
@@ -94,7 +94,7 @@ test('WS 首连：hello+snapshot → alarm / ack / clear / metrics / ping / resy
     3000,
   );
   assert.ok(metricsAfterClear.seq > clearedMsg.seq);
-  assert.equal(metricsAfterClear.site.positionsTotal, 21600);
+  assert.equal(metricsAfterClear.site.positionsTotal, 42336);
   assert.equal(metricsAfterClear.link.wsClients, 1);
 
   // 客户端 ping → pong（echo，不占 seq）
