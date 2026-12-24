@@ -1,0 +1,392 @@
+{
+  "amber": [
+    {
+      "line": 275,
+      "selector": ".mini-spinner",
+      "text": "border-top-color: var(--amber);"
+    },
+    {
+      "line": 446,
+      "selector": ".brand__phase",
+      "text": "color: var(--amber);"
+    },
+    {
+      "line": 447,
+      "selector": ".brand__phase",
+      "text": "background: var(--amber-soft);"
+    },
+    {
+      "line": 516,
+      "selector": ".topnav__item.is-active svg",
+      "text": "color: var(--amber);"
+    },
+    {
+      "line": 531,
+      "selector": ".topnav__badge",
+      "text": "background: var(--amber);"
+    },
+    {
+      "line": 706,
+      "selector": ".floor-row.is-active::before",
+      "text": "background: var(--amber);"
+    },
+    {
+      "line": 724,
+      "selector": ".floor-row--all .floor-row__code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 758,
+      "selector": ".floor-row.is-active .floor-row__tail svg",
+      "text": "color: var(--amber);"
+    },
+    {
+      "line": 979,
+      "selector": ".fleet-bar span",
+      "text": "background: linear-gradient(90deg, rgba(240, 161, 60, 0.36), var(--amber));"
+    },
+    {
+      "line": 1027,
+      "selector": ".link-strip__icon",
+      "text": "color: var(--amber);"
+    },
+    {
+      "line": 1213,
+      "selector": ".all-link:hover",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 1515,
+      "selector": ".alarm-row:hover .alarm-row__side svg",
+      "text": "color: var(--amber);"
+    },
+    {
+      "line": 1648,
+      "selector": ".device-hero__icon",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 1673,
+      "selector": ".device-id-row code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 1859,
+      "selector": ".mini-stat--amber .mini-stat__value",
+      "text": ".mini-stat--amber .mini-stat__value { color: var(--amber-hi); }"
+    },
+    {
+      "line": 1907,
+      "selector": ".range-bar__fill",
+      "text": "background: linear-gradient(90deg, rgba(240, 161, 60, 0.35), var(--amber));"
+    },
+    {
+      "line": 1981,
+      "selector": ".arm-cycle__center svg",
+      "text": ".arm-cycle__center svg { color: var(--amber); }"
+    },
+    {
+      "line": 2123,
+      "selector": ".focus-chip__dot",
+      "text": "background: var(--amber);"
+    },
+    {
+      "line": 2131,
+      "selector": ".focus-chip button",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 2416,
+      "selector": ".toast--info .toast__icon",
+      "text": ".toast--info .toast__icon { color: var(--amber-hi); background: rgba(240, 161, 60, 0.11); }"
+    },
+    {
+      "line": 2459,
+      "selector": ".toast--info .toast__life",
+      "text": ".toast--info .toast__life { background: var(--amber); }"
+    },
+    {
+      "line": 2512,
+      "selector": ".overlay-head__icon",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 2914,
+      "selector": ".registry-summary__copy code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 2967,
+      "selector": ".data-row:hover .row-arrow",
+      "text": ".data-row:hover .row-arrow { color: var(--amber-hi); }"
+    },
+    {
+      "line": 3064,
+      "selector": ".compare-pill--new .compare-tag",
+      "text": ".compare-pill--new .compare-tag { color: #26190a; background: var(--amber); }"
+    },
+    {
+      "line": 3065,
+      "selector": ".compare-pill--new small",
+      "text": ".compare-pill--new small { color: var(--amber-hi); }"
+    },
+    {
+      "line": 3149,
+      "selector": ".flow-node--amber::before",
+      "text": ".flow-node--amber::before { background: linear-gradient(90deg, transparent, var(--amber), transparent); }"
+    },
+    {
+      "line": 3169,
+      "selector": ".flow-node--amber .flow-node__icon",
+      "text": ".flow-node--amber .flow-node__icon { color: var(--amber-hi); }"
+    },
+    {
+      "line": 3216,
+      "selector": ".flow-arrow span",
+      "text": "background: var(--amber);"
+    },
+    {
+      "line": 3259,
+      "selector": ".guarantee-no",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3295,
+      "selector": ".config-row code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3324,
+      "selector": ".link-note svg",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3334,
+      "selector": ".link-note code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3486,
+      "selector": ".demo-scenario:hover > svg",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3512,
+      "selector": ".demo-action > svg",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3549,
+      "selector": ".demo-pop__foot svg",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3656,
+      "selector": ".boot-kicker",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3662,
+      "selector": ".boot-kicker::before",
+      "text": "background: var(--amber);"
+    },
+    {
+      "line": 3738,
+      "selector": ".boot-status__dot",
+      "text": "background: var(--amber);"
+    },
+    {
+      "line": 3756,
+      "selector": ".boot-retry",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3793,
+      "selector": ".boot-step.is-active .boot-step__no",
+      "text": ".boot-step.is-active .boot-step__no { color: var(--amber-hi); }"
+    }
+  ],
+  "amber-hi": [
+    {
+      "line": 724,
+      "selector": ".floor-row--all .floor-row__code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 1213,
+      "selector": ".all-link:hover",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 1648,
+      "selector": ".device-hero__icon",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 1673,
+      "selector": ".device-id-row code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 1859,
+      "selector": ".mini-stat--amber .mini-stat__value",
+      "text": ".mini-stat--amber .mini-stat__value { color: var(--amber-hi); }"
+    },
+    {
+      "line": 2131,
+      "selector": ".focus-chip button",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 2416,
+      "selector": ".toast--info .toast__icon",
+      "text": ".toast--info .toast__icon { color: var(--amber-hi); background: rgba(240, 161, 60, 0.11); }"
+    },
+    {
+      "line": 2512,
+      "selector": ".overlay-head__icon",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 2914,
+      "selector": ".registry-summary__copy code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 2967,
+      "selector": ".data-row:hover .row-arrow",
+      "text": ".data-row:hover .row-arrow { color: var(--amber-hi); }"
+    },
+    {
+      "line": 3065,
+      "selector": ".compare-pill--new small",
+      "text": ".compare-pill--new small { color: var(--amber-hi); }"
+    },
+    {
+      "line": 3169,
+      "selector": ".flow-node--amber .flow-node__icon",
+      "text": ".flow-node--amber .flow-node__icon { color: var(--amber-hi); }"
+    },
+    {
+      "line": 3259,
+      "selector": ".guarantee-no",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3295,
+      "selector": ".config-row code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3324,
+      "selector": ".link-note svg",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3334,
+      "selector": ".link-note code",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3486,
+      "selector": ".demo-scenario:hover > svg",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3512,
+      "selector": ".demo-action > svg",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3549,
+      "selector": ".demo-pop__foot svg",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3656,
+      "selector": ".boot-kicker",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3756,
+      "selector": ".boot-retry",
+      "text": "color: var(--amber-hi);"
+    },
+    {
+      "line": 3793,
+      "selector": ".boot-step.is-active .boot-step__no",
+      "text": ".boot-step.is-active .boot-step__no { color: var(--amber-hi); }"
+    }
+  ],
+  "amber-soft": [
+    {
+      "line": 447,
+      "selector": ".brand__phase",
+      "text": "background: var(--amber-soft);"
+    }
+  ],
+  "focus": [
+    {
+      "line": 4031,
+      "selector": ":where(button, a, input, select, textarea, [tabindex]):focus-visible",
+      "text": "outline: 2px solid var(--focus-color);"
+    }
+  ],
+  "warning": [
+    {
+      "line": 225,
+      "selector": ".tiny-dot.is-warn",
+      "text": "background: var(--warning);"
+    },
+    {
+      "line": 1049,
+      "selector": ".link-strip.is-warn .link-strip__ping",
+      "text": "background: var(--warning);"
+    },
+    {
+      "line": 1192,
+      "selector": ".alarm-total.is-warning .alarm-total__dot",
+      "text": "background: var(--warning);"
+    },
+    {
+      "line": 1256,
+      "selector": ".spotlight--warning::before",
+      "text": "background: var(--warning);"
+    },
+    {
+      "line": 1450,
+      "selector": ".alarm-row__bar",
+      "text": "background: var(--warning);"
+    },
+    {
+      "line": 1454,
+      "selector": ".alarm-row--warning .alarm-row__bar",
+      "text": ".alarm-row--warning .alarm-row__bar { background: var(--warning); }"
+    },
+    {
+      "line": 2226,
+      "selector": ".alarm-pin--warning .alarm-pin__dot",
+      "text": ".alarm-pin--warning .alarm-pin__dot { background: var(--warning); box-shadow: 0 0 0 3px rgba(255, 182, 72, 0.24), 0 0 16px rgba(255, 182, 72, 0.85); }"
+    },
+    {
+      "line": 2240,
+      "selector": ".alarm-pin--warning::before",
+      "text": ".alarm-pin--warning::before { border-color: var(--warning); }"
+    },
+    {
+      "line": 2761,
+      "selector": ".data-row.is-active[class*='warning'] td:first-child",
+      "text": ".data-row.is-active[class*='warning'] td:first-child { box-shadow: inset 2px 0 0 var(--warning); }"
+    },
+    {
+      "line": 2841,
+      "selector": ".status-dot--warning",
+      "text": ".status-dot--warning { background: var(--warning); }"
+    },
+    {
+      "line": 3009,
+      "selector": ".link-state.is-warn .link-state__dot",
+      "text": ".link-state.is-warn .link-state__dot { background: var(--warning); box-shadow: 0 0 0 4px rgba(255, 182, 72, 0.13); }"
+    }
+  ]
+}

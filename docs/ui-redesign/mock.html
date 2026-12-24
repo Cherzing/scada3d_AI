@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>layout-mock</title>
+<style>
+  :root{
+    --font-ui:'Manrope','Noto Sans SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif;
+    --font-cn:'Noto Sans SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif;
+    --font-display:'Barlow Condensed','Noto Sans SC',sans-serif;
+    --font-mono:'JetBrains Mono','Cascadia Code',Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#000}
+  /* 真机截图是 1530 CSS 视口、devicePixelRatio≈1.248，这里用 zoom 复原同一物理尺寸 */
+  body{font-family:var(--font-ui);-webkit-font-smoothing:antialiased;zoom:1.2484;margin:0}
+
+  /* ============ 共用：场景板 ============ */
+  .mock{
+    position:relative;width:1530px;height:829px;overflow:hidden;
+    background:#080a0c;isolation:isolate;
+  }
+  .plate{position:absolute;inset:0;overflow:hidden}
+  .plate__sky{position:absolute;inset:0;background:
+     radial-gradient(125% 105% at 50% 8%, #3b4956 0%, #202a34 42%, #0d1216 100%)}
+  /* 地面：整体压到底，只在画面下缘留一点反光，避免出现"亮楔形"假象 */
+  .plate__floor{position:absolute;left:-6%;right:-6%;bottom:-18%;height:58%;
+     background:radial-gradient(90% 120% at 50% 100%,rgba(126,124,117,.55),rgba(60,60,57,.18) 62%,transparent 78%);
+     transform:perspective(900px) rotateX(62deg);transform-origin:50% 100%;filter:blur(18px)}
+  .plate__grid{position:absolute;left:-20%;right:-20%;bottom:-12%;height:70%;
+     background-image:linear-gradient(rgba(255,255,255,.16) 1px,transparent 1px),
+                      linear-gradient(90deg,rgba(255,255,255,.14) 1px,transparent 1px);
+     background-size:96px 96px;
+     transform:perspective(900px) rotateX(58deg);transform-origin:50% 100%;opacity:.3}
+  .rack{position:absolute;bottom:31%;background:linear-gradient(180deg,#1d4a78,#123255 65%,#0b2138);
+     border-left:1px solid rgba(120,180,240,.20);border-right:1px solid rgba(0,0,0,.5)}
+  .rack i{position:absolute;left:0;right:0;height:5px;background:rgba(226,160,74,.72)}
+  .rack b{position:absolute;left:0;right:0;height:3px;background:rgba(140,190,240,.18)}
+  .plate__vignette{position:absolute;inset:0;box-shadow:inset 0 0 260px rgba(0,0,0,.7)}
+
+  /* ============ 变体 A：现状 ============ */
+  .A{
+    --scrim-l:410px; --scrim-r:480px; --scrim-t:132px;
+    --bar-h:72px; --rail-w:298px; --right-w:374px; --rail-top:84px;
+    --bg:#07090b;
+    --ink:#f1ece3; --ink-2:#bdb8ae; --ink-3:#8a867e;
+    --amber:#f0a13c; --amber-soft:rgba(240,161,60,.14);
+    --red:#ff5f4c; --green:#6be4b1;
+    --surface-1:linear-gradient(155deg,rgba(21,25,30,.97),rgba(11,14,17,.96));
+    --surface-3:rgba(14,17,21,.94);
+    --line-1:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.12);
+    --card-radius:16px; --card-pad:11px 14px 10px;
+  }
+  /* ============ 变体 B：建议 ============ */
+  .B{
+    --scrim-l:300px; --scrim-r:360px; --scrim-t:88px;
+    --bar-h:64px; --rail-w:264px; --right-w:328px; --rail-top:74px;
+    --bg:#060708;
+    --ink:#edf1f5; --ink-2:#a3aebb; --ink-3:#74808c;
+    --brand:#5ec8e5; --brand-soft:rgba(94,200,229,.12);
+    --amber:#f2a33c; --amber-soft:rgba(242,163,60,.13);
+    --red:#f0523f; --green:#35c68a;
+    --surface-1:#0f1216;
+    --surface-3:#0b0e12;
+    --line-1:rgba(255,255,255,.055); --line-2:rgba(255,255,255,.10);
+    --card-radius:12px; --card-pad:12px 14px 12px;
+  }
+
+  .scrim{position:absolute;inset:0;pointer-events:none}
+  .vignette{position:absolute;inset:0;pointer-events:none}
+
+  /* 顶栏 */
+  .bar{position:absolute;top:0;left:0;right:0;height:var(--bar-h);display:flex;align-items:center;
+       gap:18px;padding:0 22px;z-index:60}
+  .brand{display:flex;align-items:center;gap:11px;flex:none}
+  .mark{width:38px;height:38px;border-radius:9px;flex:none;display:grid;place-items:center;
+        background:linear-gradient(160deg,#23282e,#12161a);border:1px solid var(--line-2);
+        font-family:var(--font-display);font-weight:700;font-size:22px;color:var(--ink)}
+  .mark em{font-style:normal;color:var(--amber)}
+  .bname{display:flex;flex-direction:column;gap:3px}
+  .bname b{font-family:var(--font-display);font-weight:700;font-size:25px;letter-spacing:.11em;line-height:1;color:#f5f1e8}
+  .bname span{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink-3);letter-spacing:.06em}
+  .phase{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--amber);
+         background:var(--amber-soft);border:1px solid rgba(240,161,60,.24);padding:2px 5px;border-radius:4px}
+
+  .nav{display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;
+       border:1px solid rgba(255,255,255,.085);background:rgba(11,14,18,.56)}
+  .nav.centered{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+  .nav.item{display:flex;align-items:center;gap:6px;height:32px;padding:0 13px;border-radius:999px;
+       font-size:12px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+  .nav.item.on{color:var(--ink);background:rgba(255,255,255,.085);box-shadow:inset 0 0 0 1px rgba(255,255,255,.075)}
+  .badge{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 5px;
+         border-radius:8px;font-family:var(--font-mono);font-size:11px;font-weight:600;
+         color:#221706;background:var(--amber)}
+
+  .right{margin-left:auto;display:flex;align-items:center;gap:12px;flex:none}
+  .clock{display:flex;align-items:baseline;gap:8px;padding-right:12px;border-right:1px solid rgba(255,255,255,.085)}
+  .clock b{font-family:var(--font-mono);font-size:16px;font-weight:500;color:var(--ink)}
+  .clock span{font-size:11px;color:var(--ink-3)}
+  .chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;
+        font-size:12px;font-weight:600;white-space:nowrap;border:1px solid var(--line-1)}
+  .chip.live{color:#d5f7e8;border-color:rgba(107,228,177,.2);background:rgba(107,228,177,.065)}
+  .dot{width:5px;height:5px;border-radius:50%;background:#6be4b1;box-shadow:0 0 8px rgba(107,228,177,.9)}
+  .btn-demo{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;
+       font-size:12px;font-weight:600;color:#f7e4c9;border:1px solid rgba(240,161,60,.32);
+       background:linear-gradient(180deg,rgba(240,161,60,.16),rgba(240,161,60,.07))}
+
+  /* 侧栏 */
+  .rail{position:absolute;top:var(--rail-top);left:24px;width:var(--rail-w);z-index:30;display:flex;flex-direction:column;gap:6px}
+  .rail-r{left:auto;right:24px;top:var(--rail-top);width:var(--right-w);gap:0}
+  .card{position:relative;border:1px solid var(--line-1);border-radius:var(--card-radius);
+        background:var(--surface-1);padding:var(--card-pad);
+        box-shadow:0 12px 32px -8px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.05)}
+  .eyebrow-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .eyebrow{font-family:var(--font-cn);font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--ink)}
+  .eyebrow i{font-family:var(--font-mono);font-style:normal;font-size:11px;letter-spacing:.12em;color:var(--ink-3);margin-left:6px}
+  .eyebrow-meta{font-family:var(--font-mono);font-size:11px;color:var(--ink-3);letter-spacing:.06em}
+
+  /* A 楼层行 */
+  .floors{margin-top:9px;display:flex;flex-direction:column;gap:2px}
+  .frow{display:flex;align-items:center;gap:11px;min-height:42px;padding:5px 8px 5px 9px;border-radius:8px;color:var(--ink-2);position:relative}
+  .frow.on{background:linear-gradient(90deg,rgba(240,161,60,.16),rgba(240,161,60,.035));
+           color:var(--ink);box-shadow:inset 0 0 0 1px rgba(240,161,60,.18)}
+  .frow.on::before{content:'';position:absolute;left:0;top:11px;bottom:11px;width:2px;border-radius:2px;
+           background:var(--amber);box-shadow:0 0 10px rgba(240,161,60,.65)}
+  .fcode{width:39px;flex:none;font-family:var(--font-display);font-weight:600;font-size:23px;color:var(--ink)}
+  .fcopy{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+  .fcopy b{font-size:12px;font-weight:600;color:var(--ink)}
+  .fcopy small{font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .acount{min-width:18px;height:18px;border-radius:9px;background:#ff4630;color:#fff;
+          font-family:var(--font-mono);font-size:11px;display:grid;place-items:center;padding:0 5px}
+
+  /* B 楼层 chips */
+  .floorchips{margin-top:11px;display:flex;gap:6px}
+  .fchip{flex:1;height:40px;border-radius:8px;border:1px solid var(--line-1);background:rgba(255,255,255,.02);
+         display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+  .fchip b{font-family:var(--font-display);font-weight:600;font-size:16px;color:var(--ink);line-height:1}
+  .fchip small{font-size:11px;color:var(--ink-3);line-height:1}
+  .fchip.on{background:var(--brand-soft);border-color:rgba(94,200,229,.42);box-shadow:inset 0 0 0 1px rgba(94,200,229,.18)}
+  .fchip.on b{color:#d9f4fb}
+  .fchip.on small{color:#9fd7e6}
+  .fchip.alert{position:relative}
+  .fchip.alert::after{content:'';position:absolute;top:6px;right:6px;width:5px;height:5px;border-radius:50%;background:var(--red)}
+
+  /* 脉搏 */
+  .ops-main{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:10px;padding-bottom:10px;border-bottom:1px solid var(--line-1)}
+  .ops-big{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .ops-num{font-family:var(--font-display);font-weight:600;font-size:44px;line-height:1.02;color:var(--ink)}
+  .ops-label{font-size:11px;color:var(--ink-3);letter-spacing:.05em;white-space:nowrap}
+  .ring{position:relative;flex:none;width:74px;height:74px;display:grid;place-items:center}
+  .ring .pct{font-family:var(--font-display);font-weight:600;font-size:17px;color:var(--ink);line-height:1}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-top:10px;background:var(--line-1);
+         border-radius:8px;overflow:hidden}
+  .cellp{background:var(--bg);padding:7px 9px;display:flex;flex-direction:column;gap:3px}
+  .cellp em{font-style:normal;display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-3)}
+  .cellp b{font-family:var(--font-display);font-weight:600;font-size:21px;color:var(--ink);line-height:1}
+  .cellp b small{margin-left:3px;font-family:var(--font-ui);font-size:11px;font-weight:500;color:var(--ink-3)}
+
+  /* 编队 */
+  .fleet{margin-top:9px;display:flex;flex-direction:column;gap:2px}
+  .fleet-row{display:flex;align-items:center;gap:10px;padding:4px 2px}
+  .ficon{width:26px;height:26px;flex:none;border-radius:7px;display:grid;place-items:center;
+         background:rgba(255,255,255,.04);color:var(--ink-2);font-size:11px}
+  .fmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .fmain-top{display:flex;align-items:baseline;gap:6px}
+  .fmain-top b{font-size:12px;font-weight:600;color:var(--ink)}
+  .fen{font-family:var(--font-mono);font-size:11px;color:var(--ink-3);letter-spacing:.08em}
+  .fbar{height:3px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}
+  .fbar i{display:block;height:100%;border-radius:2px}
+  .fnum{display:flex;align-items:baseline;gap:3px;flex:none}
+  .fnum b{font-family:var(--font-display);font-weight:600;font-size:19px;color:var(--ink);line-height:1}
+  .fnum span{font-size:11px;color:var(--ink-3)}
+  .fn-note{margin-top:8px;font-size:11px;color:var(--ink-3);line-height:1.4}
+
+  /* 右侧告警 */
+  .alarm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .alarm-title{display:flex;align-items:baseline;gap:9px;margin-top:4px}
+  .alarm-title h2{margin:0;font-family:var(--font-cn);font-size:20px;font-weight:700;color:var(--ink);letter-spacing:.01em}
+  .total{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:999px;
+         font-size:11px;font-weight:600;color:#ffd7cf;background:rgba(240,82,63,.12);border:1px solid rgba(240,82,63,.3)}
+  .total u{width:5px;height:5px;border-radius:50%;background:var(--red);text-decoration:none}
+  .alllink{font-size:11px;color:var(--ink-3);display:inline-flex;align-items:center;gap:3px;flex:none;margin-top:6px}
+
+  .spot{margin-top:13px;border-radius:12px;padding:13px;position:relative;overflow:hidden;
+        border:1px solid rgba(255,255,255,.09)}
+  .A .spot{background:radial-gradient(120% 120% at 100% 0%,rgba(255,95,76,.14),transparent 55%),
+     linear-gradient(160deg,rgba(32,26,25,.86),rgba(16,14,15,.82))}
+  .B .spot{background:#141a1f;border-color:rgba(240,82,63,.26)}
+  .B .spot::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:var(--red)}
+  .spot-top{display:flex;align-items:center;gap:9px}
+  .sev{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:6px;
+       font-size:11px;font-weight:700;color:#ffd9d2;background:rgba(240,82,63,.16);border:1px solid rgba(240,82,63,.34)}
+  .code{font-family:var(--font-mono);font-size:12px;color:var(--ink-2);background:rgba(255,255,255,.05);
+        border:1px solid var(--line-1);border-radius:6px;padding:2px 6px}
+  .elapsed{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink-3);white-space:nowrap}
+  .spot h3{margin:9px 0 6px;font-family:var(--font-cn);font-size:21px;font-weight:700;color:var(--ink);letter-spacing:.01em}
+  .spot-dev{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2)}
+  .dtype{font-size:11px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--ink-2)}
+  .spot-dev b{color:var(--ink);font-weight:600;font-size:13px}
+  .spot-dev .loc{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink-3)}
+  .advice{margin:9px 0 0;font-size:12px;line-height:1.55;color:var(--ink-2);
+     display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .spot-meta{margin-top:9px;display:flex;align-items:center;gap:7px;font-size:11px;color:var(--ink-3)}
+  .acts{margin-top:11px;display:flex;gap:7px}
+  .btn{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px;border-radius:8px;font-size:12px;font-weight:600}
+  .btn.primary{color:#1b1308;background:linear-gradient(180deg,#f7b658,#e99a33);box-shadow:0 6px 16px rgba(240,161,60,.25)}
+  .B .btn.primary{color:#04222a;background:linear-gradient(180deg,#7ad9ef,#42b6d4);box-shadow:0 6px 16px rgba(66,182,212,.22)}
+  .btn.ghost{color:var(--ink-2);border:1px solid var(--line-2);background:rgba(255,255,255,.03)}
+
+  .qhead{margin-top:15px;display:flex;align-items:center;justify-content:space-between}
+  .qcount{font-family:var(--font-mono);font-size:11px;color:var(--ink-3)}
+  .qrow{margin-top:6px;display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;
+        background:rgba(255,255,255,.028);border:1px solid var(--line-1);position:relative;overflow:hidden}
+  .qrow::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:rgba(242,163,60,.8)}
+  .qmain{flex:1;min-width:0}
+  .qmain b{font-size:12px;font-weight:600;color:var(--ink)}
+  .qmain span{display:block;font-size:11px;color:var(--ink-3);margin-top:2px}
+  .qside{font-family:var(--font-mono);font-size:11px;color:var(--ink-3);text-align:right;line-height:1.5}
+  .recent{margin-top:12px}
+  .rrow{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:11px;color:var(--ink-3)}
+  .rrow b{font-size:12px;font-weight:600;color:var(--ink-2)}
+  .rrow time{margin-left:auto;font-family:var(--font-mono)}
+  .okc{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;flex:none;
+       background:rgba(53,198,138,.14);color:var(--green);font-size:9px}
+  .afoot{margin-top:12px;padding-top:9px;border-top:1px solid var(--line-1);display:flex;align-items:center;gap:7px;font-size:11px;color:var(--ink-3)}
+
+  /* A：链路条（B 中移除，合并进顶栏） */
+  .linkstrip{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:12px;
+     border:1px solid var(--line-1);background:var(--surface-3)}
+  .lsi{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;
+       background:rgba(107,228,177,.08);color:#8ff0c6;font-size:12px}
+  .lsm b{display:block;font-size:12px;font-weight:600;color:var(--ink-2)}
+  .lsm small{display:block;font-size:11px;color:var(--ink-3);margin-top:1px}
+
+  /* 底部 */
+  .dock-wrap{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:35;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .dock{display:flex;align-items:center;gap:3px;padding:5px 8px 5px 13px;border-radius:999px;height:46px;
+        border:1px solid var(--line-1);background:var(--surface-3);
+        box-shadow:0 10px 28px -6px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05)}
+  .dock .lab{font-family:var(--font-cn);font-size:11px;color:var(--ink-3);margin-right:6px}
+  .dock .lab i{font-family:var(--font-mono);font-style:normal;letter-spacing:.12em;margin-left:3px;color:var(--ink-3)}
+  .ditem{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:999px;
+         font-family:var(--font-cn);font-size:12px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+  .ditem.on{color:#1b1308;background:linear-gradient(180deg,#f7b658,#e99a33);
+     box-shadow:0 6px 16px rgba(240,161,60,.25),inset 0 1px 0 rgba(255,255,255,.35);font-weight:600}
+  .B .ditem.on{color:#04222a;background:linear-gradient(180deg,#7ad9ef,#42b6d4);
+     box-shadow:0 6px 16px rgba(66,182,212,.22),inset 0 1px 0 rgba(255,255,255,.35)}
+  .dsep{width:1px;height:20px;background:rgba(255,255,255,.1);margin:0 5px}
+  .hint{position:absolute;left:28px;bottom:27px;font-size:11px;color:var(--ink-3)}
+  .stats{position:absolute;right:28px;bottom:27px;font-family:var(--font-mono);font-size:11px;color:var(--ink-3)}
+  .stats b{color:var(--ink-2);font-weight:500}
+
+  /* 标注 */
+  /* 量测标注：中性灰，只作对位参考，不参与配色 */
+  .dimv{position:absolute;z-index:96;font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;
+     color:rgba(233,240,247,.82);background:rgba(8,11,14,.82);
+     border:1px solid rgba(255,255,255,.22);border-radius:3px;padding:2px 5px;white-space:nowrap}
+  .guide{position:absolute;z-index:95;width:1px;
+     background:repeating-linear-gradient(to bottom,rgba(255,255,255,.34) 0 5px,transparent 5px 11px)}
+  .guide--h{height:1px;width:auto;
+     background:repeating-linear-gradient(to right,rgba(255,255,255,.34) 0 5px,transparent 5px 11px)}
+  .cap{position:absolute;z-index:97;left:0;right:0;top:0;height:0}
+</style>
+</head>
+<body>
+
+<!-- ================= 变体 A：现状 ================= -->
+<div class="mock A" id="shotA">
+  <div class="plate" id="plateA"></div>
+  <div class="vignette" style="background:radial-gradient(120% 90% at 52% 42%,transparent 42%,rgba(4,6,8,.42) 100%),
+      linear-gradient(to bottom,rgba(7,9,11,.26),transparent 22%,transparent 78%,rgba(7,9,11,.6));
+      box-shadow:inset 0 0 220px rgba(0,0,0,.55)"></div>
+  <div class="scrim" style="background:linear-gradient(to right,rgba(6,8,10,.86),rgba(6,8,10,.5) 44%,transparent)"></div>
+  <div class="scrim" style="left:auto;right:0;width:var(--scrim-r);background:linear-gradient(to left,rgba(6,8,10,.88),rgba(6,8,10,.52) 42%,transparent)"></div>
+
+  <div class="bar">
+    <div class="brand">
+      <div class="mark">H<em>/</em></div>
+      <div class="bname"><b>HENGAN</b><span>恒安纸业 <i style="width:14px;height:1px;background:rgba(255,255,255,.18);display:inline-block"></i> 纸品智能立体库 <span class="phase">重庆三期</span></span></div>
+    </div>
+    <div class="nav centered">
+      <div class="nav item">运行总览</div><div class="nav item on">立体库区</div>
+      <div class="nav item">告警中心 <span class="badge">3</span></div>
+      <div class="nav item">设备台账</div><div class="nav item">数据链路</div>
+    </div>
+    <div class="right">
+      <div class="clock"><b>15:04:14</b><span>12.24 周四</span></div>
+      <div class="chip live"><span class="dot"></span>实时链路<span style="opacity:.55;font-family:var(--font-mono);font-size:11px">WS·PUSH</span></div>
+      <div class="btn-demo">▶ 演练 ⌄</div>
+    </div>
+  </div>
+
+  <div class="rail">
+    <div class="card">
+      <div class="eyebrow-row"><span class="eyebrow">空间视图<i>SPACE</i></span><span class="eyebrow-meta">3 LEVELS · 12 AISLES</span></div>
+      <div class="floors">
+        <div class="frow"><span class="fcode">ALL</span><span class="fcopy"><b>全楼剖视</b><small>1F—3F · 0 / +6 / +12 m</small></span><span class="acount">3</span></div>
+        <div class="frow on"><span class="fcode">1F</span><span class="fcopy"><b>出库与缓存层</b><small>56 AGV · 282 输送段</small></span><span class="acount">1</span></div>
+        <div class="frow"><span class="fcode">2F</span><span class="fcopy"><b>拣选与缠膜层</b><small>33 AGV · 273 输送段</small></span><span class="acount">1</span></div>
+        <div class="frow"><span class="fcode">3F</span><span class="fcopy"><b>入库与码垛层</b><small>57 AGV · 185 输送段 · 8 码垛设备</small></span><span class="acount">1</span></div>
+      </div>
+      <div class="fn-note">统计基于已接入 12 台样本 · 场景 146 AGV / 740 段</div>
+    </div>
+    <div class="card">
+      <div class="eyebrow-row"><span class="eyebrow">库区脉搏<i>OPERATIONS</i></span><span class="eyebrow-meta">● 实时</span></div>
+      <div class="ops-main">
+        <div class="ops-big"><span class="ops-num">13,751</span><span class="ops-label">在库托盘 / PALLETS IN STOCK</span><span class="ops-label">规划货位 42,336 · 12 巷道 × 4 排 · 9 层</span></div>
+        <div class="ring">
+          <svg width="74" height="74" viewBox="0 0 74 74">
+            <defs><linearGradient id="rg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD08A"/><stop offset="1" stop-color="#E99631"/></linearGradient></defs>
+            <circle cx="37" cy="37" r="26" stroke="rgba(255,255,255,.09)" stroke-width="4.5" fill="none"/>
+            <circle cx="37" cy="37" r="26" stroke="url(#rg1)" stroke-width="4.5" fill="none" stroke-linecap="round"
+              stroke-dasharray="163.4" stroke-dashoffset="110.3" transform="rotate(-90 37 37)"/>
+          </svg>
+          <span class="pct" style="position:absolute">32.5%</span>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="cellp"><em>↓ 今日入库</em><b>1,289<small>托</small></b></div>
+        <div class="cellp"><em>↑ 今日出库</em><b>1,121<small>托</small></b></div>
+        <div class="cellp"><em>⑂ 小时吞吐</em><b>93<small>托/h</small></b></div>
+        <div class="cellp"><em>⛨ 无告警时长</em><b>0s</b></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="eyebrow-row"><span class="eyebrow">设备编队<i>FLEET</i></span><span class="eyebrow-meta">LIVE STATUS</span></div>
+      <div class="fleet">
+        <div class="fleet-row"><span class="ficon">▦</span><div class="fmain"><div class="fmain-top"><b>堆垛机</b><span class="fen">STACKERS</span></div><div class="fbar"><i style="width:66%;background:linear-gradient(90deg,rgba(240,161,60,.36),#f0a13c)"></i></div></div><span class="fnum"><b>8</b><span>/ 12 台</span></span></div>
+        <div class="fleet-row"><span class="ficon">▤</span><div class="fmain"><div class="fmain-top"><b>AGV 编队</b><span class="fen">FLEET</span></div><div class="fbar"><i style="width:7%;background:linear-gradient(90deg,rgba(240,161,60,.36),#f0a13c)"></i></div></div><span class="fnum"><b>19</b><span>/ 146 台</span></span></div>
+        <div class="fleet-row"><span class="ficon">▣</span><div class="fmain"><div class="fmain-top"><b>码垛设备</b><span class="fen">PALLETIZING</span></div><div class="fbar"><i style="width:24%;background:linear-gradient(90deg,rgba(240,161,60,.36),#f0a13c)"></i></div></div><span class="fnum"><b>8</b><span>/ 8 台</span></span></div>
+        <div class="fleet-row"><span class="ficon">⌁</span><div class="fmain"><div class="fmain-top"><b>输送线</b><span class="fen">CONVEYORS</span></div><div class="fbar"><i style="width:85%;background:linear-gradient(90deg,rgba(240,161,60,.36),#f0a13c)"></i></div></div><span class="fnum"><b>632</b><span>/ 740 段</span></span></div>
+      </div>
+    </div>
+    <div class="fn-note" style="margin:2px 4px 0;color:#5d5850">≤840px 高度下 .link-strip 与 .rail-footnote 被 CSS 隐藏（数据链路入口仅剩顶栏）</div>
+  </div>
+
+  <div class="rail rail-r">
+    <div class="card" style="padding:17px 17px 13px">
+      <div class="alarm-head">
+        <div><div class="eyebrow">实时事件<i>LIVE EVENTS</i></div>
+          <div class="alarm-title"><h2>告警与异常</h2><span class="total"><u></u>3 条活跃</span></div></div>
+        <span class="alllink">全部记录 ›</span>
+      </div>
+      <div class="spot">
+        <div class="spot-top"><span class="sev">◉ 紧急</span><span class="code">G1000</span><span class="elapsed">◷ 已持续 4 秒</span></div>
+        <h3>急停触发</h3>
+        <div class="spot-dev"><span class="dtype">AGV</span><b>12112</b><span class="loc">◉ C 区 · 成品入库 · 3F</span></div>
+        <p class="advice">1、请检查机器人的所有急停按钮是否被按下，顺时针旋转急停按钮来检查；2、如果有急停按钮被按下，请将被按下的急停按钮拉起；3、请按一下复位按钮，机器人将恢复正常。</p>
+        <div class="spot-meta">触发 15:04:11 · 来源 演练数据源</div>
+        <div class="acts"><button class="btn primary">◉ 定位设备</button><button class="btn ghost">✓ 确认</button><button class="btn ghost">↺ 复位</button></div>
+      </div>
+      <div class="qhead"><span class="eyebrow">待处理队列<i>QUEUE</i></span><span class="qcount">02</span></div>
+      <div class="qrow"><div class="qmain"><b>3 号堆垛机</b><span>短叉出叉超时 · A 区 · 03 巷道 · 1F</span></div><div class="qside">14 秒<br>↗</div></div>
+      <div class="qrow"><div class="qmain"><b>411 LINK-001</b><span>边缘采集心跳丢失 · B 区 · 2F</span></div><div class="qside">38 秒<br>↗</div></div>
+      <div class="recent">
+        <div class="eyebrow">最近恢复<i>RESOLVED</i></div>
+        <div class="rrow"><span class="okc">✓</span><b>5 号传统码垛机</b>纸箱来料堵塞<time>15:03:50</time></div>
+        <div class="rrow"><span class="okc">✓</span><b>3F 辅助车间 1 号缠膜机</b>膜卷断膜<time>15:03:26</time></div>
+        <div class="rrow"><span class="okc">✓</span><b>2F 拣选线 B</b>输送机堵包<time>15:03:17</time></div>
+      </div>
+      <div class="afoot">● WebSocket 实时推送 │ 前端零轮询 · 增量推送 <span style="margin-left:auto">⛨ 巡检正常</span></div>
+    </div>
+  </div>
+
+  <div class="dock-wrap" style="bottom:13px">
+    <div class="dock" style="height:42px;padding:3px 7px 3px 11px">
+      <span class="lab">视角 <i>VIEW</i></span>
+      <div class="ditem" style="height:31px">▤ 全景总览</div><div class="ditem" style="height:31px">▥ 立体库区</div>
+      <div class="ditem" style="height:31px">▦ 2F 拣选</div><div class="ditem" style="height:31px">▧ 3F 码垛</div>
+      <div class="ditem on" style="height:31px">▣ 1F 接驳</div>
+      <div class="dsep"></div>
+      <div class="ditem" style="height:31px;color:var(--ink-3)">◈ 巡航</div><div class="ditem" style="height:31px;color:var(--ink-3)">↺</div>
+    </div>
+  </div>
+  <div class="hint" style="bottom:17px">⊙ 拖拽旋转 · 滚轮缩放 · 右键平移 · 单击选中 · 双击聚焦放大</div>
+  <div class="stats" style="bottom:17px">12 FPS │ DC 265 │ TRI 10.38M │ WEBGL2 · ACES · GLB PBR</div>
+
+  <!-- 现状标注：被遮罩后的可用视野 -->
+  <!-- 1530 css px 视口 -> 1910 抓图，缩放 1.248 -->
+  <div class="guide" style="left:322px;top:0;height:829px"></div>
+  <div class="guide" style="left:1132px;top:0;height:829px"></div>
+  <div class="guide--h guide" style="left:322px;top:750px;width:810px;height:1px"></div>
+  <div class="dimv" style="left:727px;top:756px;transform:translateX(-50%)">无遮挡 810 px / 1530 = 52.9%</div>
+</div>
+
+<!-- ================= 变体 B：建议 ================= -->
+<div class="mock B" id="shotB">
+  <div class="plate" id="plateB"></div>
+  <div class="vignette" style="background:radial-gradient(130% 100% at 50% 46%,transparent 55%,rgba(4,6,8,.32) 100%);
+      linear-gradient(to bottom,rgba(6,8,10,.18),transparent 18%,transparent 82%,rgba(6,8,10,.42))"></div>
+  <div class="scrim" style="width:var(--scrim-l);background:linear-gradient(to right,rgba(6,8,10,.78),rgba(6,8,10,.38) 46%,transparent)"></div>
+  <div class="scrim" style="left:auto;right:0;width:var(--scrim-r);background:linear-gradient(to left,rgba(6,8,10,.8),rgba(6,8,10,.4) 44%,transparent)"></div>
+  <div class="scrim" style="left:0;right:0;height:var(--scrim-t);background:linear-gradient(to bottom,rgba(6,8,10,.9),rgba(6,8,10,.45) 60%,transparent)"></div>
+
+  <div class="bar">
+    <div class="brand">
+      <div class="mark" style="width:32px;height:32px;font-size:19px">H<em>/</em></div>
+      <div class="bname">
+        <b style="font-size:20px">HENGAN</b>
+        <span style="font-size:11px">恒安纸业 · 纸品智能立体库 <span class="phase" style="font-size:10px">重庆三期</span></span>
+      </div>
+    </div>
+    <div class="nav">
+      <div class="nav item">运行总览</div><div class="nav item on">立体库区</div>
+      <div class="nav item">告警中心 <span class="badge">3</span></div>
+      <div class="nav item">设备台账</div><div class="nav item">数据链路</div>
+    </div>
+    <div class="right">
+      <div class="clock" style="padding-right:10px"><b style="font-size:15px">15:04:14</b><span>12.24 周四</span></div>
+      <div class="chip live" style="height:28px"><span class="dot"></span>实时</div>
+      <div class="btn-demo" style="height:30px">▶ 演练 ⌄</div>
+    </div>
+  </div>
+
+  <div class="rail" style="left:16px;gap:8px">
+    <div class="card">
+      <div class="eyebrow-row"><span class="eyebrow">空间视图<i>SPACE</i></span><span class="eyebrow-meta">3F · 12 AISLE</span></div>
+      <div class="floorchips">
+        <div class="fchip on alert"><b>ALL</b><small>剖视</small></div>
+        <div class="fchip alert"><b>1F</b><small>出库</small></div>
+        <div class="fchip alert"><b>2F</b><small>拣选</small></div>
+        <div class="fchip"><b>3F</b><small>码垛</small></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="eyebrow-row"><span class="eyebrow">库区脉搏<i>OPS</i></span><span class="eyebrow-meta">● 实时</span></div>
+      <div class="ops-main">
+        <div class="ops-big"><span class="ops-num" style="font-size:40px">13,751</span><span class="ops-label">在库托盘 / IN STOCK</span></div>
+        <div class="ring">
+          <svg width="66" height="66" viewBox="0 0 74 74">
+            <defs><linearGradient id="rg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fe6f7"/><stop offset="1" stop-color="#3fb6d6"/></linearGradient></defs>
+            <circle cx="37" cy="37" r="26" stroke="rgba(255,255,255,.09)" stroke-width="4.5" fill="none"/>
+            <circle cx="37" cy="37" r="26" stroke="url(#rg2)" stroke-width="4.5" fill="none" stroke-linecap="round"
+              stroke-dasharray="163.4" stroke-dashoffset="110.3" transform="rotate(-90 37 37)"/>
+          </svg>
+          <span class="pct" style="position:absolute;font-size:15px">32.5%</span>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="cellp" style="background:#0b0e11"><em>↓ 入库</em><b>1,289<small>托</small></b></div>
+        <div class="cellp" style="background:#0b0e11"><em>↑ 出库</em><b>1,121<small>托</small></b></div>
+        <div class="cellp" style="background:#0b0e11"><em>⑂ 吞吐</em><b>93<small>托/h</small></b></div>
+        <div class="cellp" style="background:#0b0e11"><em>⛨ 无告警</em><b>0s</b></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="eyebrow-row"><span class="eyebrow">设备编队<i>FLEET</i></span><span class="eyebrow-meta">LIVE</span></div>
+      <div class="fleet">
+        <div class="fleet-row"><span class="ficon">▦</span><div class="fmain"><div class="fmain-top"><b>堆垛机</b><span class="fen">STACKERS</span></div><div class="fbar"><i style="width:66%;background:#5ec8e5"></i></div></div><span class="fnum"><b>8</b><span>/12</span></span></div>
+        <div class="fleet-row"><span class="ficon">▤</span><div class="fmain"><div class="fmain-top"><b>AGV 编队</b><span class="fen">FLEET</span></div><div class="fbar"><i style="width:13%;background:#5ec8e5"></i></div></div><span class="fnum"><b>19</b><span>/146</span></span></div>
+        <div class="fleet-row"><span class="ficon">▣</span><div class="fmain"><div class="fmain-top"><b>码垛设备</b><span class="fen">PALLETIZING</span></div><div class="fbar"><i style="width:100%;background:#5ec8e5"></i></div></div><span class="fnum"><b>8</b><span>/8</span></span></div>
+        <div class="fleet-row"><span class="ficon">⌁</span><div class="fmain"><div class="fmain-top"><b>输送线</b><span class="fen">CONVEYORS</span></div><div class="fbar"><i style="width:85%;background:#5ec8e5"></i></div></div><span class="fnum"><b>632</b><span>/740</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rail rail-r" style="right:16px">
+    <div class="card" style="padding:15px 15px 13px">
+      <div class="alarm-head">
+        <div><div class="eyebrow">实时事件<i>LIVE</i></div>
+          <div class="alarm-title"><h2 style="font-size:18px">告警与异常</h2><span class="total"><u></u>3</span></div></div>
+        <span class="alllink">全部记录 ›</span>
+      </div>
+      <div class="spot">
+        <div class="spot-top"><span class="sev">◉ 紧急</span><span class="code">G1000</span><span class="elapsed">◷ 4 秒</span></div>
+        <h3 style="font-size:19px">急停触发</h3>
+        <div class="spot-dev"><span class="dtype">AGV</span><b>12112</b><span class="loc">C 区 · 3F</span></div>
+        <p class="advice">急停按钮被按下。请依次检查机器人急停开关 → 拉起被按下的按钮 → 按复位键恢复运行。</p>
+        <div class="spot-meta">15:04:11 · 演练数据源</div>
+        <div class="acts"><button class="btn primary">◉ 定位设备</button><button class="btn ghost">✓ 确认</button><button class="btn ghost">↺ 复位</button></div>
+      </div>
+      <div class="qhead"><span class="eyebrow">待处理<i>QUEUE</i></span><span class="qcount">02</span></div>
+      <div class="qrow"><div class="qmain"><b>3 号堆垛机</b><span>短叉出叉超时 · A-03 · 1F</span></div><div class="qside">14 秒<br>↗</div></div>
+      <div class="qrow"><div class="qmain"><b>411 LINK-001</b><span>边缘采集心跳丢失 · B 区 · 2F</span></div><div class="qside">38 秒<br>↗</div></div>
+      <div class="recent">
+        <div class="eyebrow" style="font-size:11px">最近恢复<i>RESOLVED</i></div>
+        <div class="rrow"><span class="okc">✓</span><b>5 号码垛机</b>· 纸箱堵塞<time>15:03:50</time></div>
+        <div class="rrow"><span class="okc">✓</span><b>3F 缠膜机 1#</b>· 膜卷断膜<time>15:03:26</time></div>
+      </div>
+      <div class="afoot"><span class="dot"></span>实时推送 · 零轮询<span style="margin-left:auto">⛨ 巡检正常</span></div>
+    </div>
+  </div>
+
+  <div class="dock-wrap" style="bottom:14px">
+    <div class="dock" style="height:40px;padding:3px 7px 3px 11px">
+      <span class="lab">视角</span>
+      <div class="ditem" style="height:30px;padding:0 9px">▤ 全景</div><div class="ditem" style="height:30px;padding:0 9px">▥ 库区</div>
+      <div class="ditem" style="height:30px;padding:0 9px">▦ 2F</div><div class="ditem" style="height:30px;padding:0 9px">▧ 3F</div>
+      <div class="ditem on" style="height:30px;padding:0 9px">▣ 1F</div>
+      <div class="dsep" style="height:16px"></div>
+      <div class="ditem" style="height:30px;padding:0 8px;color:var(--ink-3)">◈</div><div class="ditem" style="height:30px;padding:0 8px;color:var(--ink-3)">↺</div>
+    </div>
+  </div>
+  <div class="hint" style="left:16px;bottom:16px;font-size:11px">⊙ 拖拽旋转 · 滚轮缩放 · 右键平移</div>
+  <div class="stats" style="right:16px;bottom:16px">12 FPS │ 10.38M TRI │ WEBGL2</div>
+
+  <div class="guide" style="left:280px;top:0;height:829px"></div>
+  <div class="guide" style="left:1186px;top:0;height:829px"></div>
+  <div class="guide--h guide" style="left:280px;top:750px;width:906px;height:1px"></div>
+  <div class="dimv" style="left:733px;top:756px;transform:translateX(-50%)">无遮挡 906 px / 1530 = 59.2%</div>
+</div>
+
+<script>
+  function buildPlate(id){
+    const root = document.getElementById(id);
+    const racks = [
+      {l:37,w:26,t:7,h:44},{l:41,w:10,t:9,h:50},{l:53,w:26,t:8,h:48},{l:60,w:11,t:10,h:54},
+      {l:72,w:26,t:7,h:46},{l:79,w:11,t:9,h:52},{l:91,w:26,t:8,h:49},{l:98,w:10,t:10,h:55},
+      {l:110,w:24,t:7,h:45},{l:117,w:11,t:9,h:51},{l:22,w:13,t:12,h:58},{l:0,w:16,t:8,h:40}
+    ];
+    let html = '<div class="plate__sky"></div><div class="plate__floor"></div><div class="plate__grid"></div>';
+    for (const r of racks){
+      html += `<div class="rack" style="left:${r.l}%;width:${r.w}%;top:${r.t}%;height:${r.h}%">`;
+      const rows = 9;
+      for(let i=1;i<rows;i++){ html += `<i style="top:${(i/rows)*100}%"></i>`; }
+      for(let i=0;i<5;i++){ html += `<b style="top:${(i/5)*100+4}%"></b>`; }
+      html += '</div>';
+    }
+    // 地面输送线 / AGV 色块
+    html += '<div style="position:absolute;left:36%;bottom:9%;width:26%;height:5%;background:linear-gradient(90deg,#123a5e,#1d5f8c);border:1px solid rgba(120,180,240,.25)"></div>';
+    html += '<div style="position:absolute;left:41%;bottom:20%;width:15%;height:4.6%;background:linear-gradient(90deg,#123a5e,#1d5f8c);border:1px solid rgba(120,180,240,.25)"></div>';
+    html += '<div style="position:absolute;left:31%;bottom:6%;width:4%;height:2.4%;background:#2a628f"></div>';
+    html += '<div style="position:absolute;left:63%;bottom:11%;width:5%;height:2.6%;background:#2a628f"></div>';
+    html += '<div class="plate__vignette"></div>';
+    root.innerHTML = html;
+  }
+  buildPlate('plateA'); buildPlate('plateB');
+</script>
+</body>
+</html>

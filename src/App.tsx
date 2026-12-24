@@ -124,18 +124,16 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <div className="scene-stage" ref={stageRef} />
-      <div className="stage-vignette" aria-hidden="true" />
-      <div className="stage-scrim stage-scrim--left" aria-hidden="true" />
-      <div className="stage-scrim stage-scrim--right" aria-hidden="true" />
-      <div className="stage-scrim stage-scrim--top" aria-hidden="true" />
+      {/* 框架式布局：顶栏/左栏/画布/右栏/底栏 全部在网格流内，
+          画布是内嵌视口，不再有 scrim / vignette / 悬浮 dock 叠在 3D 上。 */}
+      <div className="app-frame">
+        <TopBar />
+        <LeftRail />
+        <div className="scene-stage" ref={stageRef} />
+        {selectedDeviceId ? <DevicePanel /> : <AlarmPanel />}
+        <BottomDock left={<CornerHint />} right={<BottomStats />} />
+      </div>
 
-      <TopBar />
-      <LeftRail />
-      {selectedDeviceId ? <DevicePanel /> : <AlarmPanel />}
-      <BottomDock />
-      <CornerHint />
-      <BottomStats />
       <HoverTip />
       <Toasts />
 

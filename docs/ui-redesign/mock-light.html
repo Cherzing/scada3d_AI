@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>light-proposal</title>
+<style>
+  /* ============================================================
+     亮色改版示意稿 · 1530×829 CSS @ zoom 1.2484
+     两版对照：L1 亮壳+深色视口（低风险）/ L2 亮壳+日光视口（彻底）
+     3D 区为 CSS 色块示意，只验证亮度与遮挡面积，不代表模型细节。
+     ============================================================ */
+  :root{
+    --font-ui:'Manrope','Noto Sans SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif;
+    --font-cn:'Noto Sans SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif;
+    --font-display:'Barlow Condensed','Noto Sans SC',sans-serif;
+    --font-mono:'JetBrains Mono','Cascadia Code',Consolas,monospace;
+
+    --shell:#F1F4F8;
+    --surface-1:#FFFFFF;
+    --surface-2:#F7F9FC;
+    --surface-3:#E8EDF3;
+    --line-1:#E4E9F0;
+    --line-2:#CFD8E3;
+    --ink:#0F172A;
+    --ink-2:#475569;
+    --ink-3:#5A6675;
+    --accent:#0F766E;
+    --accent-ink:#0B5A54;
+    --accent-tint:#E6F4F1;
+    --accent-line:#B7DFD8;
+    --crit:#B91C1C;  --crit-bg:#FEF2F2;  --crit-line:#FBD5D5;
+    --warn:#B45309;  --warn-bg:#FFFBEB;  --warn-line:#FCE7B2;
+    --ok:#047857;    --ok-bg:#ECFDF5;    --ok-line:#BBE9D6;
+    --info:#1D4ED8;  --info-bg:#EFF6FF;  --info-line:#CFE0FB;
+    --brand:#D97706; --brand-bg:#FFF7E6; --brand-line:#F3D9A6;
+
+    --top-h:56px; --bot-h:40px;
+    --rail-l:264px; --rail-r:340px;
+    --radius:12px; --radius-s:8px;
+    --shadow-card:0 1px 2px rgba(15,23,42,.04), 0 8px 24px -14px rgba(15,23,42,.18);
+    --shadow-canvas:0 2px 6px rgba(15,23,42,.06), 0 18px 40px -20px rgba(15,23,42,.28);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#dfe4ea}
+  body{font-family:var(--font-ui);-webkit-font-smoothing:antialiased;zoom:1.2484;
+       font-variant-numeric:tabular-nums;color:var(--ink);padding:0 0 26px}
+  .frame{position:relative;width:1530px;margin:0 auto}
+  .frame + .frame{margin-top:34px}
+  .frame__cap{display:flex;align-items:center;gap:10px;padding:10px 2px 8px;
+       font-family:var(--font-mono);font-size:12px;color:#334155;letter-spacing:.02em}
+  .frame__cap b{font-family:var(--font-cn);font-size:14px;font-weight:700;color:#0F172A}
+  .frame__cap em{font-style:normal;color:#64748B}
+  .frame__cap s{width:2px;height:2px;border-radius:50%;background:#94A3B8;text-decoration:none}
+
+  .app{width:1530px;height:829px;display:grid;
+       grid-template-rows:var(--top-h) 1fr var(--bot-h);
+       grid-template-columns:var(--rail-l) 1fr var(--rail-r);
+       background:var(--shell);overflow:hidden}
+
+  /* ============================ 顶栏 ============================ */
+  .top{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 16px;
+       background:var(--surface-1);border-bottom:1px solid var(--line-1)}
+  .brand{display:flex;align-items:center;gap:10px;flex:none}
+  .mark{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;flex:none;
+        background:linear-gradient(160deg,#22303F,#0E1720);
+        font-family:var(--font-display);font-weight:700;font-size:19px;color:#F8FAFC;line-height:1}
+  .mark em{font-style:normal;color:#F5B94F}
+  .bname{display:flex;align-items:center;gap:8px;line-height:1}
+  .bname b{font-family:var(--font-display);font-weight:700;font-size:21px;letter-spacing:.10em;color:var(--ink)}
+  .bname u{display:flex;flex-direction:column;gap:2px;text-decoration:none;line-height:1.15}
+  .bname u span{font-size:10.5px;color:var(--ink-3);letter-spacing:.04em}
+  .phase{font-size:10.5px;font-weight:700;letter-spacing:.05em;color:#334155;
+         background:var(--surface-2);border:1px solid var(--line-2);
+         padding:2px 6px;border-radius:5px;margin-left:2px}
+
+  .nav{display:flex;align-items:center;gap:2px;margin-left:10px}
+  .nav a{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;
+         border-radius:8px;font-size:13px;font-weight:500;color:var(--ink-2);text-decoration:none;white-space:nowrap}
+  .nav a.on{color:var(--accent-ink);background:var(--accent-tint);font-weight:600;
+            box-shadow:inset 0 0 0 1px var(--accent-line)}
+  .nav a .ic{width:14px;height:14px;border-radius:3px;background:currentColor;opacity:.5}
+  .nav a.on .ic{opacity:.85}
+  .badge{min-width:17px;height:17px;padding:0 5px;border-radius:9px;display:inline-flex;
+         align-items:center;justify-content:center;font-family:var(--font-mono);
+         font-size:10.5px;font-weight:700;color:#fff;background:var(--crit)}
+  .right{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none}
+  .clock{display:flex;align-items:baseline;gap:7px;padding-right:12px;border-right:1px solid var(--line-1)}
+  .clock b{font-family:var(--font-mono);font-size:15px;font-weight:600;color:var(--ink)}
+  .clock span{font-size:11px;color:var(--ink-3)}
+  .chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;
+        font-size:12px;font-weight:600;white-space:nowrap;
+        border:1px solid var(--ok-line);background:var(--ok-bg);color:var(--ok)}
+  .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+  .chip .sub{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;opacity:.65}
+  .btn-primary{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;
+        border-radius:7px;font-size:12px;font-weight:600;color:#fff;background:#334155;border:0}
+  .btn-primary .tri{width:0;height:0;border-left:7px solid currentColor;
+        border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
+
+  /* ============================ 左栏 ============================ */
+  .rail-l{background:var(--shell);border-right:1px solid var(--line-1);
+          padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+  .card{background:var(--surface-1);border:1px solid var(--line-1);border-radius:var(--radius);
+        box-shadow:var(--shadow-card);padding:10px 12px 11px}
+  .cap{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .cap b{font-family:var(--font-cn);font-size:12px;font-weight:600;color:var(--ink);letter-spacing:.03em}
+  .cap span{font-family:var(--font-mono);font-size:10px;color:var(--ink-3);letter-spacing:.08em}
+
+  .floors{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .fl{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+      padding:6px 8px 7px;border-radius:var(--radius-s);border:1px solid var(--line-1);
+      background:var(--surface-2)}
+  .fl b{font-family:var(--font-display);font-weight:700;font-size:15px;letter-spacing:.04em;color:var(--ink-2);line-height:1}
+  .fl span{font-size:10px;color:var(--ink-3);line-height:1.2;white-space:nowrap}
+  .fl.on{border-color:var(--accent-line);background:var(--accent-tint)}
+  .fl.on b{color:var(--accent-ink)}
+  .fl.on span{color:var(--accent-ink);opacity:.85}
+  .fl .n{position:absolute;top:-5px;right:-4px;min-width:15px;height:15px;padding:0 4px;
+         border-radius:8px;display:grid;place-items:center;font-family:var(--font-mono);
+         font-size:10px;font-weight:700;color:#fff;background:var(--crit);
+         border:1.5px solid var(--surface-1)}
+
+  .pulse{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:2px}
+  .big b{display:block;font-family:var(--font-mono);font-size:30px;font-weight:600;
+         letter-spacing:-.01em;line-height:1.05;color:var(--ink)}
+  .big span{display:block;font-size:10px;color:var(--ink-3);margin-top:3px;letter-spacing:.02em}
+  .ring{position:relative;width:56px;height:56px;flex:none}
+  .ring svg{transform:rotate(-90deg);display:block}
+  .ring .t{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .ring .t b{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--accent-ink);line-height:1}
+  .ring .t i{font-style:normal;font-size:9px;color:var(--ink-3);display:block;margin-top:1px}
+  .grid4{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-top:10px;
+         background:var(--line-1);border-radius:var(--radius-s);overflow:hidden}
+  .cell{background:var(--surface-1);padding:7px 9px 8px}
+  .cell u{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--ink-3);text-decoration:none}
+  .cell u i{width:9px;height:9px;border-radius:2px;background:var(--ink-3);opacity:.45}
+  .cell b{display:block;font-family:var(--font-mono);font-size:17px;font-weight:600;color:var(--ink);margin-top:3px;line-height:1.1}
+  .cell b small{font-family:var(--font-ui);font-size:10px;font-weight:500;color:var(--ink-3);margin-left:2px}
+
+  .fleet{display:flex;flex-direction:column;gap:9px;margin-top:2px}
+  .fr{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:8px}
+  .fi{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;
+      background:var(--surface-3);color:var(--ink-2);font-size:10px;font-weight:700}
+  .fm b{display:flex;align-items:baseline;gap:6px;font-size:12px;font-weight:600;color:var(--ink);line-height:1.2}
+  .fm b i{font-style:normal;font-family:var(--font-mono);font-size:9px;font-weight:500;
+          color:var(--ink-3);letter-spacing:.08em}
+  .bar{height:4px;border-radius:2px;background:var(--surface-3);margin-top:5px;overflow:hidden}
+  .bar span{display:block;height:100%;border-radius:2px;background:var(--accent)}
+  .fn{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--ink);text-align:right;white-space:nowrap}
+  .fn em{font-style:normal;font-size:10px;font-weight:500;color:var(--ink-3)}
+
+  .link{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--radius-s);
+        border:1px solid var(--ok-line);background:var(--ok-bg)}
+  .link i{width:16px;height:16px;border-radius:50%;background:var(--ok);opacity:.16;flex:none;position:relative}
+  .link i::after{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--ok)}
+  .link div{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .link b{font-size:11px;font-weight:600;color:#065F46;line-height:1.2}
+  .link span{font-family:var(--font-mono);font-size:9.5px;color:#047857;opacity:.85;
+             white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .footnote{margin-top:auto;display:flex;align-items:center;gap:5px;font-size:10px;color:var(--ink-3);padding:0 2px}
+  .footnote i{width:5px;height:5px;border-radius:50%;background:var(--ok);flex:none}
+
+  /* ============================ 画布 ============================ */
+  .stage{position:relative;padding:8px;background:var(--shell);overflow:hidden}
+  .canvas{position:relative;width:100%;height:100%;border-radius:var(--radius);overflow:hidden;
+          box-shadow:var(--shadow-canvas);border:1px solid rgba(15,23,42,.10);background:#0b0f13}
+  .v-dark .canvas{background:#0b0f13}
+  .v-light .canvas{background:#E4EAF1}
+  .sky{position:absolute;inset:0}
+  .v-dark .sky{background:radial-gradient(120% 100% at 50% 4%,#33414f 0%,#1c252e 44%,#0b1015 100%)}
+  .v-light .sky{background:linear-gradient(180deg,#F7FAFD 0%,#E6EDF4 52%,#D8E1EA 100%)}
+  .floor{position:absolute;left:-8%;right:-8%;bottom:-10%;height:46%;
+      transform:perspective(900px) rotateX(64deg);transform-origin:50% 100%}
+  .v-dark .floor{background:radial-gradient(85% 120% at 50% 100%,rgba(158,155,144,.5),rgba(74,74,70,.14) 62%,transparent 80%);filter:blur(12px)}
+  .v-light .floor{background:radial-gradient(85% 120% at 50% 100%,rgba(196,201,206,.95),rgba(214,220,226,.5) 60%,transparent 82%);filter:blur(10px)}
+  .rack{position:absolute;border-radius:1px 1px 0 0}
+  .v-dark .rack{background:linear-gradient(180deg,#1f4d7c,#143458 66%,#0c2438);
+        border-left:1px solid rgba(120,180,240,.16);border-right:1px solid rgba(0,0,0,.45)}
+  .v-light .rack{background:linear-gradient(180deg,#4E7FAC,#2E5C86 62%,#1F4668);
+        border-left:1px solid rgba(255,255,255,.22);border-right:1px solid rgba(11,32,52,.28)}
+  .rack i{position:absolute;left:0;right:0;height:4px}
+  .v-dark .rack i{background:rgba(226,160,74,.62)}
+  .v-light .rack i{background:rgba(232,160,74,.92)}
+  .rack b{position:absolute;left:0;right:0;height:2px}
+  .v-dark .rack b{background:rgba(140,190,240,.14)}
+  .v-light .rack b{background:rgba(210,232,250,.34)}
+  .guard{position:absolute;height:5px;border-radius:1px;transform:skewX(-40deg)}
+  .v-dark .guard{background:rgba(233,177,47,.72)}
+  .v-light .guard{background:rgba(214,155,32,.92)}
+  .conv{position:absolute;height:9px;border-radius:2px;transform:skewX(-40deg)}
+  .v-dark .conv{background:linear-gradient(180deg,#1b4a72,#123252)}
+  .v-light .conv{background:linear-gradient(180deg,#2E5C86,#1F4668)}
+  .pin{position:absolute;width:11px;height:11px;border-radius:50%;background:#FF4B35;
+       box-shadow:0 0 0 4px rgba(255,75,53,.22),0 0 14px rgba(255,75,53,.55)}
+  .pin::after{content:'';position:absolute;left:5px;top:11px;width:1px;height:22px;
+       background:linear-gradient(to bottom,rgba(255,75,53,.8),transparent)}
+  .pin__tag{position:absolute;left:16px;top:-7px;padding:3px 7px;border-radius:6px;white-space:nowrap;
+       font-size:10.5px;font-weight:600;color:#fff;background:rgba(12,17,22,.86);
+       border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px)}
+  .dim{position:absolute;z-index:9;font-family:var(--font-mono);font-size:9px;color:#fff;
+       background:rgba(15,23,42,.82);padding:2px 6px;border-radius:4px;white-space:nowrap}
+
+  /* ============================ 右栏 ============================ */
+  .rail-r{background:var(--shell);border-left:1px solid var(--line-1);
+          padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+  .head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .head h2{margin:0;font-family:var(--font-cn);font-size:16px;font-weight:650;letter-spacing:.02em;color:var(--ink);line-height:1.2}
+  .head .all{font-size:11px;color:var(--accent);font-weight:600;white-space:nowrap;padding-top:2px}
+  .total{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:5px;
+         font-size:10.5px;font-weight:600;color:var(--crit);background:var(--crit-bg);
+         border:1px solid var(--crit-line);margin-left:7px}
+  .total i{width:5px;height:5px;border-radius:50%;background:currentColor}
+
+  .spot{margin-top:9px;border-radius:10px;border:1px solid var(--crit-line);
+        background:linear-gradient(180deg,#FFF9F8,#FEF2F2);padding:10px 11px 11px;position:relative;overflow:hidden}
+  .spot::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--crit)}
+  .srow{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .sev{display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 6px;border-radius:4px;
+       font-size:10.5px;font-weight:700;color:#fff;background:var(--crit)}
+  .sev i{width:8px;height:8px;border-radius:1px;background:currentColor;opacity:.9}
+  .code{font-family:var(--font-mono);font-size:10.5px;font-weight:600;color:var(--ink-2);
+        background:var(--surface-2);border:1px solid var(--line-1);border-radius:4px;padding:1px 5px}
+  .elapsed{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:var(--ink-3)}
+  .spot h3{margin:0 0 5px;font-family:var(--font-cn);font-size:16px;font-weight:650;color:var(--ink);line-height:1.25}
+  .sdev{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-2);margin-bottom:7px}
+  .sdev b{font-weight:600;color:var(--ink)}
+  .sdev em{font-style:normal;margin-left:auto;color:var(--ink-3);font-size:10.5px}
+  .advice{margin:0;font-size:11.5px;line-height:1.55;color:var(--ink-2);
+          display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .advice b{color:var(--ink);font-weight:600}
+  .smeta{display:flex;align-items:center;gap:7px;margin-top:7px;font-family:var(--font-mono);
+         font-size:10px;color:var(--ink-3)}
+  .smeta s{width:2px;height:2px;border-radius:50%;background:var(--ink-3);opacity:.55;text-decoration:none}
+  .sact{display:flex;gap:6px;margin-top:9px}
+  .sact button{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;
+        border-radius:7px;font-size:11.5px;font-weight:600;border:1px solid var(--line-2);
+        background:var(--surface-1);color:var(--ink-2)}
+  .sact button.pri{background:#334155;border-color:#334155;color:#fff}
+  .sact button i{width:10px;height:10px;border-radius:2px;background:currentColor;opacity:.65}
+
+  .qhead{display:flex;align-items:center;justify-content:space-between;margin:11px 0 6px}
+  .qhead b{font-family:var(--font-cn);font-size:11.5px;font-weight:600;color:var(--ink)}
+  .qhead span{font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--ink-3)}
+  .qrow{display:grid;grid-template-columns:3px 1fr auto;gap:9px;align-items:center;
+        padding:7px 8px 7px 0;border-radius:7px;border-bottom:1px solid var(--line-1)}
+  .qbar{width:3px;height:100%;min-height:32px;border-radius:2px;background:var(--crit)}
+  .qrow.w .qbar{background:var(--warn)}
+  .qrow.i .qbar{background:var(--info)}
+  .qmain{min-width:0}
+  .qtop{display:flex;align-items:center;gap:6px}
+  .qtop b{font-size:11.5px;font-weight:600;color:var(--ink);white-space:nowrap}
+  .qtop .code{font-size:10px}
+  .qlab{display:block;font-size:11px;color:var(--ink-2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qmeta{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--ink-3);margin-top:2px}
+  .qtime{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-3);white-space:nowrap;text-align:right}
+
+  .recent{margin-top:10px;padding-top:9px;border-top:1px solid var(--line-1)}
+  .rrow{display:grid;grid-template-columns:14px 1fr auto;gap:7px;align-items:center;padding:3px 0}
+  .rchk{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;
+        background:var(--ok-bg);color:var(--ok);font-size:9px;font-weight:700}
+  .rmain b{font-size:11px;font-weight:600;color:var(--ink-2)}
+  .rmain span{font-size:10.5px;color:var(--ink-3);margin-left:5px}
+  .rtime{font-family:var(--font-mono);font-size:10px;color:var(--ink-3)}
+
+  .foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--line-1);
+        display:flex;align-items:center;gap:7px;font-size:10px;color:var(--ink-3)}
+  .foot i{width:5px;height:5px;border-radius:50%;background:var(--ok)}
+  .foot .r{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:var(--ink-2)}
+
+  /* ============================ 底栏 ============================ */
+  .bot{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 16px;
+       background:var(--surface-1);border-top:1px solid var(--line-1);font-size:11px;color:var(--ink-3)}
+  .hint{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .hint s{width:2px;height:2px;border-radius:50%;background:var(--ink-3);text-decoration:none;opacity:.55}
+  .views{display:flex;align-items:center;gap:3px;margin:0 auto}
+  .vlabel{font-family:var(--font-cn);font-size:10.5px;color:var(--ink-3);margin-right:5px}
+  .v{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:6px;
+     font-size:11px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+  .v i{width:11px;height:11px;border-radius:2px;background:currentColor;opacity:.45}
+  .v.on{background:var(--accent-tint);color:var(--accent-ink);font-weight:600;
+        box-shadow:inset 0 0 0 1px var(--accent-line)}
+  .v.on i{opacity:.85}
+  .stats{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:10px;
+         color:var(--ink-3);white-space:nowrap}
+  .stats b{color:var(--ink-2);font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ==================== L1：亮壳 + 深色视口 ==================== -->
+<div class="frame v-dark">
+  <div class="frame__cap">
+    <b>L1 · 亮壳 + 深色视口</b>
+    <em>推荐先做</em><s></s>
+    <span>框架式布局 · 画布 926×733 = 53.5% · 无 scrim / 无 vignette / 无浮层遮挡</span>
+  </div>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <div class="mark">H<em>|</em></div>
+        <div class="bname"><b>HENGAN</b><u><span>纸品智能立体库</span><span style="color:#94A3B8">PAPERFLOW TWIN</span></u></div>
+        <span class="phase">重庆三期</span>
+      </div>
+      <nav class="nav">
+        <a class="on"><span class="ic"></span>运行总览</a>
+        <a><span class="ic"></span>立体库区</a>
+        <a><span class="ic"></span>告警中心<span class="badge">2</span></a>
+        <a><span class="ic"></span>设备台账</a>
+        <a><span class="ic"></span>数据链路</a>
+      </nav>
+      <div class="right">
+        <div class="clock"><b>16:17:08</b><span>12.24 周三</span></div>
+        <span class="chip"><span class="dot"></span>实时链路<span class="sub">WS</span></span>
+        <button class="btn-primary"><span class="tri"></span>演练</button>
+      </div>
+    </header>
+
+    <aside class="rail-l">
+      <section class="card">
+        <div class="cap"><b>空间视图</b><span>3 LEVELS · 12 AISLES</span></div>
+        <div class="floors">
+          <div class="fl on"><b>ALL</b><span>剖视</span><span class="n">2</span></div>
+          <div class="fl"><b>1F</b><span>出库缓存</span></div>
+          <div class="fl"><b>2F</b><span>拣选缠膜</span></div>
+          <div class="fl"><b>3F</b><span>入库码垛</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="cap"><b>库区脉搏</b><span style="color:#047857">● 实时</span></div>
+        <div class="pulse">
+          <div class="big"><b>13,823</b><span>在库托盘 / PALLETS</span></div>
+          <div class="ring">
+            <svg width="56" height="56" viewBox="0 0 56 56">
+              <circle cx="28" cy="28" r="22" fill="none" stroke="#E8EDF3" stroke-width="5"/>
+              <circle cx="28" cy="28" r="22" fill="none" stroke="#0F766E" stroke-width="5"
+                      stroke-linecap="round" stroke-dasharray="138.2" stroke-dashoffset="93.1"/>
+            </svg>
+            <div class="t"><b>32.7%</b><i>使用率</i></div>
+          </div>
+        </div>
+        <div class="grid4">
+          <div class="cell"><u><i></i>今日入库</u><b>1,253<small>托</small></b></div>
+          <div class="cell"><u><i></i>今日出库</u><b>1,130<small>托</small></b></div>
+          <div class="cell"><u><i></i>小时吞吐</u><b>94<small>托/h</small></b></div>
+          <div class="cell"><u><i></i>无告警时长</u><b>0<small>s</small></b></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="cap"><b>设备编队</b><span>LIVE STATUS</span></div>
+        <div class="fleet">
+          <div class="fr"><div class="fi">S</div>
+            <div class="fm"><b>堆垛机<i>STACKERS</i></b><div class="bar"><span style="width:67%"></span></div></div>
+            <div class="fn">8<em>/ 12 台</em></div></div>
+          <div class="fr"><div class="fi">A</div>
+            <div class="fm"><b>AGV 编队<i>FLEET</i></b><div class="bar"><span style="width:12.3%"></span></div></div>
+            <div class="fn">18<em>/ 146 台</em></div></div>
+          <div class="fr"><div class="fi">P</div>
+            <div class="fm"><b>码垛设备<i>PALLETIZING</i></b><div class="bar"><span style="width:75%"></span></div></div>
+            <div class="fn">6<em>/ 8 台</em></div></div>
+          <div class="fr"><div class="fi">C</div>
+            <div class="fm"><b>输送线<i>CONVEYORS</i></b><div class="bar"><span style="width:83%"></span></div></div>
+            <div class="fn">614<em>/ 740 段</em></div></div>
+        </div>
+      </section>
+
+      <div class="link">
+        <i></i>
+        <div><b>事件驱动链路 · 实时推送</b><span>seq 41,208 · 去重 0 · at-least-once</span></div>
+      </div>
+      <div class="footnote"><i></i>统计基于已接入 124 台样本 · 场景 146 AGV / 740 段</div>
+    </aside>
+
+    <main class="stage">
+      <div class="canvas">
+        <div class="sky"></div>
+        <div class="floor"></div>
+        <div class="rack" style="left:3%;width:12%;height:44%;bottom:30%"><i style="top:14%"></i><i style="top:36%"></i><i style="top:58%"></i><i style="top:80%"></i></div>
+        <div class="rack" style="left:16.5%;width:12%;height:49%;bottom:30%"><i style="top:12%"></i><i style="top:34%"></i><i style="top:56%"></i><i style="top:78%"></i></div>
+        <div class="rack" style="left:30%;width:12%;height:53%;bottom:30%"><i style="top:11%"></i><i style="top:33%"></i><i style="top:55%"></i><i style="top:77%"></i></div>
+        <div class="rack" style="left:43.5%;width:12%;height:57%;bottom:30%"><i style="top:10%"></i><i style="top:32%"></i><i style="top:54%"></i><i style="top:76%"></i></div>
+        <div class="rack" style="left:57%;width:12%;height:55%;bottom:30%"><i style="top:10%"></i><i style="top:32%"></i><i style="top:54%"></i><i style="top:76%"></i></div>
+        <div class="rack" style="left:70.5%;width:12%;height:50%;bottom:30%"><i style="top:12%"></i><i style="top:34%"></i><i style="top:56%"></i><i style="top:78%"></i></div>
+        <div class="rack" style="left:84%;width:12%;height:45%;bottom:30%"><i style="top:14%"></i><i style="top:36%"></i><i style="top:58%"></i><i style="top:80%"></i></div>
+        <div class="guard" style="left:10%;bottom:19%;width:13%"></div>
+        <div class="guard" style="left:28%;bottom:14%;width:17%"></div>
+        <div class="guard" style="left:56%;bottom:23%;width:11%"></div>
+        <div class="conv" style="left:24%;bottom:11.5%;width:27%"></div>
+        <div class="conv" style="left:60%;bottom:18%;width:23%"></div>
+        <div class="pin" style="left:61%;top:37%"><div class="pin__tag">J2 伺服过流 · 3F 码垛</div></div>
+        <div class="dim" style="left:50%;top:9px;transform:translateX(-50%)">画布 926 × 733 = 53.5% · 零遮挡</div>
+      </div>
+    </main>
+
+    <aside class="rail-r">
+      <section class="card" style="display:flex;flex-direction:column;min-height:0;flex:1">
+        <div class="head">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--ink-3);letter-spacing:.08em">实时事件</div>
+            <div style="display:flex;align-items:center">
+              <h2>告警与异常</h2><span class="total"><i></i>2 条活跃</span>
+            </div>
+          </div>
+          <span class="all">全部记录 ›</span>
+        </div>
+
+        <div class="spot">
+          <div class="srow"><span class="sev"><i></i>紧急</span><span class="code">ARM-202</span>
+            <span class="elapsed">已持续 1 小时 08 分</span></div>
+          <h3>J2 伺服过流</h3>
+          <div class="sdev">机械臂 <b>4 号机械手</b><em>C 区 · 码垛工段 · 3F</em></div>
+          <p class="advice"><b>处置：</b>J2 轴（大臂）伺服过流，检查大臂是否与围栏、托盘干涉，核对负载与制动器释放状态。</p>
+          <div class="smeta"><span>触发 15:08:50</span><s></s><span>来源 演练数据源</span></div>
+          <div class="sact"><button class="pri"><i></i>定位设备</button><button><i></i>确认</button><button><i></i>复位</button></div>
+        </div>
+
+        <div class="qhead"><b>待处理队列</b><span>01</span></div>
+        <div class="qrow"><span class="qbar"></span>
+          <div class="qmain"><div class="qtop"><b>12112</b><span class="code">G1000</span></div>
+            <span class="qlab">急停触发</span>
+            <div class="qmeta"><span>C 区 · 成品入库</span><s>·</s><span>3F · 15:08:44</span></div></div>
+          <span class="qtime">1 小时 08 分</span></div>
+        <div class="qrow w"><span class="qbar"></span>
+          <div class="qmain"><div class="qtop"><b>3 号堆垛机</b><span class="code">20</span></div>
+            <span class="qlab">短叉出叉超时</span>
+            <div class="qmeta"><span>A 区 · 03 巷道</span><s>·</s><span>1F · 15:04:01</span></div></div>
+          <span class="qtime">14 分</span></div>
+
+        <div class="recent">
+          <div class="cap" style="margin-bottom:5px"><b>最近恢复</b><span>RESOLVED</span></div>
+          <div class="rrow"><span class="rchk">✓</span><div class="rmain"><b>411</b><span>边缘采集心跳丢失</span></div><span class="rtime">16:16:18</span></div>
+          <div class="rrow"><span class="rchk">✓</span><div class="rmain"><b>5 号传统码垛机</b><span>纸箱来料堵塞</span></div><span class="rtime">16:15:36</span></div>
+        </div>
+        <div class="foot"><i></i>WebSocket 实时推送 · 零轮询<span class="r">巡检正常</span></div>
+      </section>
+    </aside>
+
+    <footer class="bot">
+      <span class="hint">拖拽旋转<s></s>滚轮缩放<s></s>右键平移<s></s>单击选中</span>
+      <div class="views">
+        <span class="vlabel">视角</span>
+        <span class="v on"><i></i>全景总览</span><span class="v"><i></i>立体库区</span>
+        <span class="v"><i></i>2F 拣选</span><span class="v"><i></i>3F 码垛</span>
+        <span class="v"><i></i>1F 接驳</span><span class="v"><i></i>俯视</span>
+        <span class="v"><i></i>巡航</span><span class="v"><i></i>重置</span>
+      </div>
+      <div class="stats"><span><b>12</b> FPS</span><span>DC <b>265</b></span><span>TRI <b>10.38M</b></span><span>WEBGL2 · ACES</span></div>
+    </footer>
+  </div>
+</div>
+
+<!-- ==================== L2：亮壳 + 日光视口 ==================== -->
+<div class="frame v-light">
+  <div class="frame__cap">
+    <b>L2 · 亮壳 + 日光视口</b>
+    <em>需改场景光照/材质</em><s></s>
+    <span>同一套 UI，仅换 3D 天空/雾/曝光/结构色；画布占比不变</span>
+  </div>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <div class="mark">H<em>|</em></div>
+        <div class="bname"><b>HENGAN</b><u><span>纸品智能立体库</span><span style="color:#94A3B8">PAPERFLOW TWIN</span></u></div>
+        <span class="phase">重庆三期</span>
+      </div>
+      <nav class="nav">
+        <a class="on"><span class="ic"></span>运行总览</a>
+        <a><span class="ic"></span>立体库区</a>
+        <a><span class="ic"></span>告警中心<span class="badge">2</span></a>
+        <a><span class="ic"></span>设备台账</a>
+        <a><span class="ic"></span>数据链路</a>
+      </nav>
+      <div class="right">
+        <div class="clock"><b>16:17:08</b><span>12.24 周三</span></div>
+        <span class="chip"><span class="dot"></span>实时链路<span class="sub">WS</span></span>
+        <button class="btn-primary"><span class="tri"></span>演练</button>
+      </div>
+    </header>
+
+    <aside class="rail-l">
+      <section class="card">
+        <div class="cap"><b>空间视图</b><span>3 LEVELS · 12 AISLES</span></div>
+        <div class="floors">
+          <div class="fl on"><b>ALL</b><span>剖视</span><span class="n">2</span></div>
+          <div class="fl"><b>1F</b><span>出库缓存</span></div>
+          <div class="fl"><b>2F</b><span>拣选缠膜</span></div>
+          <div class="fl"><b>3F</b><span>入库码垛</span></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="cap"><b>库区脉搏</b><span style="color:#047857">● 实时</span></div>
+        <div class="pulse">
+          <div class="big"><b>13,823</b><span>在库托盘 / PALLETS</span></div>
+          <div class="ring">
+            <svg width="56" height="56" viewBox="0 0 56 56">
+              <circle cx="28" cy="28" r="22" fill="none" stroke="#E8EDF3" stroke-width="5"/>
+              <circle cx="28" cy="28" r="22" fill="none" stroke="#0F766E" stroke-width="5"
+                      stroke-linecap="round" stroke-dasharray="138.2" stroke-dashoffset="93.1"/>
+            </svg>
+            <div class="t"><b>32.7%</b><i>使用率</i></div>
+          </div>
+        </div>
+        <div class="grid4">
+          <div class="cell"><u><i></i>今日入库</u><b>1,253<small>托</small></b></div>
+          <div class="cell"><u><i></i>今日出库</u><b>1,130<small>托</small></b></div>
+          <div class="cell"><u><i></i>小时吞吐</u><b>94<small>托/h</small></b></div>
+          <div class="cell"><u><i></i>无告警时长</u><b>0<small>s</small></b></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="cap"><b>设备编队</b><span>LIVE STATUS</span></div>
+        <div class="fleet">
+          <div class="fr"><div class="fi">S</div>
+            <div class="fm"><b>堆垛机<i>STACKERS</i></b><div class="bar"><span style="width:67%"></span></div></div>
+            <div class="fn">8<em>/ 12 台</em></div></div>
+          <div class="fr"><div class="fi">A</div>
+            <div class="fm"><b>AGV 编队<i>FLEET</i></b><div class="bar"><span style="width:12.3%"></span></div></div>
+            <div class="fn">18<em>/ 146 台</em></div></div>
+          <div class="fr"><div class="fi">P</div>
+            <div class="fm"><b>码垛设备<i>PALLETIZING</i></b><div class="bar"><span style="width:75%"></span></div></div>
+            <div class="fn">6<em>/ 8 台</em></div></div>
+          <div class="fr"><div class="fi">C</div>
+            <div class="fm"><b>输送线<i>CONVEYORS</i></b><div class="bar"><span style="width:83%"></span></div></div>
+            <div class="fn">614<em>/ 740 段</em></div></div>
+        </div>
+      </section>
+      <div class="link">
+        <i></i>
+        <div><b>事件驱动链路 · 实时推送</b><span>seq 41,208 · 去重 0 · at-least-once</span></div>
+      </div>
+      <div class="footnote"><i></i>统计基于已接入 124 台样本 · 场景 146 AGV / 740 段</div>
+    </aside>
+
+    <main class="stage">
+      <div class="canvas">
+        <div class="sky"></div>
+        <div class="floor"></div>
+        <div class="rack" style="left:3%;width:12%;height:44%;bottom:30%"><i style="top:14%"></i><i style="top:36%"></i><i style="top:58%"></i><i style="top:80%"></i></div>
+        <div class="rack" style="left:16.5%;width:12%;height:49%;bottom:30%"><i style="top:12%"></i><i style="top:34%"></i><i style="top:56%"></i><i style="top:78%"></i></div>
+        <div class="rack" style="left:30%;width:12%;height:53%;bottom:30%"><i style="top:11%"></i><i style="top:33%"></i><i style="top:55%"></i><i style="top:77%"></i></div>
+        <div class="rack" style="left:43.5%;width:12%;height:57%;bottom:30%"><i style="top:10%"></i><i style="top:32%"></i><i style="top:54%"></i><i style="top:76%"></i></div>
+        <div class="rack" style="left:57%;width:12%;height:55%;bottom:30%"><i style="top:10%"></i><i style="top:32%"></i><i style="top:54%"></i><i style="top:76%"></i></div>
+        <div class="rack" style="left:70.5%;width:12%;height:50%;bottom:30%"><i style="top:12%"></i><i style="top:34%"></i><i style="top:56%"></i><i style="top:78%"></i></div>
+        <div class="rack" style="left:84%;width:12%;height:45%;bottom:30%"><i style="top:14%"></i><i style="top:36%"></i><i style="top:58%"></i><i style="top:80%"></i></div>
+        <div class="guard" style="left:10%;bottom:19%;width:13%"></div>
+        <div class="guard" style="left:28%;bottom:14%;width:17%"></div>
+        <div class="guard" style="left:56%;bottom:23%;width:11%"></div>
+        <div class="conv" style="left:24%;bottom:11.5%;width:27%"></div>
+        <div class="conv" style="left:60%;bottom:18%;width:23%"></div>
+        <div class="pin" style="left:61%;top:37%"><div class="pin__tag">J2 伺服过流 · 3F 码垛</div></div>
+        <div class="dim" style="left:50%;top:9px;transform:translateX(-50%)">画布 926 × 733 = 53.5% · 零遮挡</div>
+      </div>
+    </main>
+
+    <aside class="rail-r">
+      <section class="card" style="display:flex;flex-direction:column;min-height:0;flex:1">
+        <div class="head">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--ink-3);letter-spacing:.08em">实时事件</div>
+            <div style="display:flex;align-items:center">
+              <h2>告警与异常</h2><span class="total"><i></i>2 条活跃</span>
+            </div>
+          </div>
+          <span class="all">全部记录 ›</span>
+        </div>
+        <div class="spot">
+          <div class="srow"><span class="sev"><i></i>紧急</span><span class="code">ARM-202</span>
+            <span class="elapsed">已持续 1 小时 08 分</span></div>
+          <h3>J2 伺服过流</h3>
+          <div class="sdev">机械臂 <b>4 号机械手</b><em>C 区 · 码垛工段 · 3F</em></div>
+          <p class="advice"><b>处置：</b>J2 轴（大臂）伺服过流，检查大臂是否与围栏、托盘干涉，核对负载与制动器释放状态。</p>
+          <div class="smeta"><span>触发 15:08:50</span><s></s><span>来源 演练数据源</span></div>
+          <div class="sact"><button class="pri"><i></i>定位设备</button><button><i></i>确认</button><button><i></i>复位</button></div>
+        </div>
+        <div class="qhead"><b>待处理队列</b><span>01</span></div>
+        <div class="qrow"><span class="qbar"></span>
+          <div class="qmain"><div class="qtop"><b>12112</b><span class="code">G1000</span></div>
+            <span class="qlab">急停触发</span>
+            <div class="qmeta"><span>C 区 · 成品入库</span><s>·</s><span>3F · 15:08:44</span></div></div>
+          <span class="qtime">1 小时 08 分</span></div>
+        <div class="qrow w"><span class="qbar"></span>
+          <div class="qmain"><div class="qtop"><b>3 号堆垛机</b><span class="code">20</span></div>
+            <span class="qlab">短叉出叉超时</span>
+            <div class="qmeta"><span>A 区 · 03 巷道</span><s>·</s><span>1F · 15:04:01</span></div></div>
+          <span class="qtime">14 分</span></div>
+        <div class="recent">
+          <div class="cap" style="margin-bottom:5px"><b>最近恢复</b><span>RESOLVED</span></div>
+          <div class="rrow"><span class="rchk">✓</span><div class="rmain"><b>411</b><span>边缘采集心跳丢失</span></div><span class="rtime">16:16:18</span></div>
+          <div class="rrow"><span class="rchk">✓</span><div class="rmain"><b>5 号传统码垛机</b><span>纸箱来料堵塞</span></div><span class="rtime">16:15:36</span></div>
+        </div>
+        <div class="foot"><i></i>WebSocket 实时推送 · 零轮询<span class="r">巡检正常</span></div>
+      </section>
+    </aside>
+
+    <footer class="bot">
+      <span class="hint">拖拽旋转<s></s>滚轮缩放<s></s>右键平移<s></s>单击选中</span>
+      <div class="views">
+        <span class="vlabel">视角</span>
+        <span class="v on"><i></i>全景总览</span><span class="v"><i></i>立体库区</span>
+        <span class="v"><i></i>2F 拣选</span><span class="v"><i></i>3F 码垛</span>
+        <span class="v"><i></i>1F 接驳</span><span class="v"><i></i>俯视</span>
+        <span class="v"><i></i>巡航</span><span class="v"><i></i>重置</span>
+      </div>
+      <div class="stats"><span><b>12</b> FPS</span><span>DC <b>265</b></span><span>TRI <b>10.38M</b></span><span>WEBGL2 · ACES</span></div>
+    </footer>
+  </div>
+</div>
+
+</body>
+</html>

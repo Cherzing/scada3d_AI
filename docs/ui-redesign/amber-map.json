@@ -1,0 +1,1078 @@
+{
+  "total": 118,
+  "hits": [
+    {
+      "line": 21,
+      "selector": ":root",
+      "text": "--amber: #f0a13c;",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "T token 定义"
+    },
+    {
+      "line": 22,
+      "selector": ":root",
+      "text": "--amber-hi: #ffc46e;",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "T token 定义"
+    },
+    {
+      "line": 23,
+      "selector": ":root",
+      "text": "--amber-soft: rgba(240, 161, 60, 0.14);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "T token 定义"
+    },
+    {
+      "line": 44,
+      "selector": ":root",
+      "text": "--focus-color: rgba(240, 161, 60, 0.9);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "T token 定义"
+    },
+    {
+      "line": 89,
+      "selector": "::selection",
+      "text": "background: rgba(240, 161, 60, 0.35);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 226,
+      "selector": ".tiny-dot.is-warn",
+      "text": "box-shadow: 0 0 0 3px rgba(255, 182, 72, 0.14);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 275,
+      "selector": ".mini-spinner",
+      "text": "border-top-color: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 312,
+      "selector": ".btn--primary",
+      "text": "background: linear-gradient(180deg, #f7b255, #e99a33);",
+      "kind": "hex",
+      "token": "#e99a33",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 313,
+      "selector": ".btn--primary",
+      "text": "color: #1a1207;",
+      "kind": "hex",
+      "token": "#1a1207",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 314,
+      "selector": ".btn--primary",
+      "text": "box-shadow: 0 8px 20px rgba(240, 161, 60, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 356,
+      "selector": ".sev-chip--warning",
+      "text": "background: rgba(255, 176, 66, 0.16);",
+      "kind": "rgba",
+      "token": "rgba(255, 176, 66",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 357,
+      "selector": ".sev-chip--warning",
+      "text": "border: 1px solid rgba(255, 182, 72, 0.28);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 446,
+      "selector": ".brand__phase",
+      "text": "color: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "B 品牌(保留琥珀)"
+    },
+    {
+      "line": 447,
+      "selector": ".brand__phase",
+      "text": "background: var(--amber-soft);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "B 品牌(保留琥珀)"
+    },
+    {
+      "line": 448,
+      "selector": ".brand__phase",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.24);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "B 品牌(保留琥珀)"
+    },
+    {
+      "line": 516,
+      "selector": ".topnav__item.is-active svg",
+      "text": "color: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 530,
+      "selector": ".topnav__badge",
+      "text": "color: #221706;",
+      "kind": "hex",
+      "token": "#221706",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 531,
+      "selector": ".topnav__badge",
+      "text": "background: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 590,
+      "selector": ".link-chip.is-warn",
+      "text": "color: #ffe4be;",
+      "kind": "hex",
+      "token": "#ffe4be",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 591,
+      "selector": ".link-chip.is-warn",
+      "text": "border-color: rgba(255, 182, 72, 0.26);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 592,
+      "selector": ".link-chip.is-warn",
+      "text": "background: rgba(255, 182, 72, 0.08);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 614,
+      "selector": ".demo-btn",
+      "text": "color: #f7e4c9;",
+      "kind": "hex",
+      "token": "#f7e4c9",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 615,
+      "selector": ".demo-btn",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.32);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 616,
+      "selector": ".demo-btn",
+      "text": "background: linear-gradient(180deg, rgba(240, 161, 60, 0.16), rgba(240, 161, 60, 0.07));",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 621,
+      "selector": ".demo-btn.is-open",
+      "text": "color: #1a1207;",
+      "kind": "hex",
+      "token": "#1a1207",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 622,
+      "selector": ".demo-btn.is-open",
+      "text": "background: linear-gradient(180deg, #f8b659, #e99a33);",
+      "kind": "hex",
+      "token": "#f8b659",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 624,
+      "selector": ".demo-btn.is-open",
+      "text": "box-shadow: 0 8px 18px rgba(240, 161, 60, 0.25);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 634,
+      "selector": ".demo-btn.is-open > svg:last-child",
+      "text": "color: #1a1207;",
+      "kind": "hex",
+      "token": "#1a1207",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 694,
+      "selector": ".floor-row.is-active",
+      "text": "background: linear-gradient(90deg, rgba(240, 161, 60, 0.16), rgba(240, 161, 60, 0.035));",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 696,
+      "selector": ".floor-row.is-active",
+      "text": "box-shadow: inset 0 0 0 1px rgba(240, 161, 60, 0.18);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 706,
+      "selector": ".floor-row.is-active::before",
+      "text": "background: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 707,
+      "selector": ".floor-row.is-active::before",
+      "text": "box-shadow: 0 0 10px rgba(240, 161, 60, 0.65);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 724,
+      "selector": ".floor-row--all .floor-row__code",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 758,
+      "selector": ".floor-row.is-active .floor-row__tail svg",
+      "text": "color: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 979,
+      "selector": ".fleet-bar span",
+      "text": "background: linear-gradient(90deg, rgba(240, 161, 60, 0.36), var(--amber));",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "P 进度/度量(→accent)"
+    },
+    {
+      "line": 1027,
+      "selector": ".link-strip__icon",
+      "text": "color: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 1029,
+      "selector": ".link-strip__icon",
+      "text": "background: rgba(240, 161, 60, 0.11);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 1030,
+      "selector": ".link-strip__icon",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.17);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 1188,
+      "selector": ".alarm-total.is-warning",
+      "text": "background: rgba(255, 182, 72, 0.13);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 1189,
+      "selector": ".alarm-total.is-warning",
+      "text": "border: 1px solid rgba(255, 182, 72, 0.24);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 1213,
+      "selector": ".all-link:hover",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 1248,
+      "selector": ".spotlight:focus-visible",
+      "text": "box-shadow: 0 0 0 2px rgba(240, 161, 60, 0.55);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "F 焦点环(→accent)"
+    },
+    {
+      "line": 1252,
+      "selector": ".spotlight--warning",
+      "text": "radial-gradient(120% 120% at 100% 0%, rgba(255, 182, 72, 0.13), transparent 55%),",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 1257,
+      "selector": ".spotlight--warning::before",
+      "text": "box-shadow: 0 0 14px rgba(255, 182, 72, 0.65);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 1515,
+      "selector": ".alarm-row:hover .alarm-row__side svg",
+      "text": "color: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 1646,
+      "selector": ".device-hero__icon",
+      "text": "background: linear-gradient(160deg, rgba(240, 161, 60, 0.2), rgba(240, 161, 60, 0.05));",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 1647,
+      "selector": ".device-hero__icon",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.24);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 1648,
+      "selector": ".device-hero__icon",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 1673,
+      "selector": ".device-id-row code",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 1674,
+      "selector": ".device-id-row code",
+      "text": "background: rgba(240, 161, 60, 0.09);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 1675,
+      "selector": ".device-id-row code",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.16);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 1705,
+      "selector": ".device-status--warning",
+      "text": ".device-status--warning { color: #ffe2b3; background: rgba(255, 182, 72, 0.12); border: 1px solid rgba(255, 182, 72, 0.22); }",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 1723,
+      "selector": ".device-alarm",
+      "text": "border: 1px solid rgba(255, 182, 72, 0.2);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 1724,
+      "selector": ".device-alarm",
+      "text": "background: linear-gradient(160deg, rgba(255, 182, 72, 0.075), rgba(20, 17, 12, 0.4));",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 1859,
+      "selector": ".mini-stat--amber .mini-stat__value",
+      "text": ".mini-stat--amber .mini-stat__value { color: var(--amber-hi); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 1907,
+      "selector": ".range-bar__fill",
+      "text": "background: linear-gradient(90deg, rgba(240, 161, 60, 0.35), var(--amber));",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 1919,
+      "selector": ".range-bar__marker",
+      "text": "box-shadow: 0 0 0 2px rgba(240, 161, 60, 0.45), 0 0 10px rgba(240, 161, 60, 0.55);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 1981,
+      "selector": ".arm-cycle__center svg",
+      "text": ".arm-cycle__center svg { color: var(--amber); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 2089,
+      "selector": ".dock-item.is-active",
+      "text": "color: #1b1308;",
+      "kind": "hex",
+      "token": "#1b1308",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 2090,
+      "selector": ".dock-item.is-active",
+      "text": "background: linear-gradient(180deg, #f7b658, #e99a33);",
+      "kind": "hex",
+      "token": "#f7b658",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 2091,
+      "selector": ".dock-item.is-active",
+      "text": "box-shadow: 0 6px 16px rgba(240, 161, 60, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    },
+    {
+      "line": 2115,
+      "selector": ".focus-chip",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.22);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 2123,
+      "selector": ".focus-chip__dot",
+      "text": "background: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 2124,
+      "selector": ".focus-chip__dot",
+      "text": "box-shadow: 0 0 8px rgba(240, 161, 60, 0.8);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 2131,
+      "selector": ".focus-chip button",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 2226,
+      "selector": ".alarm-pin--warning .alarm-pin__dot",
+      "text": ".alarm-pin--warning .alarm-pin__dot { background: var(--warning); box-shadow: 0 0 0 3px rgba(255, 182, 72, 0.24), 0 0 16px rgba(255, 182, 72, 0.85); }",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 2250,
+      "selector": ".alarm-pin--warning .alarm-pin__stem",
+      "text": ".alarm-pin--warning .alarm-pin__stem { background: linear-gradient(to top, rgba(255, 182, 72, 0.85), rgba(255, 182, 72, 0.05)); }",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 2271,
+      "selector": ".alarm-pin--warning .alarm-pin__card",
+      "text": ".alarm-pin--warning .alarm-pin__card { border-color: rgba(255, 182, 72, 0.4); }",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 2352,
+      "selector": ".hover-tip__state.is-warning",
+      "text": ".hover-tip__state.is-warning { color: #ffe1b1; background: rgba(255, 182, 72, 0.13); }",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 2416,
+      "selector": ".toast--info .toast__icon",
+      "text": ".toast--info .toast__icon { color: var(--amber-hi); background: rgba(240, 161, 60, 0.11); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 2459,
+      "selector": ".toast--info .toast__life",
+      "text": ".toast--info .toast__life { background: var(--amber); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 2512,
+      "selector": ".overlay-head__icon",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 2513,
+      "selector": ".overlay-head__icon",
+      "text": "background: rgba(240, 161, 60, 0.11);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 2514,
+      "selector": ".overlay-head__icon",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.2);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 2675,
+      "selector": ".search-box:focus-within",
+      "text": "border-color: rgba(240, 161, 60, 0.45);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 2709,
+      "selector": ".sev-filter__btn.is-warning.is-active",
+      "text": ".sev-filter__btn.is-warning.is-active { color: #ffe1b0; border-color: rgba(255, 182, 72, 0.24); background: rgba(255, 182, 72, 0.1); }",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 2914,
+      "selector": ".registry-summary__copy code",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 2915,
+      "selector": ".registry-summary__copy code",
+      "text": "background: rgba(240, 161, 60, 0.08);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 2957,
+      "selector": ".inline-status--warning",
+      "text": ".inline-status--warning { color: #ffe0ad; background: rgba(255, 182, 72, 0.09); }",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 2967,
+      "selector": ".data-row:hover .row-arrow",
+      "text": ".data-row:hover .row-arrow { color: var(--amber-hi); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 2993,
+      "selector": ".link-state.is-warn",
+      "text": "border-color: rgba(255, 182, 72, 0.24);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 2994,
+      "selector": ".link-state.is-warn",
+      "text": "background: linear-gradient(100deg, rgba(255, 182, 72, 0.09), rgba(255, 255, 255, 0.018));",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 3009,
+      "selector": ".link-state.is-warn .link-state__dot",
+      "text": ".link-state.is-warn .link-state__dot { background: var(--warning); box-shadow: 0 0 0 4px rgba(255, 182, 72, 0.13); }",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 3063,
+      "selector": ".compare-pill--new",
+      "text": ".compare-pill--new { border-color: rgba(240, 161, 60, 0.18); background: rgba(240, 161, 60, 0.045); }",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3064,
+      "selector": ".compare-pill--new .compare-tag",
+      "text": ".compare-pill--new .compare-tag { color: #26190a; background: var(--amber); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3065,
+      "selector": ".compare-pill--new small",
+      "text": ".compare-pill--new small { color: var(--amber-hi); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 3149,
+      "selector": ".flow-node--amber::before",
+      "text": ".flow-node--amber::before { background: linear-gradient(90deg, transparent, var(--amber), transparent); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3169,
+      "selector": ".flow-node--amber .flow-node__icon",
+      "text": ".flow-node--amber .flow-node__icon { color: var(--amber-hi); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 3216,
+      "selector": ".flow-arrow span",
+      "text": "background: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3259,
+      "selector": ".guarantee-no",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 3260,
+      "selector": ".guarantee-no",
+      "text": "background: rgba(240, 161, 60, 0.09);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3261,
+      "selector": ".guarantee-no",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.16);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3295,
+      "selector": ".config-row code",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 3319,
+      "selector": ".link-note",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.14);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3320,
+      "selector": ".link-note",
+      "text": "background: rgba(240, 161, 60, 0.045);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3324,
+      "selector": ".link-note svg",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 3334,
+      "selector": ".link-note code",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 3335,
+      "selector": ".link-note code",
+      "text": "background: rgba(240, 161, 60, 0.08);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3407,
+      "selector": ".demo-pop__warn",
+      "text": "background: rgba(255, 182, 72, 0.09);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 3408,
+      "selector": ".demo-pop__warn",
+      "text": "border: 1px solid rgba(255, 182, 72, 0.22);",
+      "kind": "warn-amber",
+      "token": "rgba(255, 182, 72",
+      "is_warn": true,
+      "bucket": "W 警告琥珀(语义,保留琥珀但压深)"
+    },
+    {
+      "line": 3444,
+      "selector": ".demo-scenario:hover:not(:disabled)",
+      "text": "border-color: rgba(240, 161, 60, 0.28);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 3445,
+      "selector": ".demo-scenario:hover:not(:disabled)",
+      "text": "background: rgba(240, 161, 60, 0.07);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 3457,
+      "selector": ".demo-scenario__icon",
+      "text": "background: rgba(240, 161, 60, 0.1);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 3458,
+      "selector": ".demo-scenario__icon",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.13);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 3486,
+      "selector": ".demo-scenario:hover > svg",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 3512,
+      "selector": ".demo-action > svg",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 3549,
+      "selector": ".demo-pop__foot svg",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "C CTA/徽标(→accent 或语义)"
+    },
+    {
+      "line": 3656,
+      "selector": ".boot-kicker",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 3662,
+      "selector": ".boot-kicker::before",
+      "text": "background: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3702,
+      "selector": ".boot-meter__fill",
+      "text": "background: linear-gradient(90deg, #b97526, #ffc06b);",
+      "kind": "hex",
+      "token": "#ffc06b",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3703,
+      "selector": ".boot-meter__fill",
+      "text": "box-shadow: 0 0 16px rgba(240, 161, 60, 0.45);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3714,
+      "selector": ".boot-meter__head",
+      "text": "box-shadow: 0 0 0 3px rgba(240, 161, 60, 0.35), 0 0 16px rgba(240, 161, 60, 0.8);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3738,
+      "selector": ".boot-status__dot",
+      "text": "background: var(--amber);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3739,
+      "selector": ".boot-status__dot",
+      "text": "box-shadow: 0 0 0 3px rgba(240, 161, 60, 0.15);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3756,
+      "selector": ".boot-retry",
+      "text": "color: var(--amber-hi);",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "O 其他"
+    },
+    {
+      "line": 3758,
+      "selector": ".boot-retry",
+      "text": "border: 1px solid rgba(240, 161, 60, 0.25);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3761,
+      "selector": ".boot-retry",
+      "text": "background: rgba(240, 161, 60, 0.08);",
+      "kind": "rgba",
+      "token": "rgba(240, 161, 60",
+      "is_warn": false,
+      "bucket": "D 描边/底/光(→accent 或中性)"
+    },
+    {
+      "line": 3793,
+      "selector": ".boot-step.is-active .boot-step__no",
+      "text": ".boot-step.is-active .boot-step__no { color: var(--amber-hi); }",
+      "kind": "token",
+      "token": "--amber",
+      "is_warn": false,
+      "bucket": "S 选中态(→accent)"
+    }
+  ],
+  "buckets": {
+    "T token 定义": 4,
+    "D 描边/底/光(→accent 或中性)": 33,
+    "W 警告琥珀(语义,保留琥珀但压深)": 22,
+    "C CTA/徽标(→accent 或语义)": 21,
+    "B 品牌(保留琥珀)": 3,
+    "S 选中态(→accent)": 14,
+    "O 其他": 19,
+    "P 进度/度量(→accent)": 1,
+    "F 焦点环(→accent)": 1
+  }
+}

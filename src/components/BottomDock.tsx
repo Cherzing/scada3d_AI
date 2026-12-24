@@ -10,7 +10,7 @@ const PRESET_ICON: Record<string, React.ReactNode> = {
   top: <Move3d size={15} />,
 };
 
-export function BottomDock() {
+export function BottomDock({ left, right }: { left?: React.ReactNode; right?: React.ReactNode }) {
   const site = useAppStore((s) => s.site);
   const activePreset = useAppStore((s) => s.activePreset);
   const goPreset = useAppStore((s) => s.goPreset);
@@ -24,6 +24,7 @@ export function BottomDock() {
   const selectedName = devices.find((d) => d.id === selectedDevice)?.name;
   return (
     <div className="bottom-dock-wrap">
+      {left ?? null}
       <div className="bottom-dock glass-pill" role="navigation" aria-label="相机视角">
         <span className="dock-label">视角 <i>VIEW</i></span>
         <div className="dock-items">
@@ -57,6 +58,7 @@ export function BottomDock() {
           <button onClick={() => clearSelection()}>退出</button>
         </div>
       )}
+      {right ?? null}
     </div>
   );
 }

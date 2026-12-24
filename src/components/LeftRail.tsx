@@ -117,7 +117,10 @@ export function LeftRail() {
         <div className="ops-main">
           <div className="ops-big">
             <span className="ops-big__num">{stored != null ? fmtInt(stored) : '—'}</span>
-            <span className="ops-big__label">在库托盘 / PALLETS IN STOCK</span>
+            {/* 双语标签在 264px 栏宽下会折行；中文已完整表意，英文降为 title */}
+            <span className="ops-big__label" title="PALLETS IN STOCK">
+              在库托盘
+            </span>
             <span className="ops-big__sub">
               规划货位 {fmtInt(totalPos)} · 12 巷道 × 4 排 · 9 层
             </span>
@@ -125,12 +128,13 @@ export function LeftRail() {
           <div className="ops-ring" role="img" aria-label={`库位使用率 ${pct.toFixed(1)}%`}>
             <svg width="74" height="74" viewBox="0 0 74 74">
               <defs>
+                {/* 颜色由 global.css 的 .ops-ring__grad-stop--* 规则给（SVG 属性不支持 var()） */}
                 <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#FFD08A" />
-                  <stop offset="1" stopColor="#E99631" />
+                  <stop className="ops-ring__grad-stop--0" offset="0" />
+                  <stop className="ops-ring__grad-stop--1" offset="1" />
                 </linearGradient>
               </defs>
-              <circle cx="37" cy="37" r={R} stroke="rgba(255,255,255,.09)" strokeWidth="4.5" fill="none" />
+              <circle className="ops-ring__track" cx="37" cy="37" r={R} strokeWidth="4.5" fill="none" />
               <circle
                 cx="37"
                 cy="37"
