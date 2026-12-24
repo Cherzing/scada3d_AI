@@ -534,7 +534,7 @@ sequenceDiagram
 - 网关 `--dry-run`：12 台 PLC / 176 个点位全部通过地址校验（`DBX→X, DBW→W, DBD→D, DBB→B` 抽样打印）。
 - `npx esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=server/dist/index.js`：打包通过（≈183KB）；`server/tsconfig.json` 类型检查 0 错误。
 - 静态根因回归：工作树路径含 `.agents`，`res.sendFile(绝对路径)` 被 `send` 当 dotfile → 404；改为 `{root: distDir}` 相对路径后 `/`、`/index.html`、`/favicon.svg`、`/foo`（Accept: text/html）均 200，未知资源/`/api/*` 仍 JSON 404。
-- 指标/遥测：`positionsTotal=42336`（DWG 货架 98 列×9 层×双深×24 排）、`palletsStored≈13784`、`occupancyPct≈32.6`（动态）；`craneTotal=12/armTotal=8/agvTotal=146/conveyorTotal=740`；演示 running 区间 `crane 8~11 / arm 6~8 / AGV 12~24 / conveyor 580~660`；AGV `y∈{0,6,12}`；`arms.cycles` 今日循环数千（非 2.5 亿）。
+- 指标/遥测：`positionsTotal=42336`（DWG 货架 48 排×98 托盘位×9 层×单排单深，12 巷道×4 排）、`palletsStored≈13784`、`occupancyPct≈32.6`（动态）；`craneTotal=12/armTotal=8/agvTotal=146/conveyorTotal=740`；演示 running 区间 `crane 8~11 / arm 6~8 / AGV 12~24 / conveyor 580~660`；AGV `y∈{0,6,12}`；`arms.cycles` 今日循环数千（非 2.5 亿）。
 
 ### 12.4 测试命令
 

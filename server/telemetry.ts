@@ -26,7 +26,7 @@ import type {
 import type { AlarmCatalog } from './catalog.js';
 import { clamp, round, secondsSinceStartOfDay } from './time-utils.js';
 
-/** 立体库货位总数（DWG：24 排 × 98 列 × 9 层 × 2 深 = 42336）。 */
+/** 立体库货位总数（DWG A$C13AE4415：12 巷道 × 4 排 = 48 排，48 排 × 98 托盘位 × 9 层（单排单深、背靠背两排成组）= 42336）。 */
 export const TOTAL_POSITIONS = 42_336;
 
 /** 现场布局设备总数（devices.yaml 只列出已接入演示的子集；总量与三维布局保持一致）。 */

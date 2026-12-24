@@ -1,7 +1,7 @@
 {
   "schema": "hengan-asset-manifest/1.0",
   "project": "恒安纸业重庆三期纸品立体库 · 高端写实数字孪生",
-  "generatedAt": "2026-12-23T08:48:05+00:00",
+  "generatedAt": "2026-12-24T01:48:41+00:00",
   "units": "m",
   "upAxis": "+Y",
   "handedness": "right-handed glTF 2.0",
@@ -2025,7 +2025,7 @@
       "forwardAxis": "+X",
       "root": "Root",
       "size": {
-        "note": "1147.5 × 1035 × 255.8 mm（X×Z×Y，含胶条/轮组/顶板）",
+        "note": "1147.5 × 1035 × 255.8 mm（X×Z×Y，含轮拱护圈/轮胎/顶板/灯具）",
         "source": "tutorial/AGV/AGV图块.dwg DIMENSION_LINEAR + 现场视频/参考图片"
       },
       "textureSource": "编号由 Three.js 侧按 Excel 车辆编号绘制（agv-fleet-real.json），不烘进 GLB。",
@@ -2042,30 +2042,38 @@
         "Beacon": "独立发光灯带网格。"
       },
       "notes": [
-        "白色圆角车壳、黑色承载顶板、青色灯条、白底编号牌；无门架/叉臂。",
+        "珍珠白直立高腰线注塑壳（宽肩收腰）+ 四只外露胎纹大轮/深灰轮拱衬盘/白色轮眉/合金螺栓 + 转盘机构（含外露黄铜齿轮）+ 真实开孔石墨工具顶板（12 个 Ø22 大孔、8 个 Ø8.4 定位孔、中心 74×74 举升方孔，孔底沉头金属面）+ 前右 LiDAR/侧控制面板/青色竖向示廓灯/四角红色急停；无门架。",
         "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
         "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。"
       ],
       "measured": {
-        "bytes": 127240,
-        "sizeMB": 0.12,
-        "triangles": 2812,
-        "vertices": 3193,
+        "bytes": 2568516,
+        "sizeMB": 2.45,
+        "triangles": 49848,
+        "vertices": 51431,
         "meshCount": 2,
         "meshDefinitions": 2,
-        "primitiveCount": 8,
+        "primitiveCount": 18,
         "nodeCount": 3,
-        "materialCount": 7,
-        "textureCount": 0,
-        "imageCount": 0,
+        "materialCount": 15,
+        "textureCount": 10,
+        "imageCount": 8,
         "materials": [
           "AGVLedCyan",
+          "AGVLedRed",
+          "AGVLedGreen",
+          "AGVGraphite",
+          "AGVRubber",
           "AGVWhite",
-          "AGVBlack",
-          "AGVSteel",
-          "AGVBlueLight",
-          "AGVGreenLight",
-          "AGVLedBlue"
+          "AGVPocket",
+          "AGVTyre",
+          "AGVRim",
+          "AGVAluminum",
+          "AGVRed",
+          "AGVGlass",
+          "AGVBadgeC10",
+          "AGVBrass",
+          "AGVDeck"
         ],
         "bbox": {
           "min": [
@@ -2110,22 +2118,24 @@
               1.0,
               1.0
             ],
-            "triangles": 88,
-            "vertices": 136,
-            "primitiveCount": 1,
+            "triangles": 296,
+            "vertices": 352,
+            "primitiveCount": 3,
             "materials": [
-              "AGVLedCyan"
+              "AGVLedCyan",
+              "AGVLedRed",
+              "AGVLedGreen"
             ],
             "bboxWorld": {
               "min": [
-                -0.5426,
-                0.1274,
-                -0.1342
+                -0.5606,
+                0.1186,
+                -0.4779
               ],
               "max": [
-                0.5426,
-                0.1473,
-                0.1342
+                0.5663,
+                0.1753,
+                0.4782
               ]
             }
           },
@@ -2154,17 +2164,25 @@
               1.0,
               1.0
             ],
-            "triangles": 2724,
-            "vertices": 3057,
-            "primitiveCount": 7,
+            "triangles": 49552,
+            "vertices": 51079,
+            "primitiveCount": 15,
             "materials": [
+              "AGVGraphite",
+              "AGVRubber",
               "AGVWhite",
-              "AGVBlack",
-              "AGVSteel",
-              "AGVBlueLight",
-              "AGVGreenLight",
+              "AGVPocket",
+              "AGVTyre",
+              "AGVRim",
+              "AGVAluminum",
               "AGVLedCyan",
-              "AGVLedBlue"
+              "AGVRed",
+              "AGVGlass",
+              "AGVLedRed",
+              "AGVLedGreen",
+              "AGVBadgeC10",
+              "AGVBrass",
+              "AGVDeck"
             ],
             "bboxWorld": {
               "min": [
@@ -2200,9 +2218,9 @@
               1.0
             ],
             "localScale": [
-              0.9291,
-              0.9953,
-              0.9583
+              0.995,
+              0.9488,
+              0.9631
             ]
           }
         }
@@ -2217,7 +2235,7 @@
       "forwardAxis": "+X",
       "root": "Root",
       "size": {
-        "note": "1283.55 × 1069 × 169.5 mm（X×Z×Y）",
+        "note": "1283.55 × 1069 × 169.5 mm（X×Z×Y，含灯条及急停）",
         "source": "tutorial/AGV/AGV图块.dwg DIMENSION_LINEAR + 现场视频/参考图片"
       },
       "textureSource": "编号由 Three.js 侧按 Excel 车辆编号绘制（agv-fleet-real.json），不烘进 GLB。",
@@ -2234,42 +2252,48 @@
         "Beacon": "独立发光灯带网格。"
       },
       "notes": [
-        "蓝色超薄底盘 + 黑色承载面/顶板，前伸双叉臂；顶部/侧面绿色灯带。",
+        "钴蓝超薄底盘 + 石墨色三叉梳状顶板（两条外叉 216 mm 宽、中叉 236 mm 宽且前端短 286 mm），两条 159 mm 宽长槽从前端贯穿并实际镂空，槽内为拉丝铝承托板 + 纵向导向条 + 沉头螺钉 + 端部铝停止块；绿色包角灯管、四角红色急停、TUSK 中叉标牌。",
         "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
         "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。"
       ],
       "measured": {
-        "bytes": 126836,
-        "sizeMB": 0.12,
-        "triangles": 2796,
-        "vertices": 3124,
+        "bytes": 1302672,
+        "sizeMB": 1.24,
+        "triangles": 18552,
+        "vertices": 18833,
         "meshCount": 2,
         "meshDefinitions": 2,
-        "primitiveCount": 10,
+        "primitiveCount": 15,
         "nodeCount": 3,
-        "materialCount": 9,
-        "textureCount": 0,
-        "imageCount": 0,
+        "materialCount": 15,
+        "textureCount": 12,
+        "imageCount": 11,
         "materials": [
           "AGVLedGreen",
+          "AGVGraphite",
+          "AGVRubber",
           "AGVBlue",
-          "AGVBlueLight",
-          "AGVBlueDark",
-          "AGVBlack",
-          "AGVWhite",
-          "AGVGreenLight",
-          "AGVSteel",
-          "AGVLedBlue"
+          "AGVBlueDeep",
+          "AGVDeck",
+          "AGVPocket",
+          "AGVRim",
+          "AGVAluminum",
+          "AGVGlass",
+          "AGVTusk",
+          "AGVWarn",
+          "AGVHWPlate",
+          "AGVRed",
+          "AGVE10TCDecal"
         ],
         "bbox": {
           "min": [
-            -0.6543,
-            0.003,
+            -0.6418,
+            0.0,
             -0.5345
           ],
           "max": [
-            0.6293,
-            0.1725,
+            0.6418,
+            0.1695,
             0.5345
           ],
           "size": [
@@ -2304,22 +2328,22 @@
               1.0,
               1.0
             ],
-            "triangles": 176,
-            "vertices": 240,
+            "triangles": 1008,
+            "vertices": 906,
             "primitiveCount": 1,
             "materials": [
               "AGVLedGreen"
             ],
             "bboxWorld": {
               "min": [
-                -0.6425,
-                0.1266,
-                -0.534
+                -0.618,
+                0.0911,
+                -0.5281
               ],
               "max": [
-                0.2605,
-                0.1516,
-                0.534
+                0.6258,
+                0.1636,
+                0.5281
               ]
             }
           },
@@ -2348,29 +2372,34 @@
               1.0,
               1.0
             ],
-            "triangles": 2620,
-            "vertices": 2884,
-            "primitiveCount": 9,
+            "triangles": 17544,
+            "vertices": 17927,
+            "primitiveCount": 14,
             "materials": [
+              "AGVGraphite",
+              "AGVRubber",
               "AGVBlue",
-              "AGVBlueLight",
-              "AGVBlueDark",
-              "AGVBlack",
-              "AGVLedGreen",
-              "AGVWhite",
-              "AGVGreenLight",
-              "AGVSteel",
-              "AGVLedBlue"
+              "AGVBlueDeep",
+              "AGVDeck",
+              "AGVPocket",
+              "AGVRim",
+              "AGVAluminum",
+              "AGVGlass",
+              "AGVTusk",
+              "AGVWarn",
+              "AGVHWPlate",
+              "AGVRed",
+              "AGVE10TCDecal"
             ],
             "bboxWorld": {
               "min": [
-                -0.6543,
-                0.003,
+                -0.6418,
+                0.0,
                 -0.5345
               ],
               "max": [
-                0.6293,
-                0.1725,
+                0.6418,
+                0.1695,
                 0.5345
               ]
             }
@@ -2396,9 +2425,9 @@
               1.0
             ],
             "localScale": [
-              0.9794,
-              0.9971,
-              0.9789
+              0.9905,
+              1.0304,
+              1.0094
             ]
           }
         }
@@ -2430,43 +2459,48 @@
         "Beacon": "独立发光灯带网格。"
       },
       "notes": [
-        "蓝色底盘 + 黑色双立柱门架 + 前伸双叉臂，顶部红色/绿色指示灯。",
+        "钴蓝三叉底盘（较短中叉/石墨端盖 + 下沉电池检修口）+ 后部单根中央举升门架：双深灰挤出导轨、铝制直线导轨与 20 颗紧固件、后置拖链/气管、蓝色 U 形下护罩（螺栓排 + 红色复位按钮）+ HMI 挂在 −Y 导轨、铝颈环、蓝色顶罩绿色灯带与顶部测距传感器。",
         "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
         "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。"
       ],
       "measured": {
-        "bytes": 145696,
-        "sizeMB": 0.14,
-        "triangles": 3180,
-        "vertices": 3580,
+        "bytes": 1807172,
+        "sizeMB": 1.72,
+        "triangles": 30786,
+        "vertices": 30462,
         "meshCount": 2,
         "meshDefinitions": 2,
-        "primitiveCount": 12,
+        "primitiveCount": 17,
         "nodeCount": 3,
-        "materialCount": 11,
-        "textureCount": 0,
-        "imageCount": 0,
+        "materialCount": 16,
+        "textureCount": 12,
+        "imageCount": 11,
         "materials": [
           "AGVLedGreen",
-          "AGVLedRed",
+          "AGVGraphite",
           "AGVBlue",
-          "AGVBlueLight",
-          "AGVBlueDark",
-          "AGVBlack",
-          "AGVWhite",
-          "AGVGreenLight",
-          "AGVSteel",
+          "AGVRubber",
+          "AGVBlueDeep",
+          "AGVDeck",
+          "AGVRim",
+          "AGVPocket",
+          "AGVAluminum",
           "AGVRed",
-          "AGVLedBlue"
+          "AGVTusk",
+          "AGVHWPlate",
+          "AGVE10THDecal",
+          "AGVGlass",
+          "AGVHMI",
+          "AGVLedAmber"
         ],
         "bbox": {
           "min": [
-            -0.7049,
+            -0.697,
             0.0,
             -0.551
           ],
           "max": [
-            0.6891,
+            0.697,
             1.8804,
             0.551
           ],
@@ -2502,23 +2536,22 @@
               1.0,
               1.0
             ],
-            "triangles": 176,
-            "vertices": 208,
-            "primitiveCount": 2,
+            "triangles": 924,
+            "vertices": 860,
+            "primitiveCount": 1,
             "materials": [
-              "AGVLedGreen",
-              "AGVLedRed"
+              "AGVLedGreen"
             ],
             "bboxWorld": {
               "min": [
-                -0.5701,
-                0.1362,
-                -0.5495
+                -0.6938,
+                0.1461,
+                -0.5484
               ],
               "max": [
-                0.1388,
-                1.8804,
-                0.5495
+                0.6938,
+                1.8086,
+                0.5484
               ]
             }
           },
@@ -2547,30 +2580,36 @@
               1.0,
               1.0
             ],
-            "triangles": 3004,
-            "vertices": 3372,
-            "primitiveCount": 10,
+            "triangles": 29862,
+            "vertices": 29602,
+            "primitiveCount": 16,
             "materials": [
+              "AGVGraphite",
               "AGVBlue",
-              "AGVBlueLight",
-              "AGVBlueDark",
-              "AGVBlack",
-              "AGVLedGreen",
-              "AGVWhite",
-              "AGVGreenLight",
-              "AGVSteel",
+              "AGVRubber",
+              "AGVBlueDeep",
+              "AGVDeck",
+              "AGVRim",
+              "AGVPocket",
+              "AGVAluminum",
               "AGVRed",
-              "AGVLedBlue"
+              "AGVTusk",
+              "AGVHWPlate",
+              "AGVE10THDecal",
+              "AGVGlass",
+              "AGVHMI",
+              "AGVLedGreen",
+              "AGVLedAmber"
             ],
             "bboxWorld": {
               "min": [
-                -0.7049,
+                -0.697,
                 0.0,
                 -0.551
               ],
               "max": [
-                0.6891,
-                1.8734,
+                0.697,
+                1.8804,
                 0.551
               ]
             }
@@ -2596,9 +2635,9 @@
               1.0
             ],
             "localScale": [
-              0.9915,
-              0.9944,
-              1.0073
+              1.0128,
+              1.0013,
+              1.0327
             ]
           }
         }

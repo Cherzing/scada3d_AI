@@ -47,7 +47,7 @@ cameras:
     floor: all
   - id: asrs
     label: 立体库区
-    description: 12 巷道 · 12 台堆垛机
+    description: 12 巷道 · 48 排货架（4 排/巷道）· 12 台堆垛机
     position: [-82, 42, 110]
     target: [64, 10, 20]
     fov: 42

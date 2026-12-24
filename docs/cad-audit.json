@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T09:02:03.282Z",
+  "generatedAt": "2026-12-24T02:05:48.012Z",
   "dwg": "D:\\Work\\Program\\01_git_project\\tutorial\\AGV\\重庆恒安编号图纸.dwg",
   "dwgVersion": "AC1032 (AutoCAD 2018)",
   "dwgObjectsParsed": 2051985,
@@ -35,8 +35,10 @@
   ],
   "layoutStats": {
     "aisles": 12,
-    "rackRows": 24,
-    "rackBays": 2352,
+    "rackRows": 48,
+    "rowsPerAisle": 4,
+    "rackBays": 4704,
+    "rackDoubleBays": 2352,
     "positions": 42336,
     "cranes": 12,
     "singleMast": 8,

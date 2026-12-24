@@ -7,7 +7,7 @@
  *  - hengan_2f.json / hengan_3f.json : 2F、3F 的设备坐标（Y 为楼面标高 6m / 12m）。
  *
  * 处理策略：
- *  - 以 2F/3F 共有的 24 条货架、12 条轨道、12 台堆垛机作为全场统一的核心坐标；
+ *  - 以 DWG《重庆恒安编号图纸.dwg》平面块 A$C13AE4415 内的 12 条巷道、每巷道 4 排货架（共 48 排）、12 台堆垛机作为全场统一的核心坐标；
  *  - 1F 的 282 段输送线、56 台 AGV、围栏、控制柜来自 CAD 提取的 1F 布局；
  *  - 2F/3F 的输送线、AGV、机械臂、缠膜机、提升机来自各自楼层；
  *  - 同一核心对象（货架/堆垛机/轨道）只保留一份，按三层结构复用。
@@ -45,81 +45,122 @@ const rawCore = raw3.filter((p) => p?.position && p.category !== 'device' && p.c
 // DWG「重庆恒安编号图纸.dwg」→ 1F 平面块 A$C13AE4415（handle 2660404，层 04_Murata_cv）
 // 内 22 排 / 48 个 Murata 双链输送单元的实测外廓（毫米；行由北向南排列）。
 const apronDwg = loadJson(path.join(SRC, 'dwg_apron_1f.json')).meta;
+// DWG《重庆恒安编号图纸.dwg》块 A$C13AE4415 内实测的 12 组货架（RACK 双工位 / xhs），
+// 每组 4 排（两排背靠背 + 中间堆垛机巷道 + 两排背靠背），由 scripts 外一次性从原 DWG 提取。
+const asrsDwg = loadJson(path.join(SRC, 'dwg_asrs_racks.json'));
 
 /* ------------------------------------------------------------------ */
-/* 2. 核心：货架 / 巷道 / 堆垛机 / 轨道                                 */
+/* 2. 核心：货架 / 巷道 / 堆垛机 / 轨道（DWG 四排一组 × 12 巷道）        */
 /* ------------------------------------------------------------------ */
 
-const rackRaw = raw3
-  .filter((p) => p.category === 'rack')
-  .map((p) => ({ id: p.name, z: p.position[2], dim: p.dim || [99, 9, 2] }))
-  .sort((a, b) => a.z - b.z);
-
-if (rackRaw.length !== 24) throw new Error(`expected 24 rack rows, got ${rackRaw.length}`);
-
+// 坐标映射（A$C13AE4415 块内局部 mm → three.js 场景 m，全程 1:1 刚体变换，不缩放排距）：
+//  - X：DWG +X（货架长向、向东）→ 场景 +X；以 RACK 双工位西端线 99445.5 mm 锚定到场景 x=6.0 m。
+//  - Z：DWG +Y（向北）→ 场景 -Z（+Z 向南）；z = SCENE_Z_REF_M - y_dwg_mm/1000。
+//    取 SCENE_Z_REF_M = 54.0 时，48 排货架覆盖场景 z ∈ [-32.39, +52.37]（组中 ≈ +10 m），
+//    与既有剖切大厅、西侧接驳线、相机机位和 ASRS 小地图范围兼容。
 const RACK_X0 = 6.0;
-// DWG 命名块「RACK 双工位」的实测长度：49 个 2.4 m 双工位 = 117.6 m。
-// 取 98 个 1.2 m 单货格与 2.4 m 双工位同宽，便于货位/动画按单列建模。
+const DWG_REF_RACK_X0_MM = 99445.5;
+const SCENE_X_FROM_DWG = RACK_X0 - DWG_REF_RACK_X0_MM / 1000; // -93.4455 m
+const SCENE_Z_FROM_DWG = 54.0; // m
+
+// DWG 命名块「RACK 双工位」/「xhs」实测：每组每排 49 个 2.4 m 双工位 = 117.6 m，
+// 每个 2.4 m 双工位内并排放 2 个 1000×1200 mm 托盘 → 沿长向 98 个托盘位（1.2 m 节距）。
 const RACK_LENGTH = 117.6;
 const RACK_X1 = RACK_X0 + RACK_LENGTH;
 const RACK_BAYS = 98;
 const RACK_LEVELS = 9;
-const RACK_DEPTH = 2.2;
+// DWG 平面实测单排进深 1200 mm；背靠背两排中心距 1300 mm（背隙 100 mm）。
+// 存储双深由“两排背靠背”实现，而不是在单排里塞两个深度货位：每排 1 深。
+const RACK_DEPTH = 1.2;
+const RACK_POSITIONS_DEEP = 1;
 // DWG「RACK L」立面块：9 个 2.25 m 层间、总高 21.4 m。
 const RACK_BASE_Y = 0.8;
 const RACK_LEVEL_H = 2.25;
 const RACK_BEAM_H = 0.14;
 
-// 货架西端输送机带锚点：
-//  - 横向：DWG 行内单元外包络（含 20 mm 单元间隙）东端统一落在货架西端线前 0.15 m；
-//  - 纵向：DWG 北端排 Ay=84486.5 落在原 1F 月台最南排 z=62.56，向南只做整体平移，不压缩排距。
-const APRON_EAST_X = RACK_X0 - 0.15;
-const APRON_NORTH_ANCHOR_Z = 62.56;
-const APRON_NORTH_Y_MM = 84486.5;
 const APRON_UNIT_GAP_M = (apronDwg.unitGapMm ?? 20) / 1000;
 const APRON_DECK_HEIGHT = 0.72;
 
-const aislePairs = [];
-for (let i = 0; i < rackRaw.length; i += 2) {
-  const a = rackRaw[i];
-  const b = rackRaw[i + 1];
-  aislePairs.push({
-    centerZ: round((a.z + b.z) / 2, 3),
-    rows: [
-      { ...a, side: 'N' },
-      { ...b, side: 'S' },
-    ],
-  });
+if (!Array.isArray(asrsDwg.strips) || asrsDwg.strips.length !== 12) {
+  throw new Error(`DWG asrs strips should be 12, got ${asrsDwg.strips?.length}`);
 }
-// 由南到北（Z 最大 → 最小）对应 UL01..UL12，与现场编号一致
-aislePairs.sort((a, b) => b.centerZ - a.centerZ);
 
-const aisles = aislePairs.map((pair, idx) => {
+// 由南到北（场景 Z 大 → 小）对应 UL01..UL12：最南组（DWG 局部 Y 最小）为 UL01。
+const stripsSorted = [...asrsDwg.strips].sort(
+  (a, b) => (SCENE_Z_FROM_DWG - a.aisleCenterYmm / 1000) > (SCENE_Z_FROM_DWG - b.aisleCenterYmm / 1000) ? -1 : 1,
+);
+
+const aisles = stripsSorted.map((s, idx) => {
   const no = String(idx + 1).padStart(2, '0');
-  return {
-    id: `A${no}`,
-    no: idx + 1,
-    craneId: `UL${no}`,
-    centerZ: round(pair.centerZ, 3),
-    x0: RACK_X0,
-    x1: RACK_X1,
-    rows: pair.rows.map((r, j) => ({
-      id: r.id,
-      side: r.side,
-      x0: RACK_X0,
-      x1: RACK_X1,
-      z: round(r.z, 3),
+  if (s.ulNo !== idx + 1 || s.craneId !== `UL${no}`) {
+    throw new Error(`DWG strip UL numbering mismatch at idx ${idx}: got ulNo=${s.ulNo}, craneId=${s.craneId}`);
+  }
+  if (!Array.isArray(s.rows) || s.rows.length !== 4) {
+    throw new Error(`${s.craneId} should have 4 rack rows from DWG, got ${s.rows?.length}`);
+  }
+  let centerZ = round(SCENE_Z_FROM_DWG - s.aisleCenterYmm / 1000, 3);
+  // 按场景 Z 降序排列（南外排 → 南内排 → 北内排 → 北外排）
+  const rows = [...s.rows].map((r, j) => {
+    const z = round(SCENE_Z_FROM_DWG - r.y_mm / 1000, 3);
+    const x0 = round(r.x0_mm / 1000 + SCENE_X_FROM_DWG, 3);
+    const x1 = round(x0 + RACK_LENGTH, 3);
+    const isInner = Math.abs(z - centerZ) < 2.0;
+    return {
+      id: `R-R${no}-${j + 1}`,
+      side: z >= centerZ ? 'S' : 'N',
+      inner: isInner,
+      positionsDeep: RACK_POSITIONS_DEEP,
+      x0,
+      x1,
+      z,
       bayCount: RACK_BAYS,
       levels: RACK_LEVELS,
       depth: RACK_DEPTH,
       baseY: RACK_BASE_Y,
       levelH: RACK_LEVEL_H,
       beamH: RACK_BEAM_H,
-    })),
+      dwgBlock: s.sourceBlock,
+      dwgYmm: r.y_mm,
+    };
+  }).sort((a, b) => b.z - a.z).map((r, j) => ({ ...r, id: `R-R${no}-${j + 1}`, side: r.z >= centerZ ? 'S' : 'N' }));
+  // 巷道中心取两内排中点（3 位小数），保证 centerZ、两内排中点与 crane.z 完全一致
+  const centerZExact = centerZ;
+  centerZ = round((rows[1].z + rows[2].z) / 2, 3);
+  if (Math.abs(centerZ - centerZExact) > 0.002) {
+    throw new Error(`${s.craneId} centerZ drift too large`);
+  }
+  // 几何自检：背靠背 1.3 m / 巷道两侧 2.7 m / 背靠背 1.3 m，且巷道中心在两内排正中
+  const dz01 = rows[0].z - rows[1].z;
+  const dz12 = rows[1].z - rows[2].z;
+  const dz23 = rows[2].z - rows[3].z;
+  if (Math.abs(dz01 - 1.3) > 0.005 || Math.abs(dz12 - 2.7) > 0.005 || Math.abs(dz23 - 1.3) > 0.005) {
+    throw new Error(`${aisleLabel(no)} row pitch mismatch: ${dz01}, ${dz12}, ${dz23}`);
+  }
+  if (Math.abs((rows[1].z + rows[2].z) / 2 - centerZ) > 0.002) {
+    throw new Error(`${s.craneId} centerZ is not midpoint of inner rows`);
+  }
+  const minX0 = Math.min(...rows.map((r) => r.x0));
+  const maxX1 = Math.max(...rows.map((r) => r.x1));
+  return {
+    id: `A${no}`,
+    no: idx + 1,
+    craneId: `UL${no}`,
+    zone: s.zone,
+    sourceBlock: s.sourceBlock,
+    centerZ,
+    x0: minX0,
+    x1: maxX1,
+    rows,
   };
 });
 
-const cranes = aisles.map((a, idx) => ({
+function aisleLabel(no) {
+  return `A${String(no).padStart(2, '0')}`;
+}
+
+const allRackRowZs = aisles.flatMap((a) => a.rows.map((r) => r.z));
+
+const cranes = aisles.map((a) => ({
   id: a.craneId,
   aisle: a.no,
   kind: ['UL05', 'UL06', 'UL07', 'UL08'].includes(a.craneId) ? 'dual' : 'single',
@@ -220,6 +261,10 @@ for (const p of raw1) {
 }
 
 // --- 1F 西端靠货架 Murata 双链输送机带（DWG A$C13AE4415 实测）---
+// 与货架采用同一套 1:1 刚体坐标变换（x_scene = x_local_mm/1000 + SCENE_X_FROM_DWG，
+// z_scene = SCENE_Z_FROM_DWG - y_local_mm/1000）：
+//  - 保留 DWG 真实 ax0_mm 西端对齐与 20 mm 单元间隙（不再人为把东端拉齐到 5.85 m）；
+//  - 每排输送线 Z 直接落在它所对接的货架排 Z 上（DWG 中两者 Y 差 ≤0.4 mm）。
 {
   const dwgUnits = apronDwg.rows.flatMap((row) =>
     row.units.map((u) => ({ ...u, rowY: row.row_y_mm })),
@@ -230,16 +275,24 @@ for (const p of raw1) {
   let unitIndex = 0;
   for (const row of apronDwg.rows) {
     const units = [...row.units].sort((a, b) => a.ax0_mm - b.ax0_mm);
-    const rowLengthM = row.total_length_mm / 1000;
-    let cursorX = APRON_EAST_X - rowLengthM;
-    const z = round(APRON_NORTH_ANCHOR_Z - (APRON_NORTH_Y_MM - row.row_y_mm) / 1000, 3);
+    const rawZ = SCENE_Z_FROM_DWG - row.row_y_mm / 1000;
+    // 吸附到对应的 DWG 货架排 Z（保证输送机与所服务的货架排精确共线）
+    let bestZ = null;
+    for (const rz of allRackRowZs) {
+      if (Math.abs(rz - rawZ) < 0.02 && (bestZ === null || Math.abs(rz - rawZ) < Math.abs(bestZ - rawZ))) bestZ = rz;
+    }
+    if (bestZ === null) {
+      throw new Error(`DWG apron row Y=${row.row_y_mm} does not match any of the 48 DWG rack rows (z=${rawZ})`);
+    }
+    const z = bestZ;
     for (const u of units) {
       const length = round(u.length_mm / 1000, 3);
       const width = round(u.width_mm / 1000, 3);
+      const westX = u.ax0_mm / 1000 + SCENE_X_FROM_DWG;
       addConveyor({
         id: legacyApronIds[unitIndex++],
         floor: '1F',
-        x: round(cursorX + length / 2, 3),
+        x: round(westX + length / 2, 3),
         z,
         y: 0,
         length,
@@ -255,8 +308,8 @@ for (const p of raw1) {
         dwgHandle: u.handle,
         dwgBlock: u.block,
         dwgRowY: row.row_y_mm,
+        dwgAx0Mm: u.ax0_mm,
       });
-      cursorX += length + APRON_UNIT_GAP_M;
     }
   }
 }
@@ -435,7 +488,7 @@ const floorLabels = [
 
 // 亮点区域（用于小地图与相机）
 const zones = [
-  { id: 'ASRS', label: '高架立体库', floor: 'all', x0: 0, x1: 124, z0: -57, z1: 76, tone: 'blue' },
+  { id: 'ASRS', label: '高架立体库', floor: 'all', x0: 5, x1: 124, z0: -34, z1: 54, tone: 'blue' },
   { id: 'PICK', label: '2F 拣选线', floor: '2F', x0: -36, x1: 8, z0: -84, z1: 76, tone: 'cyan' },
   { id: 'OUTBOUND', label: '1F 出库接驳', floor: '1F', x0: -34, x1: 8, z0: -84, z1: 76, tone: 'amber' },
   { id: 'INBOUND', label: '3F 码垛 / 入库', floor: '3F', x0: 124, x1: 216, z0: -96, z1: 76, tone: 'amber' },
@@ -449,8 +502,10 @@ const zones = [
 const stats = {
   aisles: aisles.length,
   rackRows: aisles.reduce((n, a) => n + a.rows.length, 0),
+  rowsPerAisle: 4,
   rackBays: aisles.reduce((n, a) => n + a.rows.length * RACK_BAYS, 0),
-  positions: aisles.reduce((n, a) => n + a.rows.length * RACK_BAYS * RACK_LEVELS * 2, 0),
+  rackDoubleBays: aisles.reduce((n, a) => n + a.rows.length * (RACK_BAYS / 2), 0),
+  positions: aisles.reduce((n, a) => n + a.rows.length * RACK_BAYS * RACK_LEVELS * RACK_POSITIONS_DEEP, 0),
   cranes: cranes.length,
   singleMast: cranes.filter((c) => c.kind === 'single').length,
   dualMast: cranes.filter((c) => c.kind === 'dual').length,
@@ -478,14 +533,18 @@ const out = {
     sources: [
       'DWG 重庆恒安编号图纸.dwg（2,051,985 objects；核心设备层：0立库设备 / TUSK--设备 / TUSK--AGV路线 / TUSK--托盘 / TUSK--区域规划）',
       'data-source/dwg_apron_1f.json（DWG 1F 平面块 A$C13AE4415 内 Murata 双链输送带：22 排 / 48 单元，实测外廓 2500×1260 / 1800×1060 / 1120×1260 mm）',
-      'data-source/cad_1f_floorplan.html（1F CAD 提取：282 段输送线、56 台 AGV、81 片围栏、12 台控制柜）',
-      'data-source/hengan_2f.json（2F：274 段输送线、33 台 AGV、1 台缠膜机）',
-      'data-source/hengan_3f.json（3F：188 段输送线、57 台 AGV、8 台机械臂、2 台缠膜机）',
+      'data-source/dwg_asrs_racks.json（DWG A$C13AE4415 内 RACK 双工位与 xhs 实测：12 个四排货架组、48 排货架、12 条堆垛机巷道，含双工位堆垛机位置）',
+      'data-source/cad_1f_floorplan.html（1F CAD 提取：输送线、AGV、围栏、控制柜原始锚点）',
+      'data-source/hengan_2f.json（2F：输送线、AGV、缠膜机）',
+      'data-source/hengan_3f.json（3F：输送线、AGV、机械臂、缠膜机）',
     ],
     notes: [
-      '24 条货架、12 台堆垛机、12 条轨道为三层共用核心，坐标取自 2F/3F 一致数据；',
-      '货架尺寸取自 DWG 命名块：RACK 双工位长 117.6 m（49×2.4 m）、RACK L 高 21.4 m（9×2.25 m），98 单列 × 9 层 × 双深；',
-      '1F 西端靠货架 48 段为 DWG Murata 双链单元：每排 1800+2500(+1120) mm、20 mm 单元间隙、双链/双黄边/每单元一套电机；东端统一收敛到货架西端线前 0.15 m，排距按 DWG 1:1 mm 还原；',
+      '货架/巷道改为 DWG 实测 12 个四排货架组：12 条巷道、每条巷道两侧各 2 排背靠背货架（共 4 排/巷道、48 排总排数）；',
+      '单排进深 1.2 m（DWG 平面 1200 mm），背靠背两排中心距 1.3 m（背隙 0.1 m），堆垛机巷道两侧内排距中心 ±1.35 m（净巷宽 1.5 m）；',
+      '巷道内排距组外相邻组外排之间留 0.3 m 隔离带（DWG 4h 纤维增强硅酸盐板防火隔墙/墙15 位置），南北三大防火分区之间为约 2.0 m 横向通道与 150 mm 防火墙；',
+      '货架长 117.6 m（49×2.4 m 双工位 = 98 个托盘位）× 9 层（层距 2.25 m、总高 21.4 m）；每排单深、两排背靠背成组，总货位 48×98×9 = 42,336；',
+      '堆垛机 UL01–UL12 由南向北布置于 12 个实测巷道中心：UL01–04 南组单立柱、UL05–08 中组双立柱（DWG RACK 双工位内嵌双工位堆垛机）、UL09–12 北组单立柱；',
+      '1F 西端靠货架 48 段为 DWG Murata 双链单元：与货架共用 A$C13AE4415 1:1 刚体坐标变换，保留 ax0_mm 西端对齐、20 mm 间隙与真实排距，逐排对齐到所服务的货架排；',
       '堆垛机编号 UL01–UL12 由南向北（Z 大→小）与现场一致，UL05–UL08 为双立柱；',
       'AGV 编号取 Excel 设备表，车型按列名绑定：1F 404–995(E10TC)、2F 411–975(E10TC)+505–983(E10TH)、3F 12101–12236(C10)+900–999(E10TH)；',
       '场景为剖切展示模型：保留夹层平台、结构柱与背墙，不封屋顶/南墙。',
@@ -498,6 +557,7 @@ const out = {
     rack: {
       x0: RACK_X0, x1: RACK_X1, bayCount: RACK_BAYS, levels: RACK_LEVELS,
       depth: RACK_DEPTH, baseY: RACK_BASE_Y, levelH: RACK_LEVEL_H, beamH: RACK_BEAM_H,
+      positionsDeep: RACK_POSITIONS_DEEP, rowsPerAisle: 4, aisleCount: aisles.length, rowCount: 48,
     },
   },
   aisles,

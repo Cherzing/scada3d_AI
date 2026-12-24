@@ -2,13 +2,23 @@ import * as THREE from 'three';
 import type { FloorId } from '@shared/protocol';
 import type { Agv, Arm, Crane, SiteLayout } from './types';
 import type { SceneMaterials } from './materials';
-import { cloneModel, instanceModel, type GLBInstancedPart } from './modelUtil';
+import { buildInstancedRig, instanceModel, type GLBInstancedPart, type InstancedRig } from './modelUtil';
+import { mergeStaticMeshes } from './mergeStatic';
 import type { ModelMap } from './models';
 import type { AgvTelemetry, ArmTelemetry, CraneTelemetry, TelemetrySnapshot } from '@shared/protocol';
 
 interface CraneState {
   cfg: Crane;
-  root: THREE.Object3D;
+  // GLB 实例化路径：同型号堆垛机共享一套 InstancedMesh
+  rig: InstancedRig | null;
+  rigIndex: number;
+  carriageNode: number;
+  forkNode: number;
+  carriageLocal: THREE.Matrix4;
+  forkLocal: THREE.Matrix4;
+  rootM: THREE.Matrix4;
+  // 兜底路径（GLB 缺失时）
+  root: THREE.Object3D | null;
   carriage: THREE.Object3D | null;
   fork: THREE.Object3D | null;
   carriageBaseY: number;
@@ -20,10 +30,31 @@ interface CraneState {
   load: boolean;
 }
 
+interface ArmJointState {
+  name: string;
+  /** 实例化 rig 的节点下标；兜底路径为 -1 */
+  node: number;
+  obj: THREE.Object3D | null;
+  base: THREE.Quaternion;
+  pos: THREE.Vector3;
+  scale: THREE.Vector3;
+  local: THREE.Matrix4;
+  axis: 'x' | 'y' | 'z';
+  amp: number;
+  phase: number;
+  speed: number;
+  initialDeg: number;
+}
+
 interface ArmState {
   cfg: Arm;
+  rig: InstancedRig | null;
+  rigIndex: number;
+  joints: ArmJointState[];
+  jointByNode: Map<number, ArmJointState>;
+  rootM: THREE.Matrix4;
+  /** 可见性控制：实例化时为共享 armsGroup；兜底时为自身 root */
   root: THREE.Object3D;
-  joints: { name: string; obj: THREE.Object3D; base: THREE.Quaternion; axis: 'x' | 'y' | 'z'; amp: number; phase: number; speed: number; initialDeg: number }[];
   curPhase: number;
   lastRaw: number;
   offset: number;
@@ -53,17 +84,24 @@ interface AgvPartGroup {
   lowGroup: THREE.Group | null;
   center: THREE.Vector3;
   ids: string[];
-  proxy: THREE.InstancedMesh;
+  /** 拾取 + 投影代理盒（按车型贴合外廓，随车辆位姿更新） */
+  proxyParts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[];
   labels: THREE.Mesh | null;
   states: AgvState[];
   moving: boolean;
   kind: Agv['kind'];
+  floor: FloorId;
+  dirty: boolean;
+  lastGlb: boolean | null;
 }
 
-const AGV_KIND_INFO: Record<Agv['kind'], { model: 'agv_c10' | 'agv_e10tc' | 'agv_e10th'; L: number; W: number; H: number; labelX: number; labelY: number; labelW: number; labelH: number }> = {
-  c10: { model: 'agv_c10', L: 1.1475, W: 1.035, H: 0.2558, labelX: 0.17, labelY: 0.108, labelW: 0.42, labelH: 0.055 },
-  e10tc: { model: 'agv_e10tc', L: 1.2836, W: 1.069, H: 0.1695, labelX: -0.17, labelY: 0.110, labelW: 0.44, labelH: 0.050 },
-  e10th: { model: 'agv_e10th', L: 1.394, W: 1.102, H: 1.8804, labelX: -0.17, labelY: 0.113, labelW: 0.46, labelH: 0.052 },
+const AGV_KIND_INFO: Record<Agv['kind'], { model: 'agv_c10' | 'agv_e10tc' | 'agv_e10th'; L: number; W: number; H: number; labelX: number; labelY: number; labelZ: number; labelW: number; labelH: number }> = {
+  // 编号牌贴在高模车体的平整侧壁：C10 珍珠白壳体居中；E10TC/E10TH 钴蓝下壳体靠前，
+  // 避开位于后侧象限的品牌贴花。坐标与 blender/build_agv_real.py 的侧壁位置一一对应。
+  // labelZ 由 Blender 射线求交实测（见 .tmp/probe_surface.py）：侧壳真实半宽 + 1.5 mm，贴牌不悬空、不陷入。
+  c10: { model: 'agv_c10', L: 1.1475, W: 1.035, H: 0.2558, labelX: 0.0, labelY: 0.138, labelZ: 0.4887, labelW: 0.34, labelH: 0.036 },
+  e10tc: { model: 'agv_e10tc', L: 1.28355, W: 1.069, H: 0.1695, labelX: 0.05, labelY: 0.084, labelZ: 0.5282, labelW: 0.36, labelH: 0.030 },
+  e10th: { model: 'agv_e10th', L: 1.394, W: 1.102, H: 1.8804, labelX: 0.05, labelY: 0.106, labelZ: 0.5456, labelW: 0.36, labelH: 0.032 },
 };
 
 /**
@@ -126,7 +164,7 @@ function makeAgvLabels(
   const info = AGV_KIND_INFO[kind];
   const hw = info.labelW / 2;
   const hh = info.labelH / 2;
-  const zz = info.W / 2 + 0.007;
+  const zz = info.labelZ;
   const positions = new Float32Array(ids.length * 8 * 3);
   const uvs = new Float32Array(ids.length * 8 * 2);
   const indices: number[] = [];
@@ -307,11 +345,13 @@ function fallbackCrane(kind: 'single' | 'dual', mats: SceneMaterials): {
   return { root, carriage, fork, carriageBaseY: 3.2, initialLift: 3.5, forkBaseZ: 0 };
 }
 
-function fallbackArm(mats: SceneMaterials): { root: THREE.Group; joints: ArmState['joints'] } {
+type FallbackJoint = { name: string; obj: THREE.Object3D; base: THREE.Quaternion; axis: 'x' | 'y' | 'z'; amp: number; phase: number; speed: number; initialDeg: number };
+
+function fallbackArm(mats: SceneMaterials): { root: THREE.Group; joints: FallbackJoint[] } {
   const root = new THREE.Group();
   box(root, mats.structureDark, [1.1, 0.26, 1.1], [0, 0.13, 0]);
   box(root, mats.steelDark, [0.8, 0.22, 0.8], [0, 0.37, 0]);
-  const joints: ArmState['joints'] = [];
+  const joints: FallbackJoint[] = [];
   const addJoint = (obj: THREE.Object3D, axis: 'x' | 'y' | 'z', amp: number, phase: number, speed: number) => {
     joints.push({ name: obj.name, obj, base: obj.quaternion.clone(), axis, amp, phase, speed, initialDeg: 0 });
   };
@@ -439,72 +479,99 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
   const agvGroups: AgvPartGroup[] = [];
 
   /* ---------- 堆垛机 ---------- */
+  // 同型号堆垛机共享一套实例化骨架：12 台 × 44 prim 的 528 个 draw call → 每型号 44 个 InstancedMesh。
+  const craneModelKey = (cfg: Crane): 'crane_single' | 'crane_dual' => (cfg.kind === 'dual' ? 'crane_dual' : 'crane_single');
+  const craneRigs = new Map<string, InstancedRig>();
+  for (const key of ['crane_single', 'crane_dual'] as const) {
+    const list = layout.cranes.filter((c) => craneModelKey(c) === key);
+    const model = models[key];
+    if (!model || !list.length) continue;
+    const rig = buildInstancedRig(model, list.length, { cast: false, receive: true });
+    const craneIds = list.map((c) => c.id);
+    // 阴影 + 拾取共用同一组贴合外廓的低面数代理盒：挂在 rig 节点上随载货台/货叉运动，
+    // 并带 instanceIds 供射线拾取。不再使用整机大包围盒（会把相邻/后方模型的点击吸走）。
+    const addCraneProxy = (node: number, size: [number, number, number], pos: [number, number, number]) => {
+      if (node < 0) return;
+      const local = new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion(), new THREE.Vector3(...size));
+      const mesh = rig.addProxy(node, unitBoxGeo, shadowProxyMat, local, { cast: true, name: `crane-proxy-${key}` });
+      mesh.userData.instanceIds = craneIds;
+      mesh.userData.kind = 'crane';
+      pickables.push(mesh);
+    };
+    // 高模不直接参与 shadow pass：用 5 个低面数代理投影（与原逻辑一致）
+    addCraneProxy(0, [2.5, 0.85, 1.7], [0, 0.42, 0]);
+    addCraneProxy(0, [0.68, 18.7, 0.8], [0, 9.6, 0]);
+    addCraneProxy(0, [1.0, 0.5, 2.1], [0, 19.15, 0]);
+    addCraneProxy(rig.nodeIndex('Carriage'), [1.85, 1.35, 2.2], [0, 0.5, 0]);
+    addCraneProxy(rig.nodeIndex('Fork'), [1.35, 0.1, 2.4], [0, 0.36, 0]);
+    craneRigs.set(key, rig);
+    group.add(rig.group);
+  }
+
+  const craneRigCursor = new Map<string, number>();
   layout.cranes.forEach((cfg, idx) => {
-    const model = models[cfg.kind === 'dual' ? 'crane_dual' : 'crane_single'];
-    let root: THREE.Object3D;
-    let carriage: THREE.Object3D | null;
-    let fork: THREE.Object3D | null;
+    const key = craneModelKey(cfg);
+    const model = models[key];
+    const scaleY = cfg.mastHeight / 19.5;
+    // 初始位置分散在巷道中，避免 12 台整齐停在原点
+    const travel = Math.max(1, cfg.x1 - cfg.x0 - 4);
+    const curX = cfg.x0 + 2 + ((idx * 17.3) % travel);
+    const curLift = 3.2 + (idx % 4) * 3.4;
+
+    let rig: InstancedRig | null = null;
+    let rigIndex = 0;
+    let carriageNode = -1;
+    let forkNode = -1;
+    const carriageLocal = new THREE.Matrix4();
+    const forkLocal = new THREE.Matrix4();
     let carriageBaseY = 0;
     let initialLift = 4.2;
     let forkBaseZ = 0;
+    let root: THREE.Object3D | null = null;
+    let carriage: THREE.Object3D | null = null;
+    let fork: THREE.Object3D | null = null;
+
     if (model) {
-      root = cloneModel(model);
-      // GLB 基准高 19.5 m；DWG 货架高 21.4 m，按布局的 mastHeight 等比拉高。
-      root.scale.y = cfg.mastHeight / 19.5;
-      const candidate = new THREE.Group();
-      candidate.add(root);
-      candidate.updateMatrixWorld(true);
-      carriage = findNode(root, ['Carriage', 'carriage']);
-      fork = findNode(root, ['Fork', 'fork']);
-      if (carriage) {
-        const wp = new THREE.Vector3();
-        carriage.getWorldPosition(wp);
-        carriageBaseY = carriage.position.y;
-        initialLift = wp.y;
-      }
-      if (fork) forkBaseZ = fork.position.z;
-      candidate.remove(root);
-      // 高模不直接参与 shadow pass：用 6 个低面数代理投影，DC 减半以上
-      root.traverse((o) => {
-        const mm = o as THREE.Mesh;
-        if (mm.isMesh) {
-          mm.castShadow = false;
-          mm.receiveShadow = true;
+      rig = craneRigs.get(key) ?? null;
+      rigIndex = craneRigCursor.get(key) ?? 0;
+      craneRigCursor.set(key, rigIndex + 1);
+      if (rig) {
+        carriageNode = rig.nodeIndex('Carriage');
+        forkNode = rig.nodeIndex('Fork');
+        if (carriageNode >= 0) {
+          carriageLocal.copy(rig.nodes[carriageNode].base);
+          carriageBaseY = carriageLocal.elements[13];
+          initialLift = carriageBaseY * scaleY;
         }
-      });
-      addShadowProxy(root, [2.5, 0.85, 1.7], [0, 0.42, 0]);
-      addShadowProxy(root, [0.68, 18.7, 0.8], [0, 9.6, 0]);
-      addShadowProxy(root, [1.0, 0.5, 2.1], [0, 19.15, 0]);
-      if (carriage) {
-        addShadowProxy(carriage, [1.85, 1.35, 2.2], [0, 0.5, 0]);
+        if (forkNode >= 0) {
+          forkLocal.copy(rig.nodes[forkNode].base);
+          forkBaseZ = forkLocal.elements[14];
+        }
       }
-      if (fork) addShadowProxy(fork, [1.35, 0.1, 2.4], [0, 0.36, 0]);
-    } else {
+    }
+    if (!rig) {
       const fb = fallbackCrane(cfg.kind, mats);
       root = fb.root;
-      root.scale.y = cfg.mastHeight / 19.5;
+      root.scale.y = scaleY;
       carriage = fb.carriage;
       fork = fb.fork;
       carriageBaseY = fb.carriageBaseY;
       initialLift = fb.initialLift;
       forkBaseZ = fb.forkBaseZ;
+      root.name = `crane-${cfg.id}`;
+      root.userData.deviceId = cfg.id;
+      root.traverse((o) => {
+        o.userData.deviceId = cfg.id;
+      });
+      root.position.set(curX, 0, cfg.z);
+      group.add(root);
+      pickables.push(root);
+      if (carriage) carriage.position.y = carriageBaseY + (curLift - initialLift);
+      if (fork) fork.position.z = forkBaseZ;
     }
-    root.name = `crane-${cfg.id}`;
-    root.userData.deviceId = cfg.id;
-    root.traverse((o) => {
-      o.userData.deviceId = cfg.id;
-    });
-    // 初始位置分散在巷道中，避免 12 台整齐停在原点
-    const travel = Math.max(1, cfg.x1 - cfg.x0 - 4);
-    const curX = cfg.x0 + 2 + ((idx * 17.3) % travel);
-    const curLift = 3.2 + (idx % 4) * 3.4;
-    root.position.set(curX, 0, cfg.z);
-    group.add(root);
-    pickables.push(root);
-    if (carriage) carriage.position.y = carriageBaseY + (curLift - initialLift);
-    if (fork) fork.position.z = forkBaseZ;
     cranes.set(cfg.id, {
-      cfg, root, carriage, fork, carriageBaseY, initialLift, forkBaseZ,
+      cfg, rig, rigIndex, carriageNode, forkNode, carriageLocal, forkLocal, rootM: new THREE.Matrix4(),
+      root, carriage, fork, carriageBaseY, initialLift, forkBaseZ,
       cur: { x: curX, lift: curLift, fork: 0 },
       target: { x: curX, lift: curLift, fork: 0 },
       hasTelemetry: false,
@@ -514,62 +581,84 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
 
   /* ---------- 机械臂（3F 码垛工段；Z 向避让输送线 4.3m 防穿插） ---------- */
   const ARM_Z = 65.2;
+  const armsGroup = new THREE.Group();
+  armsGroup.name = 'arms-instanced';
+  floorGroups['3F'].add(armsGroup);
+  const armModel = models.robot_arm;
+  let armRig: InstancedRig | null = null;
+  if (armModel) {
+    armRig = buildInstancedRig(armModel, layout.arms.length, { cast: false, receive: true });
+    const armIds = layout.arms.map((a) => a.id);
+    // 阴影 + 拾取共用：代理盒挂在各自关节节点上，随关节转动贴合机械臂真实轮廓
+    const addArmProxy = (nodeName: string | null, size: [number, number, number], pos: [number, number, number], pick = true, cast = true) => {
+      const node = nodeName == null ? 0 : armRig!.nodeIndex(nodeName);
+      if (node < 0) return;
+      const local = new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion(), new THREE.Vector3(...size));
+      const mesh = armRig!.addProxy(node, unitBoxGeo, shadowProxyMat, local, { cast, name: `arm-proxy-${nodeName ?? 'base'}` });
+      if (pick) {
+        mesh.userData.instanceIds = armIds;
+        mesh.userData.kind = 'arm';
+        pickables.push(mesh);
+      }
+    };
+    addArmProxy(null, [1.25, 0.55, 1.25], [0, 0.28, 0]);
+    addArmProxy('J1', [0.72, 0.7, 0.72], [0, 0.35, 0]);
+    addArmProxy('J2', [0.5, 1.45, 0.5], [0, 0.72, 0]);
+    addArmProxy('J3', [1.45, 0.42, 0.46], [0.72, 0, 0]);
+    addArmProxy('J6', [0.55, 0.42, 0.72], [0.15, 0, 0]);
+    addArmProxy('Gripper', [0.5, 0.6, 0.95], [0.22, 0.05, 0], true, false);
+    armsGroup.add(armRig.group);
+  }
+
+  const ARM_JOINT_DEFS: { name: string; axis: 'x' | 'y' | 'z'; initialDeg: number }[] = [
+    { name: 'J1', axis: 'y', initialDeg: 0 },
+    { name: 'J2', axis: 'z', initialDeg: 62 },
+    { name: 'J3', axis: 'z', initialDeg: -52 },
+    { name: 'J4', axis: 'x', initialDeg: 0 },
+    { name: 'J5', axis: 'z', initialDeg: 8 },
+    { name: 'J6', axis: 'x', initialDeg: 0 },
+  ];
   layout.arms.forEach((cfg, idx) => {
-    const model = models.robot_arm;
     const az = ARM_Z;
     let root: THREE.Object3D;
-    let joints: ArmState['joints'] = [];
+    const joints: ArmJointState[] = [];
     let glbArm = false;
-    if (model) {
-      root = cloneModel(model);
+    if (armModel && armRig) {
+      root = armsGroup;
       glbArm = true;
-      const defs: { name: string; axis: 'x' | 'y' | 'z'; initialDeg: number }[] = [
-        { name: 'J1', axis: 'y', initialDeg: 0 },
-        { name: 'J2', axis: 'z', initialDeg: 62 },
-        { name: 'J3', axis: 'z', initialDeg: -52 },
-        { name: 'J4', axis: 'x', initialDeg: 0 },
-        { name: 'J5', axis: 'z', initialDeg: 8 },
-        { name: 'J6', axis: 'x', initialDeg: 0 },
-      ];
-      joints = [];
-      for (const d of defs) {
-        const obj = root.getObjectByName(d.name) ?? findNode(root, [d.name]);
-        if (obj) joints.push({ name: d.name, obj, base: obj.quaternion.clone(), axis: d.axis, amp: 0, phase: 0, speed: 1, initialDeg: d.initialDeg });
+      for (const d of ARM_JOINT_DEFS) {
+        const node = armRig.nodeIndex(d.name);
+        if (node < 0) continue;
+        const base = armRig.nodes[node].base;
+        const pos = new THREE.Vector3();
+        const quat = new THREE.Quaternion();
+        const scale = new THREE.Vector3();
+        base.decompose(pos, quat, scale);
+        joints.push({
+          name: d.name, node, obj: null, base: quat, pos, scale, local: base.clone(),
+          axis: d.axis, amp: 0, phase: 0, speed: 1, initialDeg: d.initialDeg,
+        });
       }
-      root.traverse((o) => {
-        const mm = o as THREE.Mesh;
-        if (mm.isMesh) {
-          mm.castShadow = false;
-          mm.receiveShadow = true;
-        }
-      });
-      addShadowProxy(root, [1.25, 0.55, 1.25], [0, 0.28, 0]);
-      for (const [jn, size, pos] of [
-        ['J1', [0.72, 0.7, 0.72], [0, 0.35, 0]],
-        ['J2', [0.5, 1.45, 0.5], [0, 0.72, 0]],
-        ['J3', [1.45, 0.42, 0.46], [0.72, 0, 0]],
-        ['J6', [0.55, 0.42, 0.72], [0.15, 0, 0]],
-      ] as [string, [number, number, number], [number, number, number]][]) {
-        const joint = root.getObjectByName(jn);
-        if (joint) addShadowProxy(joint, size, pos);
-      }
-      // 未找到标准关节名时，退化为整体轻微摆动，至少保证不静止
     } else {
       const fb = fallbackArm(mats);
       root = fb.root;
-      joints = fb.joints;
+      root.position.set(cfg.x, cfg.y, az);
+      // 面向输送线：模型前向 +X → 绕 Y 旋转 +90° 后面向 -Z（输送线位于机械臂南侧 2.5m）
+      root.rotation.y = Math.PI / 2;
+      floorGroups['3F'].add(root);
+      pickables.push(root);
+      for (const j of fb.joints) {
+        joints.push({
+          name: j.name, node: -1, obj: j.obj, base: j.base, pos: new THREE.Vector3(), scale: new THREE.Vector3(1, 1, 1),
+          local: new THREE.Matrix4(), axis: j.axis, amp: j.amp, phase: j.phase, speed: j.speed, initialDeg: j.initialDeg,
+        });
+      }
     }
-    root.name = `arm-${cfg.id}`;
-    root.userData.deviceId = cfg.id;
-    root.traverse((o) => (o.userData.deviceId = cfg.id));
-    root.position.set(cfg.x, cfg.y, az);
-    // 面向输送线：模型前向 +X → 绕 Y 旋转 +90° 后面向 -Z（输送线位于机械臂南侧 2.5m）
-    root.rotation.y = Math.PI / 2;
-    // 3F 东区平台 y=12；若模型自带底座，保持原点落地
-    floorGroups['3F'].add(root);
-    pickables.push(root);
+    const jointByNode = new Map<number, ArmJointState>();
+    for (const j of joints) if (j.node >= 0) jointByNode.set(j.node, j);
     arms.set(cfg.id, {
-      cfg, root, joints, curPhase: idx * 0.17, lastRaw: 0, offset: 0, state: 'running', worldX: cfg.x, worldZ: az, glb: glbArm, idxOffset: idx * 0.139,
+      cfg, rig: armRig, rigIndex: idx, joints, jointByNode, rootM: new THREE.Matrix4(), root,
+      curPhase: idx * 0.17, lastRaw: 0, offset: 0, state: 'running', worldX: cfg.x, worldZ: az, glb: glbArm, idxOffset: idx * 0.139,
     });
   });
 
@@ -602,6 +691,8 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       box(floorGroups['3F'], mats.emissiveRed, [0.03, 0.8, 0.03], [cfg.x + dx, ARM_FLOOR_Y + 0.78, zFront - 0.115]);
     }
   }
+  // 8 台机械臂的围栏立柱/横杆/网片/光栅按材质合并（InstancedMesh 自动跳过）
+  mergeStaticMeshes(floorGroups['3F']);
 
   /* ---------- AGV（按楼层 + 型号合并实例化） ---------- */
   const agvByFloorKind = new Map<string, Agv[]>();
@@ -643,17 +734,29 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       parts = fallbackAgvParts(kind, list.length, mats);
       for (const p of parts) sub.add(p.mesh);
     }
-    const agvInfo = AGV_KIND_INFO[kind];
-    const proxyH = Math.max(agvInfo.H + 0.06, kind === 'e10th' ? 1.88 : 0.46);
-    const proxyGeo = new THREE.BoxGeometry(agvInfo.L, proxyH, agvInfo.W);
-    const proxy = new THREE.InstancedMesh(proxyGeo, invisibleMat, list.length);
-    proxy.name = `agv-proxy-${key}`;
-    proxy.frustumCulled = false;
-    proxy.castShadow = true;
-    proxy.userData.instanceIds = list.map((a) => a.id);
-    proxy.userData.kind = 'agv';
-    sub.add(proxy);
-    pickables.push(proxy);
+    // 拾取 + 投影代理：按车型贴合真实外廓（e10th = 低车身 + 后部高门架；其余为低平台车）。
+    // 之前整机大包围盒比车身高出一大截，会把车旁/车后的点击吸走；现在逐块贴合车体。
+    const proxyParts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[] = [];
+    const agvIds = list.map((a) => a.id);
+    const addAgvProxy = (size: [number, number, number], pos: [number, number, number]) => {
+      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(size[0], size[1], size[2]), invisibleMat, list.length);
+      im.name = `agv-proxy-${key}`;
+      im.frustumCulled = false;
+      im.castShadow = true;
+      im.userData.instanceIds = agvIds;
+      im.userData.kind = 'agv';
+      sub.add(im);
+      pickables.push(im);
+      proxyParts.push({ mesh: im, local: new THREE.Matrix4().makeTranslation(pos[0], pos[1], pos[2]) });
+    };
+    if (kind === 'e10th') {
+      addAgvProxy([1.42, 0.34, 1.1], [0, 0.17, 0]);
+      addAgvProxy([0.34, 1.9, 0.52], [-0.545, 0.95, 0]);
+    } else if (kind === 'c10') {
+      addAgvProxy([1.16, 0.28, 1.08], [0, 0.14, 0]);
+    } else {
+      addAgvProxy([1.32, 0.2, 1.08], [0, 0.1, 0]);
+    }
 
     const states: AgvState[] = list.map((cfg, index) => {
       // CAD 车位是整齐的停机位；加一点确定性的停放偏移/角度，避免 146 台排成“小火车”
@@ -681,7 +784,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     });
     const cx = list.reduce((s, a) => s + a.x, 0) / list.length;
     const cz = list.reduce((s, a) => s + a.z, 0) / list.length;
-    agvGroups.push({ parts, lowParts, glbGroup, lowGroup, center: new THREE.Vector3(cx, floor === '3F' ? 12 : floor === '2F' ? 6 : 0, cz), ids: list.map((a) => a.id), proxy, labels: labelMesh, states, moving: false, kind });
+    agvGroups.push({ parts, lowParts, glbGroup, lowGroup, center: new THREE.Vector3(cx, floor === '3F' ? 12 : floor === '2F' ? 6 : 0, cz), ids: list.map((a) => a.id), proxyParts, labels: labelMesh, states, moving: false, kind, floor, dirty: true, lastGlb: null });
   }
 
   /* ---------- 更新循环 ---------- */
@@ -690,10 +793,14 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
   const agvT = new Map<string, AgvTelemetry>();
   const rootM = new THREE.Matrix4();
   const tmpQ = new THREE.Quaternion();
+  const tmpQ2 = new THREE.Quaternion();
   const tmpP = new THREE.Vector3();
   const tmpS = new THREE.Vector3(1, 1, 1);
   const upAxis = new THREE.Vector3(0, 1, 0);
-  const proxyLocal = new THREE.Matrix4();
+  const axisX = new THREE.Vector3(1, 0, 0);
+  const axisZ = new THREE.Vector3(0, 0, 1);
+  const identityQ = new THREE.Quaternion();
+  const armRootQ = new THREE.Quaternion().setFromAxisAngle(upAxis, Math.PI / 2);
   const partM = new THREE.Matrix4();
 
   function update(t: number, dt: number, telemetry: TelemetrySnapshot | null, cameraPos?: THREE.Vector3) {
@@ -722,15 +829,26 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       st.cur.x += (st.target.x - st.cur.x) * kC;
       st.cur.lift += (st.target.lift - st.cur.lift) * kC;
       st.cur.fork += (st.target.fork - st.cur.fork) * kC;
-      st.root.position.x = st.cur.x;
-      if (st.carriage) {
-        const scaleY = st.cfg.mastHeight / 19.5;
-        st.carriage.position.y = st.cur.lift / scaleY;
+      const scaleY = st.cfg.mastHeight / 19.5;
+      if (st.rig) {
+        // 实例化路径：根矩阵 × 载货台（局部 y 覆盖）× 货叉（局部 z 覆盖）
+        st.rootM.compose(tmpP.set(st.cur.x, 0, st.cfg.z), identityQ, tmpS.set(1, scaleY, 1));
+        if (st.carriageNode >= 0) st.carriageLocal.elements[13] = st.cur.lift / scaleY;
+        if (st.forkNode >= 0) st.forkLocal.elements[14] = st.forkBaseZ + st.cur.fork * 1.5;
+        const cn = st.carriageNode;
+        const fn = st.forkNode;
+        st.rig.setInstance(st.rigIndex, st.rootM, (n) => (n === cn ? st.carriageLocal : n === fn ? st.forkLocal : null));
+      } else {
+        if (st.root) st.root.position.x = st.cur.x;
+        if (st.carriage) st.carriage.position.y = st.cur.lift / scaleY;
+        if (st.fork) st.fork.position.z = st.forkBaseZ + st.cur.fork * 1.5;
       }
-      if (st.fork) st.fork.position.z = st.forkBaseZ + st.cur.fork * 1.5;
     }
+    for (const rig of craneRigs.values()) rig.commit();
 
     // 机械臂
+    const armsVisible = armsGroup.visible;
+    let armUpdated = false;
     for (const st of arms.values()) {
       const tt = armT.get(st.cfg.id);
       let raw: number;
@@ -745,6 +863,8 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
         raw = (t * 0.11 + st.curPhase) % 1;
         st.curPhase += 0.11 * dt;
       }
+      // 3F 以外视角实例化机械臂整组不可见：相位继续推进，但跳过矩阵写入
+      if (st.rig && !armsVisible) continue;
       const s = st.curPhase * Math.PI * 2;
       if (st.glb) {
         // manifest.suggestedCycle：6.4s 码垛循环（抓取 → 提升 → 旋转 → 放置 → 复位）
@@ -768,30 +888,49 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
           if (j.name === 'J4') angle = Math.sin(s * 2) * 5;
           if (j.name === 'J6') angle = Math.sin(s) * 10;
           const delta = ((angle - j.initialDeg) * Math.PI) / 180;
-          const q = new THREE.Quaternion().setFromAxisAngle(
-            j.axis === 'x' ? new THREE.Vector3(1, 0, 0) : j.axis === 'y' ? upAxis : new THREE.Vector3(0, 0, 1),
-            delta,
-          );
-          j.obj.quaternion.copy(j.base).multiply(q);
+          tmpQ.setFromAxisAngle(j.axis === 'x' ? axisX : j.axis === 'y' ? upAxis : axisZ, delta);
+          if (j.node >= 0) {
+            tmpQ2.copy(j.base).multiply(tmpQ);
+            j.local.compose(j.pos, tmpQ2, j.scale);
+          } else if (j.obj) {
+            j.obj.quaternion.copy(j.base).multiply(tmpQ);
+          }
         }
       } else {
         for (const j of st.joints) {
           const delta = Math.sin(s * j.speed + j.phase) * j.amp;
-          const q = new THREE.Quaternion().setFromAxisAngle(
-            j.axis === 'x' ? new THREE.Vector3(1, 0, 0) : j.axis === 'y' ? upAxis : new THREE.Vector3(0, 0, 1),
-            delta,
-          );
-          j.obj.quaternion.copy(j.base).multiply(q);
+          tmpQ.setFromAxisAngle(j.axis === 'x' ? axisX : j.axis === 'y' ? upAxis : axisZ, delta);
+          if (j.obj) j.obj.quaternion.copy(j.base).multiply(tmpQ);
         }
       }
-      // 轻微整体摆动，增强“作业中”的感觉（被限幅）
-      st.root.position.x = st.cfg.x;
+      if (st.rig) {
+        // 根矩阵：位置 + 面向输送线（绕 Y +90°）
+        st.rootM.compose(tmpP.set(st.cfg.x, st.cfg.y, ARM_Z), armRootQ, tmpS.set(1, 1, 1));
+        st.rig.setInstance(st.rigIndex, st.rootM, (n) => {
+          const j = st.jointByNode.get(n);
+          return j ? j.local : null;
+        });
+        armUpdated = true;
+      }
     }
+    if (armRig && armUpdated) armRig.commit();
 
     // AGV
     for (const grp of agvGroups) {
+      // 隐藏楼层不更新（省 CPU 与实例矩阵上传）
+      if (!floorGroups[grp.floor].visible) continue;
       if (grp.glbGroup && grp.lowGroup && cameraPos) {
-        const dist = cameraPos.distanceTo(grp.center);
+        // 同一楼层+车型可能横跨多个辅助车间（如 3F E10TH 的 16 台分布很开）。
+        // 若按批次平均中心切换 LOD，镜头贴近其中一台时仍可能只看到远景代理盒。
+        // 改用“离镜头最近的一台”为整个实例批次切高/低模。
+        let dist = Infinity;
+        for (const st of grp.states) {
+          const dx = cameraPos.x - st.cur.x;
+          const dy = cameraPos.y - st.cur.y;
+          const dz = cameraPos.z - st.cur.z;
+          const d = Math.hypot(dx, dy, dz);
+          if (d < dist) dist = d;
+        }
         // 1F/2F 的 AGV 在总览里也保留高模（这是主角资产）；3F 仅在拉近到码垛区时启用
         // 远距离统一轻量 LOD：总览/大场景先保帧率，近景（1F 接驳、2F 拣选、3F 码垛）再切高模。
         const useGlb = dist < (grp.center.y >= 11 ? 72 : 64);
@@ -799,7 +938,11 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
         grp.lowGroup.visible = !useGlb;
         if (grp.labels) grp.labels.visible = useGlb;
       }
+      const useGlb = grp.glbGroup ? grp.glbGroup.visible : true;
+      const lodSwitched = grp.lastGlb !== useGlb;
+      grp.lastGlb = useGlb;
       let moving = false;
+      let changed = grp.dirty || lodSwitched;
       for (const st of grp.states) {
         const tt = agvT.get(st.cfg.id);
         if (tt) {
@@ -814,41 +957,50 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
           st.speed = tt.speed ?? 0;
           if (Math.abs(st.target.x - st.cur.x) > 0.01 || Math.abs(st.target.z - st.cur.z) > 0.01) moving = true;
         }
-        st.cur.x += (st.target.x - st.cur.x) * kAgv;
-        st.cur.z += (st.target.z - st.cur.z) * kAgv;
-        st.cur.y += (st.target.y - st.cur.y) * kAgv;
-        // 最短路径角度插值
+        const dx = st.target.x - st.cur.x;
+        const dz = st.target.z - st.cur.z;
+        const dyv = st.target.y - st.cur.y;
         let dy = st.target.yaw - st.cur.yaw;
         while (dy > Math.PI) dy -= Math.PI * 2;
         while (dy < -Math.PI) dy += Math.PI * 2;
+        if (Math.abs(dx) > 1e-4 || Math.abs(dz) > 1e-4 || Math.abs(dyv) > 1e-4 || Math.abs(dy) > 1e-4) changed = true;
+        st.cur.x += dx * kAgv;
+        st.cur.z += dz * kAgv;
+        st.cur.y += dyv * kAgv;
         st.cur.yaw += dy * kAgv;
-        // 原地未动但处于运行状态：保持细微朝向；不做额外假动作
       }
       grp.moving = moving;
+      if (!changed) continue; // 全部静止且 LOD 未切换：跳过矩阵重写与缓冲上传
+      grp.dirty = false;
       for (let i = 0; i < grp.states.length; i++) {
         const st = grp.states[i];
         tmpP.set(st.cur.x, st.cur.y, st.cur.z);
         tmpQ.setFromAxisAngle(upAxis, st.cur.yaw);
         tmpS.set(1, 1, 1);
         rootM.compose(tmpP, tmpQ, tmpS);
-        for (const part of grp.parts) {
+        if (useGlb) {
+          for (const part of grp.parts) {
+            partM.multiplyMatrices(rootM, part.local);
+            part.mesh.setMatrixAt(i, partM);
+          }
+        } else {
+          for (const part of grp.lowParts) {
+            partM.multiplyMatrices(rootM, part.local);
+            part.mesh.setMatrixAt(i, partM);
+          }
+        }
+        for (const part of grp.proxyParts) {
           partM.multiplyMatrices(rootM, part.local);
           part.mesh.setMatrixAt(i, partM);
         }
-        for (const part of grp.lowParts) {
-          partM.multiplyMatrices(rootM, part.local);
-          part.mesh.setMatrixAt(i, partM);
-        }
-        // 代理盒（略高于模型中心）
-        const pinfo = AGV_KIND_INFO[grp.kind];
-        proxyLocal.makeTranslation(0, Math.max(pinfo.H + 0.06, grp.kind === 'e10th' ? 1.88 : 0.46) / 2, 0);
-        partM.multiplyMatrices(rootM, proxyLocal);
-        grp.proxy.setMatrixAt(i, partM);
       }
-      for (const part of grp.parts) part.mesh.instanceMatrix.needsUpdate = true;
-      for (const part of grp.lowParts) part.mesh.instanceMatrix.needsUpdate = true;
-      grp.proxy.instanceMatrix.needsUpdate = true;
-      if (grp.labels) updateAgvLabels(grp.labels, grp.states);
+      if (useGlb) {
+        for (const part of grp.parts) part.mesh.instanceMatrix.needsUpdate = true;
+        if (grp.labels) updateAgvLabels(grp.labels, grp.states);
+      } else {
+        for (const part of grp.lowParts) part.mesh.instanceMatrix.needsUpdate = true;
+      }
+      for (const part of grp.proxyParts) part.mesh.instanceMatrix.needsUpdate = true;
     }
   }
 

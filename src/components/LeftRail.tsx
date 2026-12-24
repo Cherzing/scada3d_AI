@@ -119,7 +119,7 @@ export function LeftRail() {
             <span className="ops-big__num">{stored != null ? fmtInt(stored) : '—'}</span>
             <span className="ops-big__label">在库托盘 / PALLETS IN STOCK</span>
             <span className="ops-big__sub">
-              规划货位 {fmtInt(totalPos)} · 双深货架 · 9 层
+              规划货位 {fmtInt(totalPos)} · 12 巷道 × 4 排 · 9 层
             </span>
           </div>
           <div className="ops-ring" role="img" aria-label={`库位使用率 ${pct.toFixed(1)}%`}>

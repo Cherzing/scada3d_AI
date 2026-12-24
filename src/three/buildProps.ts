@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FloorId } from '@shared/protocol';
 import type { SceneMaterials } from './materials';
 import type { SceneTextures } from './textures';
 import { makeStencilTexture } from './textures';
 import type { SiteLayout } from './types';
 import { addBox, addInstancedBoxes, type BoxSpec } from './buildHall';
+import { mergeStaticMeshes } from './mergeStatic';
 
 interface PropBuild {
   group: THREE.Group;
@@ -30,47 +30,16 @@ function mulberry32(a: number) {
  */
 function mergeStaticProps(floorGroups: Record<FloorId, THREE.Group>) {
   for (const fg of Object.values(floorGroups)) {
-    fg.updateMatrixWorld(true);
-    type Bucket = { material: THREE.Material; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[]; cast: boolean; receive: boolean };
-    const buckets = new Map<string, Bucket>();
-    fg.traverse((o) => {
-      if (!(o as THREE.Mesh).isMesh) return;
-      const mesh = o as THREE.Mesh;
-      if ((mesh as THREE.InstancedMesh).isInstancedMesh) return;
-      let p: THREE.Object3D | null = mesh.parent;
-      while (p && p !== fg) {
-        if (p.userData?.deviceId) return; // 可拾取设备组不拆
-        p = p.parent;
-      }
-      if (!mesh.geometry || !mesh.material || Array.isArray(mesh.material)) return;
-      const geo = mesh.geometry.clone();
-      geo.applyMatrix4(mesh.matrixWorld);
-      const key = `${(mesh.material as THREE.Material).uuid}|${geo.index ? 'i' : 'n'}|${geo.attributes.uv ? 'uv' : 'no'}`;
-      let b = buckets.get(key);
-      if (!b) {
-        b = { material: mesh.material as THREE.Material, geos: [], meshes: [], cast: false, receive: false };
-        buckets.set(key, b);
-      }
-      b.geos.push(geo);
-      b.meshes.push(mesh);
-      b.cast ||= mesh.castShadow;
-      b.receive ||= mesh.receiveShadow;
+    mergeStaticMeshes(fg, {
+      skip: (mesh) => {
+        let p: THREE.Object3D | null = mesh.parent;
+        while (p && p !== fg) {
+          if (p.userData?.deviceId) return true; // 可拾取设备组不拆
+          p = p.parent;
+        }
+        return false;
+      },
     });
-    for (const b of buckets.values()) {
-      if (b.geos.length < 2) {
-        b.geos.forEach((g) => g.dispose());
-        continue;
-      }
-      const merged = mergeGeometries(b.geos, false);
-      b.geos.forEach((g) => g.dispose());
-      if (!merged) continue;
-      const mesh = new THREE.Mesh(merged, b.material);
-      mesh.castShadow = b.cast;
-      mesh.receiveShadow = b.receive;
-      mesh.name = `props-merged-${b.material.name || b.material.type}`;
-      fg.add(mesh);
-      for (const m of b.meshes) m.parent?.remove(m);
-    }
   }
 }
 
@@ -203,6 +172,8 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
     haz.rotation.x = -Math.PI / 2;
     haz.position.set(l.x, 0.024, l.z);
     group.add(haz);
+    // 提升机静态框架按材质合并（~35 个盒体 → 个位数 draw call；子组保留 deviceId 供拾取）
+    mergeStaticMeshes(sub);
     pickables.push(sub);
   }
 
@@ -262,6 +233,17 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
     // 上下料衔接辊道
     addBox(sub, mats.galvanized, [2.8, 0.56, 0.9], [-2.9, 0.34, 0]);
     for (const z of [-0.38, 0.38]) addBox(sub, mats.steelDark, [2.8, 0.08, 0.06], [-2.9, 0.66, z], { cast: false });
+    // 静态部分按材质合并；转盘子树逐帧旋转，单独合并且不与机身混批
+    const underTurret = (mesh: THREE.Mesh) => {
+      let p: THREE.Object3D | null = mesh;
+      while (p && p !== sub) {
+        if (p === turret) return true;
+        p = p.parent;
+      }
+      return false;
+    };
+    mergeStaticMeshes(sub, { skip: underTurret });
+    mergeStaticMeshes(turret);
     pickables.push(sub);
     turrets.push({ obj: turret, id: w.id, phase: (w.x + w.z) * 0.13 });
   }
@@ -354,10 +336,13 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
   addInstancedBoxes(group, mats.wood, palletBoard, { name: 'empty-pallet-boards' });
   addInstancedBoxes(group, mats.wood, palletBlock, { name: 'empty-pallet-blocks' });
 
-  // 安全锥（橙色 + 反光带）
+  // 安全锥（橙色 + 反光带）—— 几何/材质全部共享，随后随楼层静态合批
   const coneGeo = new THREE.ConeGeometry(0.17, 0.62, 16);
   const coneMat = new THREE.MeshStandardMaterial({ color: '#F06A1F', roughness: 0.55, metalness: 0.05, envMapIntensity: 0.5 });
   const coneBaseMat = mats.rubber;
+  const coneBaseGeo = new THREE.BoxGeometry(0.38, 0.045, 0.38);
+  const coneBandGeo = new THREE.CylinderGeometry(0.115, 0.135, 0.1, 16, 1, true);
+  const coneBandMat = new THREE.MeshStandardMaterial({ color: '#EDE8DC', roughness: 0.5 });
   const coneSpots: [FloorId, number, number][] = [
     ['1F', -31, 68],
     ['1F', -31, 22],
@@ -380,11 +365,11 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
       cone.position.set(px, y + 0.33, pz);
       cone.castShadow = true;
       g.add(cone);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.045, 0.38), coneBaseMat);
+      const base = new THREE.Mesh(coneBaseGeo, coneBaseMat);
       base.position.set(px, y + 0.025, pz);
       base.receiveShadow = true;
       g.add(base);
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.135, 0.1, 16, 1, true), new THREE.MeshStandardMaterial({ color: '#EDE8DC', roughness: 0.5 }));
+      const band = new THREE.Mesh(coneBandGeo, coneBandMat);
       band.position.set(px, y + 0.4, pz);
       g.add(band);
     }
@@ -418,7 +403,7 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
     addBox(sub, mats.emissiveGreen, [0.045, 0.04, 0.045], [0.14, 1.49, 0], { cast: false, receive: false });
     // 周转箱 / 待拣纸箱
     addBox(sub, mats.boxTissueBlue, [0.48, 0.32, 0.38], [0.62, 0.16, 0.26]);
-    addBox(sub, mats.boxKraft, [0.46, 0.3, 0.36], [0.65, 0.15, -0.25]);
+    addBox(sub, mats.boxTissueGold, [0.46, 0.3, 0.36], [0.65, 0.15, -0.25]);
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55), mats.hazard);
     mat.rotation.x = -Math.PI / 2;
     mat.position.set(spot[0], 6.022, spot[1] + 0.2);
@@ -426,14 +411,12 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
     g.add(mat);
   }
 
-  // 少量灭火器 / 工具柜（墙边）
+  // 少量灭火器 / 工具柜（墙边）—— 直接进 1F 合批组
   for (const [x, z] of [[-35, -30], [-35, 30], [70, -40], [114, -40], [214, 10]] as [number, number][]) {
-    const sub = new THREE.Group();
-    sub.position.set(x, 0, z);
-    group.add(sub);
-    addBox(sub, mats.safetyRed, [0.28, 0.7, 0.28], [0, 0.35, 0], { name: 'extinguisher' });
-    addBox(sub, mats.steelDark, [0.42, 0.04, 0.42], [0, 0.02, 0]);
-    addBox(sub, mats.steelLight, [0.08, 0.12, 0.08], [0, 0.76, 0]);
+    const g = floorGroups['1F'];
+    addBox(g, mats.safetyRed, [0.28, 0.7, 0.28], [x, 0.35, z], { name: 'extinguisher' });
+    addBox(g, mats.steelDark, [0.42, 0.04, 0.42], [x, 0.02, z]);
+    addBox(g, mats.steelLight, [0.08, 0.12, 0.08], [x, 0.76, z]);
   }
 
   mergeStaticProps(floorGroups);

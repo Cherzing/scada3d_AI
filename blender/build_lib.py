@@ -291,6 +291,42 @@ class MeshBuilder:
             self.mat_names.append(m)
         return self._mat_idx[m]
 
+    # -- composition -------------------------------------------------------
+    def add_mesh(self, verts, faces, face_mats, uvs, smooths):
+        """Append an already-built raw mesh to this builder.
+
+        This is deliberately low level: callers are responsible for consistent
+        vertex/face windings, material indices and UV data. It makes it possible
+        to build a small component in its own builder (with arbitrary transform
+        helpers) and then merge it into the final body mesh at export time.
+        """
+        if len(faces) != len(face_mats) or len(faces) != len(uvs) or len(faces) != len(smooths):
+            raise ValueError("add_mesh: faces/materials/uvs/smooths length mismatch")
+        base = len(self.verts)
+        self.verts.extend((float(v[0]), float(v[1]), float(v[2])) for v in verts)
+        for f, fm, fuv, sm in zip(faces, face_mats, uvs, smooths):
+            self.faces.append(tuple(base + int(i) for i in f))
+            self.face_mats.append(int(fm))
+            self.uvs.append(list(fuv))
+            self.smooths.append(bool(sm))
+
+    def append(self, other, matrix=None):
+        """Merge another MeshBuilder, optionally through a 4x4 transform."""
+        mats = list(self.mat_names)
+        remap = []
+        for m in other.mat_names:
+            if m not in mats:
+                mats.append(m)
+            remap.append(mats.index(m))
+        if matrix is None:
+            verts = other.verts
+        else:
+            verts = [tuple(matrix @ Vector(v)) for v in other.verts]
+        face_mats = [remap[i] for i in other.face_mats]
+        self.mat_names = mats
+        self._mat_idx = {m: i for i, m in enumerate(mats)}
+        self.add_mesh(verts, other.faces, face_mats, other.uvs, other.smooths)
+
     def _append(self, local_verts, faces, uvs, m, smooths, center=(0, 0, 0), rotation=None, offset_uv=(0.0, 0.0)):
         """local_verts: local coordinates; UVs already computed in local frame."""
         if _ATLAS_ACTIVE and not self.raw_materials:

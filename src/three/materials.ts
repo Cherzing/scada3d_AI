@@ -18,6 +18,20 @@ export interface SceneMaterials {
   rackOrange: THREE.MeshStandardMaterial;
   convBlue: THREE.MeshStandardMaterial;
   convBlueDark: THREE.MeshStandardMaterial;
+  /** 现场输送机台面：蓝色花纹钢板 */
+  convDeck: THREE.MeshStandardMaterial;
+  /** 减速电机铸铁本色（现场为未喷漆的灰铸铁蜗轮蜗杆减速机） */
+  motorGray: THREE.MeshStandardMaterial;
+  /** 机架上被漆雾罩住的镀锌压条/过渡条（比新鲜镀锌暗，避免出现发白边框） */
+  convKerb: THREE.MeshStandardMaterial;
+  /** 现场双排滚子链：发黑合金钢，链板侧缘被磨亮 */
+  chainSteel: THREE.MeshStandardMaterial;
+  /** 链轮/销轴：渗碳后磨亮的合金钢，比链条亮得多 */
+  sprocketSteel: THREE.MeshStandardMaterial;
+  /** 驱动站凹槽两侧的黄色聚氨酯护垫（现场是饱和的桔黄，不是警示漆的黄） */
+  padYellow: THREE.MeshStandardMaterial;
+  /** 台面折弯压筋/无贴图的蓝漆面：与花纹板同色同粗糙度，避免出现一块发亮的"贴片" */
+  convPaint: THREE.MeshStandardMaterial;
   wireDeck: THREE.MeshStandardMaterial;
   safetyYellow: THREE.MeshStandardMaterial;
   safetyRed: THREE.MeshStandardMaterial;
@@ -111,22 +125,48 @@ export function createMaterials(tex: SceneTextures): SceneMaterials {
     }),
     rackBlueDark: std({ color: '#1B385B', roughness: 0.46, metalness: 0.4, envMapIntensity: 0.8 }),
     rackOrange: std({ color: '#D26A34', roughness: 0.38, metalness: 0.35, envMapIntensity: 0.95 }),
-    // 现场照片：输送机纵梁/端座为工业钢蓝，中央台面略深，链条为发黑合金钢
-    convBlue: std({ color: '#1D5F9B', roughness: 0.36, metalness: 0.48, envMapIntensity: 0.95 }),
-    convBlueDark: std({ color: '#17466F', roughness: 0.42, metalness: 0.45, envMapIntensity: 0.85 }),
+    // 现场照片：输送机纵梁/端座为工业钢蓝，中央台面为蓝色花纹钢板，链条为发黑合金钢
+    // 深钢蓝：现场照片取样 #2A5A78 / #1E4666，渲染里环境光会把亮度抬上去，
+    // 所以基色要比取样值再暗一档，最终成像才落到照片的区间。
+    convBlue: std({ color: '#12456E', roughness: 0.44, metalness: 0.28, envMapIntensity: 0.7 }),
+    convBlueDark: std({ color: '#0D2F4C', roughness: 0.48, metalness: 0.36, envMapIntensity: 0.7 }),
+    convDeck: std({
+      map: tex.convDeck,
+      roughnessMap: tex.convDeckRough,
+      normalMap: tex.convDeckNormal,
+      normalScale: new THREE.Vector2(0.72, 0.72),
+      color: new THREE.Color('#FFFFFF'),
+      // 现场是喷蓝漆的花纹钢板：漆膜基本不导电，高光必须压住底色，
+      // 否则在这种近距离机位下花纹板会发白、看起来像未喷漆的镀锌板。
+      roughness: 0.72,
+      metalness: 0.06,
+      envMapIntensity: 0.3,
+    }),
+    motorGray: std({ color: '#8C9298', roughness: 0.52, metalness: 0.42, envMapIntensity: 0.8 }),
+    convKerb: std({ color: '#6E7A82', roughness: 0.55, metalness: 0.55, envMapIntensity: 0.6 }),
+    // 现场链条是发黑的滚子链（不是不锈钢），整体压暗才能和蓝漆台面拉开层次；
+    // 链轮轴头/销轴是机加工面，明显更亮，负责在暗链条里点出节奏。
+    chainSteel: std({ color: '#4A4742', roughness: 0.42, metalness: 0.88, envMapIntensity: 0.9 }),
+    sprocketSteel: std({ color: '#A7A49E', roughness: 0.3, metalness: 0.92, envMapIntensity: 1.05 }),
+    padYellow: std({ color: '#D1900F', roughness: 0.56, metalness: 0.05, envMapIntensity: 0.45 }),
+    convPaint: std({ color: '#164A73', roughness: 0.66, metalness: 0.1, envMapIntensity: 0.4 }),
     wireDeck: std({ color: '#4A525B', roughness: 0.55, metalness: 0.58, envMapIntensity: 0.7 }),
     safetyYellow: std({ color: '#E9B12F', roughness: 0.44, metalness: 0.22, envMapIntensity: 0.85 }),
     safetyRed: std({ color: '#B92B22', roughness: 0.44, metalness: 0.32, envMapIntensity: 0.85 }),
     rubber: std({ color: '#141619', roughness: 0.86, metalness: 0.05, envMapIntensity: 0.3 }),
+    // 玻璃/包膜：禁止使用 transmission —— 只要场景里存在 transmission>0 的材质，
+    // three 每帧会把全部不透明物体再渲染进一张全分辨率 HalfFloat MSAA 离屏 RT。
+    // 用 clearcoat + 低粗糙度 + 透明混合近似玻璃高光，观感接近，渲染成本降一个数量级。
     glass: new THREE.MeshPhysicalMaterial({
       color: '#BFD7E8',
       roughness: 0.08,
       metalness: 0.0,
-      transmission: 0.6,
-      thickness: 0.15,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
       transparent: true,
-      opacity: 0.55,
-      envMapIntensity: 1.2,
+      opacity: 0.34,
+      depthWrite: false,
+      envMapIntensity: 1.35,
     }),
     belt: std({
       map: tex.belt,

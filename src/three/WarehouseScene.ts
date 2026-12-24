@@ -33,6 +33,7 @@ export interface SceneStats {
   points: number;
   activeAlarms: number;
   loadedModels: number;
+  totalModels: number;
 }
 
 export interface WarehouseSceneOptions {
@@ -60,10 +61,6 @@ const SEV_COLOR: Record<string, string> = {
   warning: '#FFB23F',
   info: '#6AC8FF',
 };
-
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
 
 /** 程序化黄昏天空（equirectangular，360° 无缝背景） */
 function makeDuskSkyTexture(): THREE.CanvasTexture {
@@ -149,8 +146,13 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   /* ------------------------------ 渲染器 / 场景 ------------------------------ */
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false });
   const dprParam = Number(params.get('dpr') ?? '');
-  const dprCap = Number.isFinite(dprParam) && dprParam > 0.4 ? Math.min(2, dprParam) : quality === 'low' ? 0.8 : 1.6;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+  const dprExplicit = Number.isFinite(dprParam) && dprParam > 0.4;
+  const dprCap = dprExplicit ? Math.min(2, dprParam) : quality === 'low' ? 0.8 : 1.6;
+  const baseDpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  // 自适应分辨率：低帧率时小幅降低像素比，恢复后再抬回；?dpr= 显式指定或 ?adaptive=off 时关闭
+  const adaptiveDpr = !dprExplicit && quality !== 'low' && params.get('adaptive') !== 'off';
+  let dprScale = 1;
+  renderer.setPixelRatio(baseDpr * dprScale);
   renderer.setSize(container.clientWidth, container.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -158,6 +160,10 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   // 默认保留阴影；?quality=low 或 ?shadows=off 可关掉 shadow pass 换帧率。
   renderer.shadowMap.enabled = quality !== 'low' && params.get('shadows') !== 'off';
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // 阴影贴图低频刷新（约 10Hz）：动态投影物只有缓慢移动的堆垛机/AGV/机械臂，
+  // 逐帧重绘 2048² 阴影图没有可见收益，却让每帧多跑一遍全部投影物。
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.setClearColor('#080a0d', 1);
   renderer.domElement.classList.add('twin-canvas');
   renderer.domElement.setAttribute('aria-label', '恒安重庆三期立体库三维数字孪生场景');
@@ -283,9 +289,13 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   const floorCoords: { id: string; floor: FloorId; x: number; z: number }[] = [];
   for (const d of devices) {
     if (d.type !== 'conveyor') continue;
-    const node = layout.conveyors.find((c) => c.id === sceneNodeOf(d));
-    if (node) floorCoords.push({ id: d.id, floor: node.floor, x: node.x, z: node.z });
-    else if (d.focus) floorCoords.push({ id: d.id, floor: d.floor, x: d.focus[0], z: d.focus[2] });
+    const node =
+      layout.conveyors.find((c) => c.id === sceneNodeOf(d) && c.floor === d.floor) ?? layout.conveyors.find((c) => c.id === sceneNodeOf(d));
+    if (node) {
+      // 以设备声明的楼层为准：个别 sceneNode（如 CP32 的 P02002）在布局里被标成 1F，
+      // 若沿用节点楼层会把 2F 设备塞进 1F 候选，导致 1F 输送线点出 2F 设备
+      floorCoords.push({ id: d.id, floor: d.floor, x: node.x, z: node.z });
+    } else if (d.focus) floorCoords.push({ id: d.id, floor: d.floor, x: d.focus[0], z: d.focus[2] });
   }
 
   const conveyors = buildConveyors(layout, mats, tex, floorCoords);
@@ -297,7 +307,9 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   // 加载 GLB（并行；缺失时使用兜底程序化模型）
   let models: ModelMap = {};
   let loadedModels = 0;
-  const modelKeys = ['crane_single', 'crane_dual', 'agv_c10', 'agv_e10tc', 'agv_e10th', 'robot_arm', 'pallet_tissue', 'pallet_kraft', 'pallet_roll'] as const;
+  // 货架/缓存区只使用一种成品托盘（pallet_tissue）；pallet_kraft / pallet_roll 不再加载，
+  // 避免为已弃用的货型多下载 8 MB GLB。
+  const modelKeys = ['crane_single', 'crane_dual', 'agv_c10', 'agv_e10tc', 'agv_e10th', 'robot_arm', 'pallet_tissue'] as const;
   try {
     models = await loadAllModels();
     loadedModels = modelKeys.filter((k) => !!models[k]).length;
@@ -352,6 +364,8 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   selectionInner.rotation.x = -Math.PI / 2;
   selectionInner.visible = false;
   scene.add(selectionInner);
+  // 输送线选中/聚焦的落点覆盖：逻辑设备只代表整条线，地面选中环与镜头都对准被点中的那一段
+  let selectionPoint: { id: string; pos: [number, number, number]; baseY: number; floor: FloorId } | null = null;
 
   /* ------------------------------ DOM 标注 ------------------------------ */
   const markerLayer = document.createElement('div');
@@ -513,28 +527,56 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   }
 
   /* ------------------------------ 相机动画 ------------------------------ */
+  // 镜头飞行：注视点沿起点→终点直线缓动；相机相对注视点的偏移按球坐标插值（半径几何缩放、方向走最短弧）。
+  // 关键在半径用几何（对数）缩放：拉近到近景时最后几米如果按直线匀速走，屏幕上会占掉大半行程，
+  // 低帧率下最后一两帧就变成“突然贴脸出现”；几何缩放让推拉在视觉上匀速，收尾不会被放大成一跳。
   let flying = false;
-  let flyT = 0;
   let flyDur = 1.35;
-  let flyStartMs = 0;
+  let flyElapsed = 0;
   let flyStartPos = new THREE.Vector3();
-  let flyEndPos = new THREE.Vector3();
   let flyStartTarget = new THREE.Vector3();
   let flyEndTarget = new THREE.Vector3();
+  let flyEndPos = new THREE.Vector3();
   let flyStartFov = camera.fov;
   let flyEndFov = camera.fov;
+  let flySpherical = { r0: 1, theta0: 0, phi0: 0, r1: 1, theta1: 0, phi1: 0 };
+  let dprHoldWindows = 0; // 飞行中及刚结束的统计窗口内不做自适应分辨率切换（重建缓冲会造成卡顿）
   let focusFollow: { id: string; posDx: number; posDy: number; posDz: number; tgtDx: number; tgtDy: number; tgtDz: number } | null = null;
 
+  // 五次缓动：两端加速度为 0（C2 连续），峰值速度只有平均速度的 1.875 倍（三次缓动是 3 倍，中段会“窜”一下）
+  function smootherstep(t: number): number {
+    const x = Math.min(1, Math.max(0, t));
+    return x * x * x * (x * (x * 6 - 15) + 10);
+  }
+
+  const _off = new THREE.Vector3();
+  function sphericalOf(pos: THREE.Vector3, target: THREE.Vector3) {
+    _off.subVectors(pos, target);
+    const r = Math.max(0.001, _off.length());
+    return { r, theta: Math.atan2(_off.x, _off.z), phi: Math.acos(THREE.MathUtils.clamp(_off.y / r, -1, 1)) };
+  }
+
   function flyTo(pos: [number, number, number], target: [number, number, number], fov = 36, duration = 1.35) {
+    // 先吸收上一段交互残留的 OrbitControls 阻尼，避免起飞/降落瞬间出现轻微位移
+    if (!flying) controls.update();
     flyStartPos.copy(camera.position);
     flyStartTarget.copy(controls.target);
-    flyEndPos.set(...pos);
     flyEndTarget.set(...target);
+    flyEndPos.set(...pos);
     flyStartFov = camera.fov;
     flyEndFov = fov;
-    flyT = 0;
-    flyDur = duration;
-    flyStartMs = performance.now();
+    const s = sphericalOf(camera.position, flyStartTarget);
+    const e = sphericalOf(flyEndPos, flyEndTarget);
+    // 方位角取最短路径，避免绕一整圈
+    let dTheta = e.theta - s.theta;
+    while (dTheta > Math.PI) dTheta -= Math.PI * 2;
+    while (dTheta < -Math.PI) dTheta += Math.PI * 2;
+    flySpherical = { r0: s.r, theta0: s.theta, phi0: s.phi, r1: e.r, theta1: s.theta + dTheta, phi1: e.phi };
+    // 时长按“位移 + 缩放倍率”估算：拉近倍率越大越要给足时间，低帧率下才有足够帧数把收尾铺开
+    const travel = flyStartPos.distanceTo(flyEndPos);
+    const zoom = Math.abs(Math.log(e.r / s.r));
+    flyDur = THREE.MathUtils.clamp(duration * (0.75 + travel / 200 + zoom * 0.35), 1.0, 2.0);
+    flyElapsed = 0;
     focusFollow = null;
     flying = true;
     controls.enabled = false;
@@ -555,16 +597,40 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     flyTo(cam.position, cam.target, cam.fov ?? 36, duration);
   }
 
-  function focusDevice(deviceId: string, duration = 1.25) {
+  function focusDevice(deviceId: string, duration = 1.25, focusPoint?: [number, number, number] | null) {
     const dev = deviceById.get(deviceId);
     const anchor = resolveAnchor(deviceId);
     if (!anchor) return;
     const [x, y, z] = anchor.pos;
-    const type = dev?.type ?? 'conveyor';
+    // 场景里有 146 台 AGV，只有 22 台登记为逻辑设备；未登记的按场景归属推断类型，保证双击也能用对应近景机位
+    const type =
+      dev?.type ??
+      (equipment.agvs.has(deviceId) ? 'agv' : equipment.cranes.has(deviceId) ? 'stacker' : equipment.arms.has(deviceId) ? 'arm' : 'conveyor');
     const floorY = anchor.baseY;
     let pos: [number, number, number];
     let target: [number, number, number];
     let fov = 34;
+    if (type === 'conveyor' && focusPoint) {
+      // 输送线：740 段共用 7 个逻辑设备，锚点只代表整条线的一个点。
+      // 聚焦时对准“被点中的那一段”（focusPoint），沿当前视线方向拉近，而不是飞回逻辑设备的固定锚点。
+      const [px, py, pz] = focusPoint;
+      const dx = camera.position.x - px;
+      const dy = camera.position.y - py;
+      const dz = camera.position.z - pz;
+      // 水平方向沿用当前视线，俯角收敛到 18°~54°：既保持原视角方向，又不会超出 OrbitControls 极角限制（避免降落瞬间被夹回）
+      const hLen = Math.hypot(dx, dz) || 1;
+      const elev = THREE.MathUtils.clamp(Math.atan2(Math.max(dy, 0), hLen), 0.32, 0.95);
+      const dist = 9;
+      pos = [
+        px + (dx / hLen) * Math.cos(elev) * dist,
+        Math.max(floorY + 2.2, py + Math.sin(elev) * dist),
+        pz + (dz / hLen) * Math.cos(elev) * dist,
+      ];
+      target = [px, py + 0.25, pz];
+      fov = 36;
+      flyTo(pos, target, fov, Math.min(duration, 1.05));
+      return;
+    }
     if (type === 'stacker') {
       // 站在巷道中线的前方看向堆垛机：避免被相邻货架遮挡，同时保留两侧货架纵深
       target = [x, 9.6, z];
@@ -616,7 +682,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     if (intent.kind === 'preset') {
       applyPreset(intent.id);
     } else if (intent.kind === 'device') {
-      focusDevice(intent.id);
+      focusDevice(intent.id, undefined, intent.focus ?? null);
     } else if (intent.kind === 'floor') {
       const map: Record<string, string> = { '1F': 'agv', '2F': 'picking', '3F': 'inbound', all: 'overview' };
       applyPreset(map[intent.id] ?? 'overview');
@@ -678,6 +744,8 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   let downPos = { x: 0, y: 0 };
   let downAt = 0;
   let pointerActive = false;
+  // 双击判定：同一设备、两次 pointerup 间隔 ≤360ms 且位移 ≤8px
+  let lastClick = { deviceId: '', kind: null as string | null, point: null as [number, number, number] | null, at: 0, x: 0, y: 0 };
 
   function isVisible(obj: THREE.Object3D): boolean {
     let o: THREE.Object3D | null = obj;
@@ -688,7 +756,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     return true;
   }
 
-  function hitDevice(list: THREE.Object3D[], clientX: number, clientY: number): { deviceId: string; alarmId?: string } | null {
+  function hitDevice(list: THREE.Object3D[], clientX: number, clientY: number): { deviceId: string; alarmId?: string; kind?: string; point?: [number, number, number] } | null {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -711,7 +779,14 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       }
       if (deviceId) {
         const active = useAppStore.getState().alarms.find((a) => a.deviceId === deviceId && (a.status === 'active' || a.status === 'acknowledged'));
-        return { deviceId, alarmId: active?.id };
+        // 代理盒上带 kind（agv / crane / arm / conveyor），供未登记设备在详情面板回退显示正确类型；
+        // point 为射线命中的世界坐标（输送线聚焦到被点中的那一段用）
+        return {
+          deviceId,
+          alarmId: active?.id,
+          kind: o.userData.kind as string | undefined,
+          point: hit.point ? [hit.point.x, hit.point.y, hit.point.z] : undefined,
+        };
       }
     }
     return null;
@@ -723,8 +798,9 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     if (hoverRaf) return;
     hoverRaf = requestAnimationFrame(() => {
       hoverRaf = 0;
+      if (flying) return; // 飞行途中不做悬停射线检测，避免抢占帧时间
       // 悬停时只用代理/设备级对象，避免每帧对 2 万个实例做射线检测
-      const hoverList = pickables.filter((o) => o.userData?.kind === 'agv' || o.userData?.deviceId || o.parent?.userData?.deviceId);
+      const hoverList = pickables.filter((o) => o.userData?.kind === 'agv' || o.userData?.instanceIds || o.userData?.deviceId || o.parent?.userData?.deviceId);
       const hit = hitDevice(hoverList, clientX, clientY);
       const id = hit?.deviceId ?? null;
       if (id !== lastHoverId) {
@@ -754,9 +830,35 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     if (ev.button !== 0) return;
     const hit = hitDevice(pickables, ev.clientX, ev.clientY);
     const st = useAppStore.getState();
+    const now = performance.now();
+    const inDoubleWindow = now - lastClick.at <= 360 && Math.hypot(ev.clientX - lastClick.x, ev.clientY - lastClick.y) <= 8;
     if (hit) {
-      st.selectDevice(hit.deviceId, { alarmId: hit.alarmId ?? null, fromScene: true });
+      // 输送线：聚焦/选中环都落在被点中的那一段（hit.point），而不是逻辑设备的固定锚点
+      const pt = hit.kind === 'conveyor' && hit.point ? hit.point : null;
+      const isDouble = lastClick.deviceId === hit.deviceId && inDoubleWindow;
+      if (isDouble) {
+        lastClick = { deviceId: '', kind: null, point: null, at: 0, x: 0, y: 0 };
+        // 双击模型：选中并拉近镜头聚焦放大（复用设备聚焦机位 + 运动跟随）
+        st.selectDevice(hit.deviceId, { alarmId: hit.alarmId ?? null, fromScene: false, kind: hit.kind ?? null, focus: pt });
+      } else {
+        lastClick = { deviceId: hit.deviceId, kind: hit.kind ?? null, point: pt, at: now, x: ev.clientX, y: ev.clientY };
+        st.selectDevice(hit.deviceId, { alarmId: hit.alarmId ?? null, fromScene: true, kind: hit.kind ?? null });
+      }
+      if (pt) {
+        const floor = deviceById.get(hit.deviceId)?.floor ?? '1F';
+        selectionPoint = { id: hit.deviceId, pos: pt, baseY: FLOOR_ELEV[floor], floor };
+      } else {
+        selectionPoint = null;
+      }
+    } else if (lastClick.deviceId && inDoubleWindow) {
+      // 第二击落空（移动中的模型刚好移开几厘米）：仍按首击命中的同一设备做双击聚焦，避免“双击没反应”
+      const id = lastClick.deviceId;
+      const kind = lastClick.kind;
+      const focus = lastClick.point;
+      lastClick = { deviceId: '', kind: null, point: null, at: 0, x: 0, y: 0 };
+      st.selectDevice(id, { fromScene: false, kind, focus });
     } else {
+      lastClick = { deviceId: '', kind: null, point: null, at: 0, x: 0, y: 0 };
       st.clearSelection();
     }
   }
@@ -766,9 +868,11 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
 
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerleave', onPointerLeave);
-  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  // pointerdown / wheel 用捕获阶段：飞行途中用户一按/一滚就能先取消飞行并启用 OrbitControls，
+  // 否则 OrbitControls 的监听先执行（此时还处于禁用态）会把这次操作吞掉，必须再操作一次才有反应。
+  renderer.domElement.addEventListener('pointerdown', onPointerDown, true);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
-  renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: true, capture: true });
   renderer.domElement.style.cursor = 'grab';
   renderer.domElement.style.touchAction = 'none';
 
@@ -780,6 +884,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     if (state.cameraIntent !== prev.cameraIntent) handleCameraIntent(state.cameraIntent);
     if (state.selectedDeviceId !== prev.selectedDeviceId) {
       selectedDeviceId = state.selectedDeviceId;
+      if (selectionPoint && selectionPoint.id !== selectedDeviceId) selectionPoint = null;
       if (state.selectedDeviceId && state.cameraIntent === prev.cameraIntent) {
         // 从 3D 点击选择：不移动镜头
       }
@@ -810,8 +915,10 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     const h = Math.max(240, container.clientHeight);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(baseDpr * dprScale);
     renderer.setSize(w, h, false);
     if (composer) {
+      composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(w, h);
       if (gtaoPass) gtaoPass.setSize(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
       if (bloomPass) bloomPass.setSize(w, h);
@@ -832,22 +939,16 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   let lastStatsAt = 0;
   let currentFps = 60;
   const proj = { x: 0, y: 0, visible: false };
+  let shadowFrames = 0;
+  let dprCooldown = 0;
+  let dprBadWindows = 0;
+  let dprGoodWindows = 0;
 
   // 初始相机路径：从略高处缓慢进入（仅首屏一次）
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   if (!reduceMotion) {
-    const cam0 = camera.position.clone().add(new THREE.Vector3(-18, 9, 16));
-    flyStartPos.copy(cam0);
-    camera.position.copy(cam0);
-    flyStartTarget.copy(controls.target);
-    flyEndTarget.copy(controls.target);
-    flyEndPos.set(...defaultCam.position);
-    flyStartFov = camera.fov;
-    flyEndFov = defaultCam.fov ?? 34;
-    flyT = 0;
-    flyDur = 2.2;
-    flying = true;
-    controls.enabled = false;
+    camera.position.add(new THREE.Vector3(-18, 9, 16));
+    flyTo(defaultCam.position, defaultCam.target, defaultCam.fov ?? 34, 2.2);
   }
 
   function updateAlarmFx(dt: number) {
@@ -876,7 +977,10 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     }
     // 选中设备地面环
     if (selectedDeviceId) {
-      const anchor = resolveAnchor(selectedDeviceId);
+      const override = selectionPoint && selectionPoint.id === selectedDeviceId ? selectionPoint : null;
+      const anchor = override
+        ? { pos: override.pos, baseY: override.baseY, floor: override.floor as FloorId | 'ALL' }
+        : resolveAnchor(selectedDeviceId);
       if (anchor) {
         const dev = deviceById.get(selectedDeviceId);
         const filter = useAppStore.getState().floorFilter;
@@ -940,9 +1044,13 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     t += dt;
 
     if (flying) {
-      // 使用真实时间而非被 clamp 的 dt：低帧率下镜头也按约定时长到达
-      flyT = (performance.now() - flyStartMs) / (flyDur * 1000);
-      const k = easeInOutCubic(Math.min(1, flyT));
+      // 按帧累加（单帧最多计 80ms）：偶发卡顿只会让飞行略微延长，不会一帧“瞬移”一大段
+      flyElapsed += Math.min(rawDt, 0.08);
+      const t01 = Math.min(1, flyElapsed / flyDur);
+      // 注视点比推近更早到位（62% 行程内完成转向，剩余行程只做推近）：
+      // 先“转头对准目标”再“推近”，避免拉近时目标横穿画面造成的甩镜。
+      const kT = smootherstep(Math.min(1, t01 / 0.62));
+      const kR = smootherstep(t01);
       if (focusFollow) {
         const anchorNow = resolveAnchor(focusFollow.id);
         if (anchorNow) {
@@ -950,13 +1058,25 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
           flyEndTarget.set(anchorNow.pos[0] + focusFollow.tgtDx, focusFollow.tgtDy, anchorNow.pos[2] + focusFollow.tgtDz);
         }
       }
-      camera.position.lerpVectors(flyStartPos, flyEndPos, k);
-      controls.target.lerpVectors(flyStartTarget, flyEndTarget, k);
-      camera.fov = flyStartFov + (flyEndFov - flyStartFov) * k;
+      // 注视点缓动平移；相机位置由相对注视点的球坐标偏移还原（半径几何缩放 → 推拉视觉匀速）
+      controls.target.lerpVectors(flyStartTarget, flyEndTarget, kT);
+      const sp = flySpherical;
+      const r = sp.r0 * Math.pow(sp.r1 / sp.r0, kR);
+      const theta = sp.theta0 + (sp.theta1 - sp.theta0) * kT;
+      const phi = sp.phi0 + (sp.phi1 - sp.phi0) * kT;
+      const sinPhi = Math.sin(phi);
+      camera.position.set(
+        controls.target.x + r * sinPhi * Math.sin(theta),
+        controls.target.y + r * Math.cos(phi),
+        controls.target.z + r * sinPhi * Math.cos(theta),
+      );
+      camera.fov = flyStartFov + (flyEndFov - flyStartFov) * kR;
       camera.updateProjectionMatrix();
-      if (flyT >= 1) {
+      if (t01 >= 1) {
         flying = false;
         focusFollow = null;
+        dprHoldWindows = 2;
+        shadowFrames = 999; // 落地立即补一帧阴影，避免飞行期间暂停阴影造成滞后
         controls.enabled = true;
         controls.autoRotate = useAppStore.getState().autoRotate;
         controls.update();
@@ -972,6 +1092,18 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     updateAlarmFx(dt);
     updateMarkers();
 
+    // 阴影图低频刷新：高帧率时约 12Hz，低帧率时每 2 帧一次（100ms 内慢速设备阴影位移不可见）
+    // 镜头飞行期间暂停：每次刷新都要把全场景投影物再画一遍，低帧率下会周期性地把某一帧拉长一倍，
+    // 正是飞行时“顿一下再冲一下”的来源；落地帧会立即补刷。
+    if (renderer.shadowMap.enabled && !flying) {
+      shadowFrames += 1;
+      const every = currentFps >= 30 ? 5 : 2;
+      if (shadowFrames >= every) {
+        shadowFrames = 0;
+        renderer.shadowMap.needsUpdate = true;
+      }
+    }
+
     if (composer) composer.render();
     else renderer.render(scene, camera);
 
@@ -983,6 +1115,37 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       fpsAcc = 0;
       fpsFrames = 0;
       fpsTimer = 0;
+      // 自适应分辨率（保守策略：连续 2 个统计窗口 <32 FPS 才降一档，最低 0.8×；连续 4 个窗口 >52 FPS 才抬回）
+      if (adaptiveDpr) {
+        if (dprCooldown > 0) {
+          dprCooldown -= 1;
+        } else if (flying || dprHoldWindows > 0) {
+          // 镜头飞行期间冻结自适应分辨率：中途切 DPR 会重建渲染缓冲，表现为飞行卡顿
+          if (!flying && dprHoldWindows > 0) dprHoldWindows -= 1;
+          dprBadWindows = 0;
+          dprGoodWindows = 0;
+        } else if (currentFps < 32) {
+          dprBadWindows += 1;
+          dprGoodWindows = 0;
+        } else if (currentFps > 52) {
+          dprGoodWindows += 1;
+          dprBadWindows = 0;
+        } else {
+          dprBadWindows = 0;
+          dprGoodWindows = 0;
+        }
+        if (dprBadWindows >= 2 && dprScale > 0.8) {
+          dprScale = Math.max(0.8, dprScale * 0.88);
+          dprBadWindows = 0;
+          dprCooldown = 3;
+          resize();
+        } else if (dprGoodWindows >= 4 && dprScale < 1) {
+          dprScale = Math.min(1, dprScale * 1.1);
+          dprGoodWindows = 0;
+          dprCooldown = 3;
+          resize();
+        }
+      }
       const now = performance.now();
       if (now - lastStatsAt > 700) {
         lastStatsAt = now;
@@ -993,13 +1156,32 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
           points: renderer.info.render.points,
           activeAlarms: alarmVisuals.size,
           loadedModels,
+          totalModels: modelKeys.length,
         });
       }
     }
   }
 
-  // 等一帧让 shader 编译；先渲染一次，避免首帧全黑
+  // 先编译着色器并渲染首帧（避免首帧全黑）。首帧渲染会确定阴影贴图/环境贴图状态，
+  // 之后必须再编译一次，补齐“接收阴影”等材质变体（首次 compile 漏掉的 AGV 高模 5 个程序）——
+  // 否则首次拉近到 AGV 触发高 LOD 时会现场编译着色器，实测卡顿 1.5~2.3 秒。
+  // 注意：首帧渲染前必须先跑一次设备更新，把代理盒实例矩阵写好——否则渲染管线会在矩阵还是单位阵时
+  // 缓存 InstancedMesh 的包围球（落在原点、半径 0.9），后续射线拾取全部落空（点 AGV/堆垛机/机械臂无反应）。
+  equipment.update(0, 0, latestTelemetry, camera.position);
+  conveyors.update(0, 0, true);
+  // 高 LOD AGV 组与机械臂默认不可见，首帧渲染不会碰到它们；这里临时打开让首帧顺带完成
+  // 着色器编译与顶点缓冲上传，否则首次拉近到 AGV（触发 LOD 切换）或切到 3F 时现场做，实测卡顿 0.3~2 秒。
+  const warmRestore: THREE.Object3D[] = [];
+  equipment.group.traverse((o) => {
+    if (!o.visible && (/^agvs-hi-/.test(o.name) || /^arm-/.test(o.name))) {
+      warmRestore.push(o);
+      o.visible = true;
+    }
+  });
   renderer.compile(scene, camera);
+  renderer.render(scene, camera);
+  renderer.compile(scene, camera);
+  for (const o of warmRestore) o.visible = false;
   animate();
 
   // 调试 / 自动化调机接口：用于相机与曝光的快速迭代、最终截图脚本
@@ -1009,6 +1191,10 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       controls.enabled = true;
       camera.position.set(...pos);
       controls.target.set(...target);
+      // OrbitControls 会把相机夹到 minDistance 之外；调机/截图需要真正贴近目标，
+      // 因此这里按请求距离临时放宽下限（不小于 0.4 m）。
+      const dist = camera.position.distanceTo(controls.target);
+      controls.minDistance = Math.max(0.4, Math.min(6, dist * 0.6));
       camera.fov = fov;
       camera.updateProjectionMatrix();
       controls.update();
@@ -1033,6 +1219,9 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     },
     getScene() {
       return scene;
+    },
+    getRenderer() {
+      return renderer;
     },
     setUiVisible(v: boolean) {
       document.querySelectorAll<HTMLElement>('.topbar,.left-rail,.right-rail,.bottom-dock-wrap,.corner-hint,.bottom-stats,.toast-stack,.scene-markers,.stage-scrim,.stage-vignette').forEach((el) => {
@@ -1074,9 +1263,9 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     window.removeEventListener('resize', resize);
     renderer.domElement.removeEventListener('pointermove', onPointerMove);
     renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
-    renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+    renderer.domElement.removeEventListener('pointerdown', onPointerDown, true);
     renderer.domElement.removeEventListener('pointerup', onPointerUp);
-    renderer.domElement.removeEventListener('wheel', onWheel);
+    renderer.domElement.removeEventListener('wheel', onWheel, true);
     controls.dispose();
     markerLayer.remove();
     composer?.dispose();

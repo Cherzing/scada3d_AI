@@ -209,7 +209,9 @@ export function BottomStats() {
         <span className="bottom-stats__item">POST <b>GTAO · BLOOM</b></span>
       )}
       <span className="bottom-stats__sep" />
-      <span className="bottom-stats__item bottom-stats__item--dim">WEBGL2 · ACES · {stats?.loadedModels === 8 ? 'GLB PBR' : stats ? 'HYBRID' : '—'}</span>
+      <span className="bottom-stats__item bottom-stats__item--dim">
+        WEBGL2 · ACES · {stats && stats.totalModels > 0 && stats.loadedModels === stats.totalModels ? 'GLB PBR' : stats ? 'HYBRID' : '—'}
+      </span>
     </div>
   );
 }
@@ -226,7 +228,7 @@ export function CornerHint() {
       <span className="dot-sep" />
       <span>右键平移</span>
       <span className="dot-sep" />
-      <span>点击设备查看详情</span>
+      <span>单击选中 · 双击聚焦放大</span>
     </div>
   );
 }

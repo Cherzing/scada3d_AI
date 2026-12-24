@@ -3,16 +3,13 @@ import type { SceneMaterials } from './materials';
 import type { SceneTextures } from './textures';
 import { makeSignTexture } from './textures';
 import type { SiteLayout } from './types';
-import { addBox, addInstancedBoxes, type BoxSpec } from './buildHall';
-
-export type PalletVariant = 'tissue' | 'kraft' | 'roll';
+import { addInstancedBoxes, type BoxSpec } from './buildHall';
 
 export interface PalletSlot {
   x: number;
   y: number;
   z: number;
   yaw: number;
-  variant: PalletVariant;
   aisle: number;
   row: string;
   bay: number;
@@ -64,19 +61,20 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
   const labelPlates: BoxSpec[] = [];
 
   const L = layout.site.rack.levels;
-  const B = layout.site.rack.bayCount;
   const rowH = layout.site.rack.baseY + L * layout.site.rack.levelH + 0.32;
-  const rackX0 = layout.site.rack.x0;
   const rackX1 = layout.site.rack.x1;
   const gantryY = layout.rails[0]?.gantryY ?? rowH + 1.3;
 
   for (const row of layout.racks) {
+    const B = row.bayCount;
     const bayW = (row.x1 - row.x0) / B;
     const halfD = row.depth / 2;
     const zFront = row.z - halfD + 0.09;
     const zBack = row.z + halfD - 0.09;
-    const aisleDir = row.side === 'N' ? 1 : -1;
-    const aisleFaceZ = row.z + aisleDir * (halfD + 0.02);
+    // 内排（面向本组堆垛机巷道）标签贴在朝巷道一侧横梁；外排与内排背靠背，标签贴外侧横梁。
+    const towardAisle = row.centreZ >= row.z ? 1 : -1;
+    const labelDir = row.inner === false ? -towardAisle : towardAisle;
+    const labelFaceZ = row.z + labelDir * (halfD + 0.02);
 
     // 立柱
     for (let i = 0; i <= B; i++) {
@@ -101,7 +99,7 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
         decks.push({ p: [cx, levelBase + 0.008, row.z], s: [bayW - 0.085, 0.022, row.depth - 0.16] });
         // 小货位标签（贴在朝巷道的横梁上）
         if (i % 2 === 0) {
-          labelPlates.push({ p: [cx - bayW * 0.28, beamY + 0.01, aisleFaceZ], s: [0.2, 0.085, 0.012] });
+          labelPlates.push({ p: [cx - bayW * 0.28, beamY + 0.01, labelFaceZ], s: [0.2, 0.085, 0.012] });
         }
       }
       for (let i = 0; i <= B; i += 2) {
@@ -150,65 +148,73 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
   addInstancedBoxes(group, mats.emissiveWarm, labelPlates, { cast: false, receive: false, name: 'rack-labels' });
 
   // 巷道端头标识牌
+  const signPosts: BoxSpec[] = [];
+  const railBeams: BoxSpec[] = [];
+  const railPosts: BoxSpec[] = [];
   for (const a of layout.aisles) {
-    const signTex = makeSignTexture(a.id, `${a.craneId}  ·  ${L} LEVELS`, {
+    const signTex = makeSignTexture(a.id, `${a.craneId} · 4 排 / ${L} 层`, {
       width: 512,
       height: 384,
       bg: '#0E1A2D',
       fg: '#F5F0E6',
       accent: '#E8A04A',
     });
+    const aisleX0 = Math.min(...a.rows.map((r) => r.x0));
     const mat = new THREE.MeshBasicMaterial({ map: signTex, toneMapped: true, fog: true });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.16), mat);
-    sign.position.set(rackX0 - 0.28, rowH + 0.75, a.centerZ);
+    sign.position.set(aisleX0 - 0.28, rowH + 0.75, a.centerZ);
     sign.rotation.y = -Math.PI / 2;
     sign.name = `aisle-sign-${a.id}`;
     group.add(sign);
     signs.push(sign);
-    // 细支架
-    addBox(group, mats.structureDark, [0.08, 1.5, 0.08], [rackX0 - 0.17, rowH + 0.75, a.centerZ - 0.9], { cast: false });
-    addBox(group, mats.structureDark, [0.08, 1.5, 0.08], [rackX0 - 0.17, rowH + 0.75, a.centerZ + 0.9], { cast: false });
-    addBox(group, mats.structureDark, [0.08, 0.08, 1.9], [rackX0 - 0.17, rowH + 1.42, a.centerZ], { cast: false });
+    // 细支架（合入实例化）
+    signPosts.push({ p: [aisleX0 - 0.17, rowH + 0.75, a.centerZ - 0.9], s: [0.08, 1.5, 0.08] });
+    signPosts.push({ p: [aisleX0 - 0.17, rowH + 0.75, a.centerZ + 0.9], s: [0.08, 1.5, 0.08] });
+    signPosts.push({ p: [aisleX0 - 0.17, rowH + 1.42, a.centerZ], s: [0.08, 0.08, 1.9] });
   }
 
   // 顶部导向轨 / 天轨（位于堆垛机顶）
   for (const a of layout.aisles) {
-    const rail = layout.rails[0];
+    const rail = layout.rails.find((r) => r.aisle === a.no) ?? layout.rails[0];
+    const rackX0 = Math.min(...a.rows.map((r) => r.x0));
     const railLen = rail ? rail.x1 - rail.x0 : (rackX1 - rackX0) + 1.2;
     const railCenter = rail ? (rail.x0 + rail.x1) / 2 : (rackX0 + rackX1) / 2;
-    addBox(group, mats.steelDark, [railLen, 0.12, 0.16], [railCenter, gantryY, a.centerZ], { cast: false });
-    addBox(group, mats.structureDark, [0.12, 0.5, 0.12], [rail ? rail.x0 + 0.5 : rackX0 - 1.3, gantryY - 0.22, a.centerZ], { cast: false });
-    addBox(group, mats.structureDark, [0.12, 0.5, 0.12], [rail ? rail.x1 - 0.5 : rackX1 + 1.3, gantryY - 0.22, a.centerZ], { cast: false });
+    railBeams.push({ p: [railCenter, gantryY, a.centerZ], s: [railLen, 0.12, 0.16] });
+    railPosts.push({ p: [rail ? rail.x0 + 0.5 : rackX0 - 1.3, gantryY - 0.22, a.centerZ], s: [0.12, 0.5, 0.12] });
+    railPosts.push({ p: [rail ? rail.x1 - 0.5 : rackX1 + 1.3, gantryY - 0.22, a.centerZ], s: [0.12, 0.5, 0.12] });
   }
+  addInstancedBoxes(group, mats.structureDark, [...signPosts, ...railPosts], { cast: false, name: 'rack-sign-supports' });
+  addInstancedBoxes(group, mats.steelDark, railBeams, { cast: false, name: 'rack-top-rails' });
 
   /* ---------------- 货位占用与装载 ---------------- */
   const slots: PalletSlot[] = [];
   const aisleFill = [0.76, 0.81, 0.72, 0.64, 0.59, 0.67, 0.74, 0.61, 0.69, 0.77, 0.65, 0.83];
   for (const row of layout.racks) {
+    const B = row.bayCount;
+    const positionsDeep = row.positionsDeep ?? layout.site.rack.positionsDeep ?? 1;
     const bayW = (row.x1 - row.x0) / B;
     const rnd = mulberry32(hashStr(row.id) ^ 0x51ed270b);
-    const fill = aisleFill[(row.aisle - 1) % aisleFill.length];
+    const baseFill = aisleFill[(row.aisle - 1) % aisleFill.length];
+    const fill = row.inner === false ? baseFill * 0.92 : baseFill;
     for (let bay = 0; bay < B; bay++) {
       for (let l = 0; l < L; l++) {
-        for (let depth = 0; depth < 2; depth++) {
+        for (let depth = 0; depth < positionsDeep; depth++) {
           const override = rnd();
           // 端头两跨略空，画面有呼吸感；高层略空
           const endFactor = bay < 1 || bay > B - 2 ? 0.72 : 1;
           const levelFactor = l === 0 ? 1.04 : l >= 7 ? 0.84 : 1;
           const occupied = override < fill * endFactor * levelFactor;
           if (!occupied) continue;
-          const r = rnd();
-          // 成品混码：抽纸箱 / 牛皮纸箱 / 卷纸 约 42% / 38% / 20%，打散蓝白色块的重复感
-          const variant: PalletVariant = r < 0.42 ? 'tissue' : r < 0.8 ? 'kraft' : 'roll';
+          // 成品库只存一种货：恒安抽纸成品箱托盘。逐托只保留亮度/色温微扰，
+          // 避免上万托同一张印刷完全同色形成“贴图墙”。
           const y = row.baseY + 0.13 + l * row.levelH + 0.052;
-          const z = row.z + (depth === 0 ? -0.555 : 0.555);
+          const z = positionsDeep === 1 ? row.z : row.z + (depth === 0 ? -0.555 : 0.555);
           const x = row.x0 + (bay + 0.5) * bayW;
           slots.push({
             x: x + (rnd() - 0.5) * 0.045,
             y,
             z: z + (rnd() - 0.5) * 0.03,
             yaw: (rnd() - 0.5) * 0.045,
-            variant,
             aisle: row.aisle,
             row: row.id,
             bay,
@@ -221,5 +227,9 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
     }
   }
 
-  return { group, signs, slots, occupied: slots.length, total: layout.racks.length * B * L * 2 };
+  const total = layout.racks.reduce(
+    (n, r) => n + r.bayCount * r.levels * (r.positionsDeep ?? layout.site.rack.positionsDeep ?? 1),
+    0,
+  );
+  return { group, signs, slots, occupied: slots.length, total };
 }

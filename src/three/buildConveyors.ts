@@ -4,10 +4,29 @@ import type { SceneMaterials } from './materials';
 import type { SceneTextures } from './textures';
 import type { Conveyor, SiteLayout } from './types';
 
+/**
+ * 现场双链托盘输送机（HENGAN 重庆三期 1F ASRS 靠货架带）重建。
+ *
+ * 依据：现场照片（红色塑料托盘堆垛、蓝色花纹钢板台面、双排链道、端部链轮、
+ * 中置蜗轮蜗杆减速电机 + 双黄护垫）与两段巡检视频逐帧取景。
+ *
+ * 与旧模型的差别（旧模型是"整张皮带 + 细高支腿 + 悬浮黄条"）：
+ *   1. 台面改为**满宽蓝色花纹钢板**（现场是花纹钢板，不是皮带）；链条只是两侧沟槽里的两条链；
+ *   2. 侧梁改为**深腹蓝色槽形梁**（0.30 m 高），紧贴地面短支腿 + 调试地脚 —— 现场是重型机架，不是细高腿；
+ *   3. 链道两端**外露链轮 + 轴承座支架**，链节绕轮缠绕；链节分内外链板两种，交替排布；
+ *   4. 驱动单元改为**台面凹槽内的卧式减速电机**（电机筒 + 蜗轮箱 + 风扇罩 + 接线盒 + 黑色电缆环），
+ *      凹槽两侧一对黄色护垫，凹槽边缘镀锌压板带螺栓 —— 与照片逐项对应；
+ *   5. 取消两侧悬浮黄护栏（现场没有），改为端部光电支架与镀锌过渡压条。
+ */
+
 interface MatrixSpec {
   p: [number, number, number];
   s: [number, number, number];
   yaw?: number;
+  /** 绕局部 Z 轴的滚转（链节绕过端部链轮时用）；先滚转再次偏航，顺序为 YXZ */
+  roll?: number;
+  /** 该实例归属的逻辑设备 id（逐实例映射，长度必须与 specs 一致） */
+  dev?: string;
 }
 
 interface ConveyorBuild {
@@ -17,6 +36,28 @@ interface ConveyorBuild {
   pickables: { mesh: THREE.InstancedMesh; instanceDevices: string[] }[];
   update: (t: number, dt: number, running: boolean) => void;
 }
+
+/* ------------------------------- 剖面常量 ------------------------------- */
+// 各段沿宽度方向的占位（从外缘往里）：侧梁 95 mm、链道沟槽 105 mm、镀锌压条 30 mm，其余为台面。
+const BEAM_Z = 0.095;
+const GUTTER_Z = 0.105;
+const KERB_Z = 0.03;
+const EDGE_Z = BEAM_Z + GUTTER_Z + KERB_Z; // 0.23 m
+const BEAM_H = 0.3;
+const DECK_T = 0.022;
+const CHAIN_W = 0.058;
+/** 链板高度（竖直方向）：2.5" 滚子链链板高约 30 mm */
+const CHAIN_H = 0.03;
+/** 链板厚度（横向），现场是 5 mm 冲压钢板 */
+const PLATE_T = 0.006;
+/** 滚子直径/长度：现场滚子直径约 17 mm */
+const ROLLER_R = 0.0085;
+const ROLLER_L = 0.029;
+/** 现场链节节距约 63.5 mm（2.5"），链板比节距略长，串起来才连贯。 */
+const LINK_PITCH = 0.0635;
+/** 链条顶面比台面高 12 mm：托盘压在链上，不是压在台面上。 */
+const CHAIN_LIFT = 0.014;
+const SPROCKET_R = 0.052;
 
 function buildInstanced(
   parent: THREE.Object3D,
@@ -33,7 +74,7 @@ function buildInstanced(
   const dummy = new THREE.Object3D();
   specs.forEach((s, i) => {
     dummy.position.set(s.p[0], s.p[1], s.p[2]);
-    dummy.rotation.set(0, s.yaw ?? 0, 0);
+    dummy.rotation.set(0, s.yaw ?? 0, s.roll ?? 0, 'YXZ');
     dummy.scale.set(s.s[0], s.s[1], s.s[2]);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
@@ -49,6 +90,8 @@ function composeLocal(
   local: [number, number, number],
   size: [number, number, number],
   yawOffset = 0,
+  dev = '',
+  roll = 0,
 ): MatrixSpec {
   // 局部 X 沿输送方向，局部 Z 为宽度方向；yaw 为绕 Y 旋转
   const cos = Math.cos(c.yaw);
@@ -59,7 +102,83 @@ function composeLocal(
     p: [c.x + lx * cos + lz * sin, c.y + local[1], c.z - lx * sin + lz * cos],
     s: size,
     yaw: c.yaw + yawOffset,
+    roll,
+    dev,
   };
+}
+
+/**
+ * 链轮几何：13 齿，齿顶比节圆高 12%、齿根低 12%，
+ * 沿 Z 拉伸后作为 InstancedMesh 的共享几何（一次建好，192 个实例复用）。
+ */
+function sprocketGeometry(r: number, teeth: number, thickness: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  const n = teeth * 2;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rr = i % 2 === 0 ? r * 1.14 : r * 0.86;
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 1,
+  });
+  geo.translate(0, 0, -thickness / 2);
+  return geo;
+}
+
+/** 逐实例逻辑设备映射：每个实例（台面/侧梁/链板/支腿/链轮…）都必须拿到自己的设备 id，
+ *  否则点击该实例会解析不到设备而穿透到后面的模型（表现为“点 A 选中 B”）。 */
+function devicesOf(specs: MatrixSpec[]): string[] {
+  return specs.map((s) => s.dev ?? '');
+}
+
+/**
+ * 花纹钢板台面按实际尺寸分组：贴图 1 m 见方，
+ * 用 material.map.repeat 把花纹还原到真实密度（每米 9 格菱纹）。
+ */
+function deckMaterial(
+  mats: SceneMaterials,
+  key: string,
+  length: number,
+  width: number,
+  cache: Map<string, THREE.MeshStandardMaterial>,
+): THREE.MeshStandardMaterial {
+  const rounded = `${length.toFixed(2)}x${width.toFixed(2)}`;
+  const hit = cache.get(rounded);
+  if (hit) return hit;
+  const mat = mats.convDeck.clone();
+  const map = mat.map?.clone() ?? null;
+  if (map) {
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(Math.max(0.5, length), Math.max(0.5, width));
+    map.anisotropy = 8;
+    map.needsUpdate = true;
+    mat.map = map;
+  }
+  const rough = mat.roughnessMap?.clone() ?? null;
+  if (rough) {
+    rough.wrapS = rough.wrapT = THREE.RepeatWrapping;
+    rough.repeat.set(Math.max(0.5, length), Math.max(0.5, width));
+    rough.needsUpdate = true;
+    mat.roughnessMap = rough;
+  }
+  const normal = mat.normalMap?.clone() ?? null;
+  if (normal) {
+    normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
+    normal.repeat.set(Math.max(0.5, length), Math.max(0.5, width));
+    normal.needsUpdate = true;
+    mat.normalMap = normal;
+  }
+  mat.name = `convDeck-${key}-${rounded}`;
+  mat.needsUpdate = true;
+  cache.set(rounded, mat);
+  return mat;
 }
 
 export function buildConveyors(
@@ -81,231 +200,417 @@ export function buildConveyors(
   }
   const pickables: { mesh: THREE.InstancedMesh; instanceDevices: string[] }[] = [];
 
-  const beltGeo = new THREE.BoxGeometry(1, 1, 1);
-  // 链轮轴线沿局部 Z（横向），外缘在两端绕过纵梁——与现场 04_Murata_cv 双链单元一致。
-  const sprocketGeo = new THREE.CylinderGeometry(1, 1, 1, 16);
-  sprocketGeo.rotateX(Math.PI / 2);
+  void tex; // 台面已改用真实花纹钢板贴图；旧皮带贴图不再参与输送线
+
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  // 链轮/电机筒：圆柱轴线转到局部 Z（横向），与现场横向安装一致
+  const cylZ = new THREE.CylinderGeometry(1, 1, 1, 20);
+  cylZ.rotateX(Math.PI / 2);
+  // 地脚/螺栓：轴线沿 Y
+  const cylY = new THREE.CylinderGeometry(1, 1, 1, 12);
+  // 电缆弯曲段：半圆环
+  const cableGeo = new THREE.TorusGeometry(1, 0.09, 6, 16, Math.PI);
+  // 链轮：13 齿的齿盘（单位半径/单位厚，靠实例 scale 缩到实际尺寸）
+  const sprocketGeo = sprocketGeometry(1, 13, 1);
+
+  const deckMats = new Map<string, THREE.MeshStandardMaterial>();
+  /** 链轮转速相位：update() 里逐实例写回 */
+  const sprocketState: { specs: MatrixSpec[]; mesh: THREE.InstancedMesh | null }[] = [];
 
   for (const floor of ['1F', '2F', '3F'] as FloorId[]) {
     const g = floorGroups[floor];
     const items = layout.conveyors.filter((c) => c.floor === floor);
-    const legacyItems = items.filter((c) => c.template !== 'murata');
-    const murataItems = items.filter((c) => c.template === 'murata');
     const candidates = deviceLocations.filter((d) => d.floor === floor);
-    const logical = (c: Conveyor): string | null => {
-      if (!candidates.length) return null;
+    const logical = (c: Conveyor): string => {
+      if (!candidates.length) return '';
       let best: { id: string; d: number } | null = null;
       for (const d of candidates) {
         const dist = Math.hypot(d.x - c.x, d.z - c.z);
         if (!best || dist < best.d) best = { id: d.id, d: dist };
       }
-      return best?.id ?? null;
+      return best?.id ?? '';
+    };
+    const addPick = (mesh: THREE.InstancedMesh | null, specs: MatrixSpec[]) => {
+      if (!mesh) return;
+      mesh.userData.kind = 'conveyor';
+      pickables.push({ mesh, instanceDevices: devicesOf(specs) });
     };
 
-    /* -------------------- 通用链/辊道/皮带（历史派生数据） -------------------- */
-    const legacyDevices = legacyItems.map((c) => logical(c) ?? '');
-    const belts: MatrixSpec[] = [];
-    const frames: MatrixSpec[] = [];
-    const guides: MatrixSpec[] = [];
+    /* -------------------------- 实例容器（逐楼层共用） -------------------------- */
+    const sideBeams: MatrixSpec[] = [];
+    const beamFlanges: MatrixSpec[] = [];
+    const beamBolts: MatrixSpec[] = [];
+    const gutterFloors: MatrixSpec[] = [];
+    const kerbs: MatrixSpec[] = [];
+    const crossMembers: MatrixSpec[] = [];
+    const deckRibs: MatrixSpec[] = [];
+    const endPlates: MatrixSpec[] = [];
+    const jointStrips: MatrixSpec[] = [];
     const legs: MatrixSpec[] = [];
-    const motors: MatrixSpec[] = [];
     const feet: MatrixSpec[] = [];
+    const footPlates: MatrixSpec[] = [];
+    const chainOuter: MatrixSpec[] = [];
+    const chainInner: MatrixSpec[] = [];
+    const chainRollers: MatrixSpec[] = [];
+    const chainPins: MatrixSpec[] = [];
+    const chainWrap: MatrixSpec[] = [];
+    const sprockets: MatrixSpec[] = [];
+    const sprocketHubs: MatrixSpec[] = [];
+    const bearingPlates: MatrixSpec[] = [];
+    const motorBodies: MatrixSpec[] = [];
+    const gearboxes: MatrixSpec[] = [];
+    const fanCowls: MatrixSpec[] = [];
+    const terminalBoxes: MatrixSpec[] = [];
+    const cables: MatrixSpec[] = [];
+    const yellowPads: MatrixSpec[] = [];
+    const coverPlates: MatrixSpec[] = [];
+    const coverBolts: MatrixSpec[] = [];
+    const sensorRods: MatrixSpec[] = [];
+    const sensorHeads: MatrixSpec[] = [];
+    const sensorLenses: MatrixSpec[] = [];
+    const deckBySize = new Map<string, { specs: MatrixSpec[]; L: number; w: number }>();
     const cartonsBlue: MatrixSpec[] = [];
     const cartonsGold: MatrixSpec[] = [];
     const cartonsKraft: MatrixSpec[] = [];
 
-    for (let idx = 0; idx < legacyItems.length; idx++) {
-      const c = legacyItems[idx];
+    const pushDeck = (spec: MatrixSpec, L: number, w: number) => {
+      const key = `${L.toFixed(2)}x${w.toFixed(2)}`;
+      let bucket = deckBySize.get(key);
+      if (!bucket) {
+        bucket = { specs: [], L, w };
+        deckBySize.set(key, bucket);
+      }
+      bucket.specs.push(spec);
+    };
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const c = items[idx];
+      const dev = logical(c);
+      const full = c.template === 'murata'; // 靠货架带：完整驱动站与细节
       const L = c.length;
       const w = c.width;
-      const h = c.deckHeight;
-      // 皮带/链条面
-      belts.push(composeLocal(c, [0, h + 0.025, 0], [L, 0.035, w * 0.8]));
-      // 侧梁（左右各一）
-      frames.push(composeLocal(c, [0, h - 0.06, w / 2 - 0.03], [L, 0.16, 0.06]));
-      frames.push(composeLocal(c, [0, h - 0.06, -w / 2 + 0.03], [L, 0.16, 0.06]));
-      // 底部纵梁
-      frames.push(composeLocal(c, [0, h - 0.22, w / 2 - 0.09], [L - 0.1, 0.07, 0.055]));
-      frames.push(composeLocal(c, [0, h - 0.22, -w / 2 + 0.09], [L - 0.1, 0.07, 0.055]));
-      // 黄色护栏条
-      guides.push(composeLocal(c, [0, h + 0.14, w / 2 - 0.045], [Math.max(0.4, L - 0.16), 0.075, 0.035]));
-      guides.push(composeLocal(c, [0, h + 0.14, -w / 2 + 0.045], [Math.max(0.4, L - 0.16), 0.075, 0.035]));
-      // 支腿
-      const legH = Math.max(0.22, h - 0.14);
-      for (const lx of [-(L / 2 - Math.min(0.16, L * 0.2)), L / 2 - Math.min(0.16, L * 0.2)]) {
-        for (const lz of [-(w / 2 - 0.08), w / 2 - 0.08]) {
-          legs.push(composeLocal(c, [lx, legH / 2, lz], [0.06, legH, 0.06]));
-          feet.push(composeLocal(c, [lx, 0.022, lz], [0.18, 0.044, 0.18]));
+      const h = c.deckHeight; // 台面上表面标高
+
+      const faceZ = w / 2;
+      const beamZ = faceZ - BEAM_Z / 2; // 侧梁中心
+      const chainZ = faceZ - BEAM_Z - GUTTER_Z / 2; // 链道中心
+      const kerbZ = faceZ - BEAM_Z - GUTTER_Z - KERB_Z / 2; // 镀锌压条中心
+      const deckHalf = faceZ - EDGE_Z;
+      const deckW = 2 * deckHalf;
+      const beamTop = h + 0.016;
+      const beamCY = beamTop - BEAM_H / 2;
+      const sprocketX = L / 2 - 0.048;
+
+      /* ---- 1. 蓝色花纹钢板台面（驱动站处断开，形成电机凹槽） ---- */
+      // 凹槽只出现在 1.7 m 以上的驱动单元上；1.12 m 的过渡单元台面是整张的。
+      const recLen = full && L >= 1.7 ? Math.min(0.95, L * 0.52) : 0;
+      if (recLen > 0.1) {
+        const segLen = (L - recLen) / 2;
+        pushDeck(composeLocal(c, [-(recLen / 2 + segLen / 2), h - DECK_T / 2, 0], [segLen, DECK_T, deckW], 0, dev), segLen, deckW);
+        pushDeck(composeLocal(c, [recLen / 2 + segLen / 2, h - DECK_T / 2, 0], [segLen, DECK_T, deckW], 0, dev), segLen, deckW);
+      } else {
+        pushDeck(composeLocal(c, [0, h - DECK_T / 2, 0], [L - 0.01, DECK_T, deckW], 0, dev), L - 0.01, deckW);
+      }
+      // 台面横向压筋：现场台面是折弯成型的板，每 ~0.45 m 一道浅横筋，
+      // 低机位掠射光下能看到一圈亮边 —— 这是"蓝漆铁板"最重要的近景特征。
+      if (full) {
+        const nRib = Math.max(1, Math.round(L / 0.45));
+        for (let k = 0; k < nRib; k++) {
+          const rx = -L / 2 + ((k + 0.5) * L) / nRib;
+          if (recLen > 0.1 && Math.abs(rx) < recLen / 2 + 0.06) continue;
+          deckRibs.push(composeLocal(c, [rx, h + 0.0035, 0], [0.085, 0.011, deckW - 0.008], 0, dev));
         }
       }
-      // 驱动电机（部分段）
-      if (idx % 5 === 2) {
-        motors.push(composeLocal(c, [L * 0.22, h - 0.1, w / 2 + 0.12], [0.34, 0.22, 0.22]));
+
+      /* ---- 2. 深腹侧梁 + 上翼板 + 外露螺栓带 ---- */
+      for (const sz of [-1, 1]) {
+        const z = sz * beamZ;
+        sideBeams.push(composeLocal(c, [0, beamCY, z], [L - 0.012, BEAM_H, BEAM_Z], 0, dev));
+        beamFlanges.push(composeLocal(c, [0, beamTop - 0.007, z], [L - 0.008, 0.014, BEAM_Z + 0.024], 0, dev));
+        // 现场侧梁外立面整排 M8 螺栓头（每 ~0.3 m 一颗）
+        const n = Math.max(3, Math.floor((L - 0.16) / 0.3));
+        for (let k = 0; k <= n; k++) {
+          const bx = -L / 2 + 0.08 + (k * (L - 0.16)) / n;
+          beamBolts.push(composeLocal(c, [bx, h - 0.055, sz * (faceZ + 0.004)], [0.022, 0.012, 0.022], 0, dev));
+          if (full) beamBolts.push(composeLocal(c, [bx, h - 0.215, sz * (faceZ + 0.004)], [0.022, 0.012, 0.022], 0, dev));
+        }
       }
-      // 少数货物箱（在皮带上）
-      const shouldPlace =
-        L >= 0.95 &&
-        w >= 0.8 &&
-        (c.zone === 'PICK' || c.zone === 'EAST' || c.zone === 'INBOUND') &&
-        idx % 13 === 4;
-      if (shouldPlace) {
-        const variant = idx % 3;
-        const spec = composeLocal(c, [0, h + 0.045 + 0.22, 0.03], variant === 2 ? [0.6, 0.42, 0.5] : [0.52, 0.38, 0.46], (idx % 7) * 0.015);
-        if (variant === 0) cartonsBlue.push(spec);
-        else if (variant === 1) cartonsGold.push(spec);
-        else cartonsKraft.push(spec);
+
+      /* ---- 3. 链道沟槽底板（暗色）+ 内侧镀锌压条 ---- */
+      for (const sz of [-1, 1]) {
+        const z = sz * chainZ;
+        gutterFloors.push(composeLocal(c, [0, h - 0.052, z], [L - 0.02, 0.03, GUTTER_Z], 0, dev));
+        // 压条只比沟槽高一点，不能做成亮白边框：现场是一条被漆雾罩住的镀锌扁钢
+        kerbs.push(composeLocal(c, [0, h - 0.026, sz * kerbZ], [L - 0.016, 0.036, KERB_Z], 0, dev));
+      }
+
+      /* ---- 4. 端部封板 / 单元对接镀锌压条 ---- */
+      for (const sx of [-1, 1]) {
+        endPlates.push(composeLocal(c, [sx * (L / 2 - 0.012), beamCY, 0], [0.024, BEAM_H - 0.02, w - 2 * KERB_Z], 0, dev));
+        jointStrips.push(composeLocal(c, [sx * (L / 2 - 0.03), h + 0.004, 0], [0.05, 0.008, deckW + 0.02], 0, dev));
+      }
+
+      /* ---- 5. 横向加强撑（每 ~0.6 m 一道） ---- */
+      if (full) {
+        const nCross = Math.max(2, Math.round(L / 0.62));
+        for (let k = 1; k < nCross; k++) {
+          const cx = -L / 2 + (k * L) / nCross;
+          if (recLen > 0.1 && Math.abs(cx) < recLen / 2 + 0.05) continue;
+          crossMembers.push(composeLocal(c, [cx, h - DECK_T - 0.055, 0], [0.06, 0.1, deckW - 0.02], 0, dev));
+        }
+      }
+
+      /* ---- 6. 链条：标准滚子链（内外链板 + 滚子 + 销轴）+ 两端绕轮 ----
+       * 现场是两条 2.5" 滚子链，不是"链板平铺"：
+       *   · 链板是**立着的薄钢板**（高 30 mm、厚 6 mm），分列链条两侧；
+       *   · 内链板之间夹着一颗滚子（∅17 mm），滚子比链板更亮；
+       *   · 销轴两端各露一个磨亮的轴头 —— 近景里链条的"节奏"全靠这排亮点。 */
+      const runFirst = -L / 2 + 0.042;
+      const runLast = L / 2 - 0.042;
+      const nLinks = Math.max(3, Math.round((runLast - runFirst) / LINK_PITCH) + 1);
+      const pitch = (runLast - runFirst) / Math.max(1, nLinks - 1);
+      const chainY = h + CHAIN_LIFT - CHAIN_H / 2;
+      const plateOuter = CHAIN_W / 2 - PLATE_T / 2;
+      const plateInner = CHAIN_W / 2 - PLATE_T * 1.9;
+      for (const sz of [-1, 1]) {
+        const z = sz * chainZ;
+        for (let k = 0; k < nLinks; k++) {
+          const lx = runFirst + k * pitch;
+          if (k % 2 === 0) {
+            // 外链板：两块薄板夹在链条两侧，跨两个节距
+            for (const pz of [-1, 1]) {
+              chainOuter.push(composeLocal(c, [lx, chainY, z + pz * plateOuter], [pitch * 1.02, CHAIN_H, PLATE_T], 0, dev));
+            }
+            // 销轴头（外链板外侧露出的轴端）
+            for (const pz of [-1, 1]) {
+              chainPins.push(
+                composeLocal(c, [lx, chainY, z + pz * (plateOuter + PLATE_T * 0.6)], [0.0045, 0.0045, 0.004], 0, dev, Math.PI / 2),
+              );
+            }
+          } else {
+            // 内链板：比外板矮一点、靠里一点
+            for (const pz of [-1, 1]) {
+              chainInner.push(composeLocal(c, [lx, chainY + 0.001, z + pz * plateInner], [pitch * 0.86, CHAIN_H * 0.88, PLATE_T], 0, dev));
+            }
+            // 滚子：横穿链条的圆柱（轴线 Z）
+            chainRollers.push(composeLocal(c, [lx, chainY - 0.002, z], [ROLLER_R, ROLLER_R, ROLLER_L], 0, dev));
+            // 滚子两侧的内链板销孔/轴套
+            for (const pz of [-1, 1]) {
+              chainPins.push(
+                composeLocal(c, [lx, chainY, z + pz * (plateInner + PLATE_T * 1.2)], [0.0055, 0.0055, 0.0035], 0, dev, Math.PI / 2),
+              );
+            }
+          }
+        }
+        // 端部链轮 + 轴承座 + 绕轮链节
+        for (const sx of [-1, 1]) {
+          const sxPos = sx * sprocketX;
+          const spY = h - 0.038;
+          sprockets.push(composeLocal(c, [sxPos, spY, z], [SPROCKET_R, SPROCKET_R, CHAIN_W * 0.92], 0, dev));
+          sprocketHubs.push(composeLocal(c, [sxPos, spY, z], [SPROCKET_R * 0.3, SPROCKET_R * 0.3, CHAIN_W * 1.5], 0, dev));
+          if (full) {
+            // 轴承座支架：贴在侧梁外立面上的两块夹板
+            for (const szz of [-1, 1]) {
+              bearingPlates.push(
+                composeLocal(c, [sxPos, h - 0.062, z + szz * (CHAIN_W / 2 + 0.012)], [0.13, 0.13, 0.02], 0, dev),
+              );
+            }
+          }
+          // 链绕过链轮的半圈（5 段近似）：链节本身要随轮面滚转，
+          // 只改 yaw 会让链节保持水平姿态、在弧顶上"摆"成一片扇形。
+          for (let k = 0; k < 7; k++) {
+            const ang = Math.PI * (0.08 + (0.84 * k) / 6);
+            const rr = SPROCKET_R + CHAIN_H * 0.5;
+            const px = sxPos + sx * Math.cos(ang) * rr;
+            const py = spY - Math.sin(ang) * rr;
+            chainWrap.push(composeLocal(c, [px, py, z], [pitch * 0.98, CHAIN_H * 0.92, CHAIN_W * 0.86], 0, dev, sx * (Math.PI / 2 - ang)));
+          }
+        }
+      }
+
+      /* ---- 7. 驱动站：凹槽内的卧式蜗轮蜗杆减速电机 ----
+       * 现场（照片 z_rot / c_b4）：台面中央挖一个约 0.85×0.55 m 的矩形凹槽，
+       * 槽底比台面低约 0.19 m；电机横卧在槽里，轴向**沿输送方向**，
+       * 一端是带散热筋的电机筒、另一端是蜗轮箱，蜗轮箱上再压一个接线盒，
+       * 一根黑色电缆从接线盒绕半圈落回槽底。凹槽两侧各一块黄色护垫（U 形包边，
+       * 顶面与台面齐平），凹槽两端是带一排螺栓的镀锌压板。 */
+      if (full && recLen > 0.1) {
+        const floorY = h - 0.19; // 凹槽底板标高
+        const my = floorY + 0.098; // 电机轴线标高
+        const recHalfW = deckW / 2;
+        // 凹槽底板（低于台面 0.19 m）+ 四周挡板
+        pushDeck(composeLocal(c, [0, floorY - DECK_T / 2, 0], [recLen - 0.016, DECK_T, deckW], 0, dev), recLen - 0.016, deckW);
+        for (const sz of [-1, 1]) {
+          gutterFloors.push(composeLocal(c, [0, floorY + 0.085, sz * (recHalfW - 0.008)], [recLen - 0.016, 0.17, 0.016], 0, dev));
+        }
+        for (const sx of [-1, 1]) {
+          gutterFloors.push(
+            composeLocal(c, [sx * (recLen / 2 - 0.008), floorY + 0.085, 0], [0.016, 0.17, deckW - 0.02], 0, dev),
+          );
+        }
+        // 电机筒（轴线沿输送方向 X，横卧）：散热筋段 + 前端盖 + 风扇罩
+        const mAz = 0.002;
+        // cylZ 的圆柱轴在局部 Z；yaw=+90° 把轴转到局部 X（沿输送方向），
+        // 所以尺寸按 [半径, 半径, 长度] 给。
+        motorBodies.push(composeLocal(c, [-0.115, my, mAz], [0.078, 0.078, 0.2], 0, dev, Math.PI / 2));
+        motorBodies.push(composeLocal(c, [-0.225, my, mAz], [0.086, 0.086, 0.03], 0, dev, Math.PI / 2));
+        fanCowls.push(composeLocal(c, [-0.222, my, mAz], [0.083, 0.083, 0.05], 0, dev, Math.PI / 2));
+        // 蜗轮箱：偏电机一侧，方形箱体 + 顶盖
+        gearboxes.push(composeLocal(c, [0.055, my - 0.004, mAz], [0.135, 0.152, 0.152], 0, dev));
+        gearboxes.push(composeLocal(c, [0.055, my + 0.082, mAz], [0.125, 0.016, 0.132], 0, dev));
+        // 接线盒：压在蜗轮箱顶部偏后
+        terminalBoxes.push(composeLocal(c, [0.055, my + 0.118, mAz + 0.012], [0.082, 0.052, 0.09], 0, dev));
+        // 黑色电缆：从接线盒绕半圈落到槽底（半圆环，开口朝下）
+        cables.push(composeLocal(c, [0.145, my - 0.01, mAz + 0.09], [0.1, 0.1, 0.1], 0, dev));
+        // 凹槽两端镀锌压板 + 两排螺栓（现场压板压在台面接缝上）
+        for (const sx of [-1, 1]) {
+          coverPlates.push(composeLocal(c, [sx * (recLen / 2 + 0.075), h - 0.05, 0], [0.15, 0.012, deckW - 0.03], 0, dev));
+          for (let k = 0; k < 5; k++) {
+            const bz = -deckW / 2 + 0.075 + (k * (deckW - 0.15)) / 4;
+            coverBolts.push(composeLocal(c, [sx * (recLen / 2 + 0.075), h - 0.042, bz], [0.013, 0.013, 0.013], 0, dev));
+          }
+        }
+        // 黄色护垫：骑在凹槽两侧的台面边上，比台面高出约 30 mm，
+        // 顶部朝凹槽内侧倒角（现场是被托盘撞过的聚氨酯块，棱角圆钝）。
+        for (const sz of [-1, 1]) {
+          yellowPads.push(composeLocal(c, [0, h + 0.006, sz * (recHalfW - 0.055)], [recLen - 0.06, 0.05, 0.1], 0, dev));
+          // 内侧倒角块（略窄略低，做出斜面感）
+          yellowPads.push(composeLocal(c, [0, h + 0.001, sz * (recHalfW - 0.115)], [recLen - 0.06, 0.038, 0.022], 0, dev));
+        }
+        // 电机下方镀锌接油盘
+        coverPlates.push(composeLocal(c, [0.0, floorY + 0.006, 0], [0.46, 0.012, deckW - 0.12], 0, dev));
+      } else if (full) {
+        // 短单元（1.12 m）：现场没有凹槽，减速机吊在台面下方的横梁上
+        const my = h - 0.235;
+        motorBodies.push(composeLocal(c, [-0.06, my, 0], [0.068, 0.068, 0.17], 0, dev, Math.PI / 2));
+        fanCowls.push(composeLocal(c, [-0.16, my, 0], [0.072, 0.072, 0.044], 0, dev, Math.PI / 2));
+        gearboxes.push(composeLocal(c, [0.075, my - 0.004, 0], [0.125, 0.135, 0.135], 0, dev));
+        terminalBoxes.push(composeLocal(c, [0.075, my + 0.1, 0.01], [0.07, 0.045, 0.08], 0, dev));
+      }
+
+      /* ---- 8. 端部光电：不锈钢立杆 + 灰色光电头 ---- */
+      if (full) {
+        const sxSensor = (idx % 2 === 0 ? 1 : -1) * (L / 2 - 0.19);
+        const szs = 1;
+        sensorRods.push(composeLocal(c, [sxSensor, h + 0.12, szs * (faceZ - 0.028)], [0.018, 0.26, 0.018], 0, dev));
+        sensorHeads.push(composeLocal(c, [sxSensor, h + 0.265, szs * (faceZ - 0.028)], [0.05, 0.075, 0.045], 0, dev));
+        sensorLenses.push(composeLocal(c, [sxSensor - 0.026, h + 0.265, szs * (faceZ - 0.028)], [0.006, 0.028, 0.02], 0, dev));
+      }
+
+      /* ---- 9. 短支腿 + 调试地脚（现场机架贴近地面） ---- */
+      const legTop = beamCY - BEAM_H / 2;
+      const legH = Math.max(0.16, legTop - 0.045);
+      for (const lx of [-(L / 2 - 0.27), L / 2 - 0.27]) {
+        for (const sz of [-1, 1]) {
+          const z = sz * beamZ;
+          legs.push(composeLocal(c, [lx, legH / 2 + 0.03, z], [0.072, legH, 0.072], 0, dev));
+          footPlates.push(composeLocal(c, [lx, 0.028, z], [0.11, 0.012, 0.11], 0, dev));
+          feet.push(composeLocal(c, [lx, 0.018, z], [0.05, 0.036, 0.05], 0, dev));
+        }
+      }
+
+      /* ---- 10. 通用段（2F/3F 拣选、入库线）上的成品箱 ---- */
+      if (!full) {
+        const shouldPlace = L >= 0.95 && w >= 0.8 && (c.zone === 'PICK' || c.zone === 'EAST' || c.zone === 'INBOUND') && idx % 13 === 4;
+        if (shouldPlace) {
+          const variant = idx % 3;
+          const spec = composeLocal(c, [0, h + 0.03 + 0.21, 0.02], variant === 2 ? [0.56, 0.4, 0.46] : [0.5, 0.36, 0.44], (idx % 7) * 0.015, dev);
+          if (variant === 0) cartonsBlue.push(spec);
+          else if (variant === 1) cartonsGold.push(spec);
+          else cartonsKraft.push(spec);
+        }
       }
     }
 
-    const beltMesh = buildInstanced(g, beltGeo, mats.belt, belts, { name: `belt-${floor}`, cast: false });
-    if (beltMesh) pickables.push({ mesh: beltMesh, instanceDevices: legacyDevices });
-    const frameMesh = buildInstanced(g, beltGeo, mats.galvanized, frames, { name: `conv-frame-${floor}` });
-    if (frameMesh) pickables.push({ mesh: frameMesh, instanceDevices: legacyDevices });
-    const guideMesh = buildInstanced(g, beltGeo, mats.safetyYellow, guides, { name: `conv-guides-${floor}` });
-    if (guideMesh) pickables.push({ mesh: guideMesh, instanceDevices: legacyDevices });
-    const legMesh = buildInstanced(g, beltGeo, mats.steelDark, legs, { name: `conv-legs-${floor}` });
-    if (legMesh) pickables.push({ mesh: legMesh, instanceDevices: legacyDevices });
-    buildInstanced(g, beltGeo, mats.steelDark, motors, { name: `conv-motors-${floor}` });
-    buildInstanced(g, beltGeo, mats.steelDark, feet, { name: `conv-feet-${floor}`, cast: false });
+    /* ------------------------------- 材质登记 ------------------------------- */
+    const nameOf = (part: string) => `conv-${part}-${floor}`;
+    const full = floor === '1F';
+    const prefix = full ? 'murata' : 'conv';
+    const nm = (part: string) => `${prefix}-${part}-${floor}`;
 
-    // 纸箱（成品箱）——使用独立材质与实例
-    const placeMapped = (specs: MatrixSpec[], mat: THREE.Material, name: string) => {
+    // 台面：每档尺寸一个 InstancedMesh（各自独立 repeat，花纹按真实尺度铺开）
+    for (const [key, bucket] of deckBySize) {
+      const mat = deckMaterial(mats, key, bucket.L, bucket.w, deckMats);
+      const mesh = buildInstanced(g, boxGeo, mat, bucket.specs, { name: nm(`deck-${key}`) });
+      addPick(mesh, bucket.specs);
+    }
+
+    addPick(buildInstanced(g, boxGeo, mats.convBlue, sideBeams, { name: nm('side-beams') }), sideBeams);
+    addPick(buildInstanced(g, boxGeo, mats.convBlue, beamFlanges, { name: nm('beam-flanges') }), beamFlanges);
+    addPick(buildInstanced(g, cylY, mats.steelLight, beamBolts, { name: nm('beam-bolts'), cast: false }), beamBolts);
+    addPick(buildInstanced(g, boxGeo, mats.convBlueDark, gutterFloors, { name: nm('gutter-floors') }), gutterFloors);
+    addPick(buildInstanced(g, boxGeo, mats.convKerb, kerbs, { name: nm('kerbs') }), kerbs);
+    addPick(buildInstanced(g, boxGeo, mats.convBlueDark, crossMembers, { name: nm('cross-members') }), crossMembers);
+    addPick(buildInstanced(g, boxGeo, mats.convPaint, deckRibs, { name: nm('deck-ribs'), cast: false }), deckRibs);
+    addPick(buildInstanced(g, boxGeo, mats.convBlue, endPlates, { name: nm('end-plates') }), endPlates);
+    addPick(buildInstanced(g, boxGeo, mats.galvanized, jointStrips, { name: nm('joint-strips'), cast: false }), jointStrips);
+    addPick(buildInstanced(g, boxGeo, mats.convBlue, legs, { name: nm('legs') }), legs);
+    addPick(buildInstanced(g, boxGeo, mats.galvanized, footPlates, { name: nm('foot-plates'), cast: false }), footPlates);
+    addPick(buildInstanced(g, cylY, mats.steelLight, feet, { name: nm('feet'), cast: false }), feet);
+    addPick(buildInstanced(g, boxGeo, mats.chainSteel, chainOuter, { name: nm('chain-outer') }), chainOuter);
+    addPick(buildInstanced(g, boxGeo, mats.chainSteel, chainInner, { name: nm('chain-inner') }), chainInner);
+    addPick(buildInstanced(g, cylZ, mats.sprocketSteel, chainRollers, { name: nm('chain-rollers') }), chainRollers);
+    addPick(buildInstanced(g, boxGeo, mats.sprocketSteel, chainPins, { name: nm('chain-pins'), cast: false }), chainPins);
+    addPick(buildInstanced(g, boxGeo, mats.chainSteel, chainWrap, { name: nm('chain-wrap') }), chainWrap);
+    const sprocketMesh = buildInstanced(g, sprocketGeo, mats.sprocketSteel, sprockets, { name: nm('sprockets') });
+    addPick(sprocketMesh, sprockets);
+    sprocketState.push({ specs: sprockets, mesh: sprocketMesh });
+    addPick(buildInstanced(g, cylZ, mats.steelDark, sprocketHubs, { name: nm('sprocket-hubs'), cast: false }), sprocketHubs);
+    addPick(buildInstanced(g, boxGeo, mats.convBlue, bearingPlates, { name: nm('bearing-plates') }), bearingPlates);
+    addPick(buildInstanced(g, cylZ, mats.motorGray, motorBodies, { name: nm('motors') }), motorBodies);
+    addPick(buildInstanced(g, boxGeo, mats.motorGray, gearboxes, { name: nm('gearboxes') }), gearboxes);
+    addPick(buildInstanced(g, cylZ, mats.motorGray, fanCowls, { name: nm('fan-cowls'), cast: false }), fanCowls);
+    addPick(buildInstanced(g, boxGeo, mats.structureDark, terminalBoxes, { name: nm('terminal-boxes') }), terminalBoxes);
+    addPick(buildInstanced(g, cableGeo, mats.rubber, cables, { name: nm('cables'), cast: false }), cables);
+    addPick(buildInstanced(g, boxGeo, mats.padYellow, yellowPads, { name: nm('yellow-pads') }), yellowPads);
+    addPick(buildInstanced(g, boxGeo, mats.galvanized, coverPlates, { name: nm('cover-plates') }), coverPlates);
+    addPick(buildInstanced(g, cylY, mats.steelLight, coverBolts, { name: nm('cover-bolts'), cast: false }), coverBolts);
+    addPick(buildInstanced(g, boxGeo, mats.steelLight, sensorRods, { name: nm('sensor-rods'), cast: false }), sensorRods);
+    addPick(buildInstanced(g, boxGeo, mats.structureDark, sensorHeads, { name: nm('sensors'), cast: false }), sensorHeads);
+    addPick(buildInstanced(g, boxGeo, mats.glass, sensorLenses, { name: nm('sensor-lenses'), cast: false }), sensorLenses);
+
+    // 成品箱（2F/3F 通用段）
+    const placeCartons = (specs: MatrixSpec[], mat: THREE.Material, name: string) => {
       if (!specs.length) return;
-      const m = buildInstanced(g, beltGeo, mat, specs, { name: `${name}-${floor}` });
-      if (!m) return;
-      const ids = specs.map((s) => {
-        if (!candidates.length) return '';
-        let best = candidates[0];
-        let bd = Infinity;
-        for (const d of candidates) {
-          const dd = Math.hypot(d.x - s.p[0], d.z - s.p[2]);
-          if (dd < bd) {
-            bd = dd;
-            best = d;
-          }
-        }
-        return best.id;
-      });
-      pickables.push({ mesh: m, instanceDevices: ids });
+      addPick(buildInstanced(g, boxGeo, mat, specs, { name: `${name}-${floor}` }), specs);
     };
-    placeMapped(cartonsBlue, mats.boxTissueBlue, 'carton-blue');
-    placeMapped(cartonsGold, mats.boxTissueGold, 'carton-gold');
-    placeMapped(cartonsKraft, mats.boxKraft, 'carton-kraft');
-
-    /* -------------------- 1F 西端靠货架 Murata 双链机组 -------------------- */
-    if (murataItems.length) {
-      const devices = murataItems.map((c) => logical(c) ?? '');
-      const sideBeams: MatrixSpec[] = [];
-      const endBeams: MatrixSpec[] = [];
-      const crossRails: MatrixSpec[] = [];
-      const decks: MatrixSpec[] = [];
-      const chainBeds: MatrixSpec[] = [];
-      const chainLinks: MatrixSpec[] = [];
-      const sprockets: MatrixSpec[] = [];
-      const guards: MatrixSpec[] = [];
-      const motorBodies: MatrixSpec[] = [];
-      const gearboxHousings: MatrixSpec[] = [];
-      const motorFans: MatrixSpec[] = [];
-      const unitLegs: MatrixSpec[] = [];
-      const levelFeet: MatrixSpec[] = [];
-      const sensorPosts: MatrixSpec[] = [];
-      const sensors: MatrixSpec[] = [];
-
-      const LINK_PITCH = 0.115;
-      const LINK_LEN = 0.078;
-
-      for (const c of murataItems) {
-        const L = c.length;
-        const w = c.width;
-        const h = c.deckHeight;
-        const chainZ = w / 2 - 0.135;
-        const beamZ = w / 2 - 0.055;
-        const deckW = Math.max(0.56, 2 * (chainZ - 0.065));
-        const motorLen = Math.min(0.5, L * 0.36);
-
-        // 现场蓝漆纵梁/端座：两根长侧梁 + 两端封板 + 底部横撑
-        sideBeams.push(composeLocal(c, [0, h - 0.15, beamZ], [L - 0.02, 0.31, 0.10]));
-        sideBeams.push(composeLocal(c, [0, h - 0.15, -beamZ], [L - 0.02, 0.31, 0.10]));
-        endBeams.push(composeLocal(c, [-(L / 2 - 0.045), h - 0.19, 0], [0.09, 0.22, w - 0.02]));
-        endBeams.push(composeLocal(c, [L / 2 - 0.045, h - 0.19, 0], [0.09, 0.22, w - 0.02]));
-        for (const rx of [-L * 0.3, 0, L * 0.3]) {
-          crossRails.push(composeLocal(c, [rx, h - 0.19, 0], [0.10, 0.12, w - 0.20]));
-        }
-
-        // 中央钢蓝台面（低于两侧链条面）
-        decks.push(composeLocal(c, [0, h - 0.055, 0], [L - 0.11, 0.055, deckW]));
-
-        // 左右两条链道：暗色承托条 + 逐节链板（两条链，不再是整张皮带）
-        for (const sz of [-1, 1]) {
-          const z = sz * chainZ;
-          chainBeds.push(composeLocal(c, [0, h - 0.012, z], [L - 0.07, 0.03, 0.13]));
-          const first = -L / 2 + 0.072;
-          const last = L / 2 - 0.072;
-          const n = Math.max(3, Math.floor((last - first) / LINK_PITCH) + 1);
-          for (let k = 0; k < n; k++) {
-            const lx = Math.min(last, first + k * LINK_PITCH);
-            chainLinks.push(composeLocal(c, [lx, h + 0.012, z], [LINK_LEN, 0.026, 0.088]));
-          }
-          // 两端外露链轮
-          sprockets.push(composeLocal(c, [L / 2 - 0.008, h - 0.07, z], [0.092, 0.092, 0.115]));
-          sprockets.push(composeLocal(c, [-L / 2 + 0.008, h - 0.07, z], [0.092, 0.092, 0.115]));
-        }
-
-        // 驱动：每单元一套减速电机，居中卧装；黄色护边对称布置在电机两侧
-        motorBodies.push(composeLocal(c, [-0.025, h + 0.105, 0], [0.30, 0.215, 0.255]));
-        motorBodies.push(composeLocal(c, [0.0, h + 0.215, 0], [0.21, 0.045, 0.20]));
-        gearboxHousings.push(composeLocal(c, [0.205, h + 0.085, 0], [0.18, 0.185, 0.225]));
-        motorFans.push(composeLocal(c, [-0.195, h + 0.115, 0], [0.075, 0.155, 0.16]));
-        for (const sz of [-1, 1]) {
-          guards.push(composeLocal(c, [0.0, h + 0.032, sz * Math.min(chainZ - 0.105, 0.36)], [motorLen, 0.068, 0.085]));
-        }
-
-        // 支腿、地脚：与现场照片的落地安装一致
-        const legH = Math.max(0.2, h - 0.31);
-        for (const lx of [-(L / 2 - 0.24), L / 2 - 0.24]) {
-          for (const sz of [-1, 1]) {
-            const z = sz * (beamZ - 0.01);
-            unitLegs.push(composeLocal(c, [lx, legH / 2 + 0.022, z], [0.065, legH, 0.065]));
-            levelFeet.push(composeLocal(c, [lx, 0.022, z], [0.17, 0.044, 0.17]));
-          }
-        }
-
-        // DWG 的 rot 0°/180° 交替：决定端部光电支架朝向（朝货架/朝外）
-        sensorPosts.push(composeLocal(c, [L / 2 - 0.17, h + 0.135, beamZ + 0.018], [0.035, 0.25, 0.035]));
-        sensors.push(composeLocal(c, [L / 2 - 0.17, h + 0.275, beamZ + 0.018], [0.085, 0.11, 0.065]));
-      }
-
-      const nameOf = (part: string) => `murata-${part}-${floor}`;
-      const addPick = (mesh: THREE.InstancedMesh | null) => {
-        if (mesh) pickables.push({ mesh, instanceDevices: devices });
-      };
-      addPick(buildInstanced(g, beltGeo, mats.convBlue, sideBeams, { name: nameOf('side-beams') }));
-      buildInstanced(g, beltGeo, mats.convBlueDark, endBeams, { name: nameOf('end-beams') });
-      buildInstanced(g, beltGeo, mats.convBlueDark, crossRails, { name: nameOf('cross-rails') });
-      addPick(buildInstanced(g, beltGeo, mats.convBlueDark, decks, { name: nameOf('decks') }));
-      buildInstanced(g, beltGeo, mats.steelDark, chainBeds, { name: nameOf('chain-beds') });
-      buildInstanced(g, beltGeo, mats.steel, chainLinks, { name: nameOf('chain-links'), cast: false });
-      buildInstanced(g, sprocketGeo, mats.steelDark, sprockets, { name: nameOf('sprockets') });
-      buildInstanced(g, beltGeo, mats.safetyYellow, guards, { name: nameOf('motor-guards') });
-      addPick(buildInstanced(g, beltGeo, mats.steelDark, motorBodies, { name: nameOf('motors') }));
-      buildInstanced(g, beltGeo, mats.steel, gearboxHousings, { name: nameOf('gearboxes') });
-      buildInstanced(g, beltGeo, mats.steelLight, motorFans, { name: nameOf('motor-fans') });
-      buildInstanced(g, beltGeo, mats.convBlue, unitLegs, { name: nameOf('legs') });
-      buildInstanced(g, beltGeo, mats.galvanized, levelFeet, { name: nameOf('feet'), cast: false });
-      buildInstanced(g, beltGeo, mats.galvanized, sensorPosts, { name: nameOf('sensor-posts'), cast: false });
-      buildInstanced(g, beltGeo, mats.structureDark, sensors, { name: nameOf('sensors'), cast: false });
-    }
+    placeCartons(cartonsBlue, mats.boxTissueBlue, 'carton-blue');
+    placeCartons(cartonsGold, mats.boxTissueGold, 'carton-gold');
+    placeCartons(cartonsKraft, mats.boxKraft, 'carton-kraft');
   }
 
+  /* ------------------------------- 动画 ------------------------------- */
   let phase = 0;
+  const dummy = new THREE.Object3D();
+  const qYaw = new THREE.Quaternion();
+  const qSpin = new THREE.Quaternion();
+  const axisY = new THREE.Vector3(0, 1, 0);
+  const axisZ = new THREE.Vector3(0, 0, 1);
   return {
     group,
     floorGroups,
     pickables,
     update(_t, dt, running) {
-      phase = (phase + dt * 0.33) % 1;
-      // 仅通用皮带使用滚动贴图；双链机组的链板/链轮为独立实体。
-      tex.belt.offset.x = running ? -phase * 0.85 : 0;
+      // 链轮随运行状态转动：192 个实例/帧，写入代价可忽略；
+      // 比旧版整张皮带滚动贴图更贴近现场（现场是链传动，没有皮带）。
+      const next = running ? phase + dt * 1.9 : phase;
+      if (Math.abs(next - phase) < 1e-4) return;
+      phase = next % (Math.PI * 2);
+      for (const entry of sprocketState) {
+        const mesh = entry.mesh;
+        if (!mesh) continue;
+        for (let i = 0; i < entry.specs.length; i++) {
+          const s = entry.specs[i];
+          dummy.position.set(s.p[0], s.p[1], s.p[2]);
+          qYaw.setFromAxisAngle(axisY, s.yaw ?? 0);
+          qSpin.setFromAxisAngle(axisZ, phase);
+          dummy.quaternion.multiplyQuaternions(qYaw, qSpin);
+          dummy.scale.set(s.s[0], s.s[1], s.s[2]);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     },
   };
 }

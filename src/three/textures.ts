@@ -12,6 +12,10 @@ export interface SceneTextures {
   boxTissueBlue: THREE.Texture;
   boxTissueGold: THREE.Texture;
   boxKraft: THREE.Texture;
+  /** 现场输送机台面：蓝色花纹钢板（1 m 见方可平铺） */
+  convDeck: THREE.Texture;
+  convDeckRough: THREE.Texture;
+  convDeckNormal: THREE.Texture;
 }
 
 function load(loader: THREE.TextureLoader, url: string, opts: { srgb?: boolean; repeat?: [number, number]; aniso?: number } = {}): Promise<THREE.Texture> {
@@ -35,7 +39,7 @@ function load(loader: THREE.TextureLoader, url: string, opts: { srgb?: boolean; 
 export async function loadSceneTextures(maxAniso = 8): Promise<SceneTextures> {
   const loader = new THREE.TextureLoader();
   const base = '/textures';
-  const [concreteAlbedo, concreteRough, concreteNormal, belt, fenceMesh, hazard, grating, wallPanel, boxTissueBlue, boxTissueGold, boxKraft] =
+  const [concreteAlbedo, concreteRough, concreteNormal, belt, fenceMesh, hazard, grating, wallPanel, boxTissueBlue, boxTissueGold, boxKraft, convDeck, convDeckRough, convDeckNormal] =
     await Promise.all([
       load(loader, `${base}/concrete_albedo.jpg`, { srgb: true, aniso: maxAniso }),
       load(loader, `${base}/concrete_rough.jpg`, { srgb: false, aniso: 4 }),
@@ -48,8 +52,14 @@ export async function loadSceneTextures(maxAniso = 8): Promise<SceneTextures> {
       load(loader, `${base}/box_tissue_blue.jpg`, { srgb: true, aniso: 8 }),
       load(loader, `${base}/box_tissue_gold.jpg`, { srgb: true, aniso: 8 }),
       load(loader, `${base}/box_kraft.jpg`, { srgb: true, aniso: 8 }),
+      load(loader, `${base}/conv_deck.jpg`, { srgb: true, aniso: maxAniso }),
+      load(loader, `${base}/conv_deck_rough.jpg`, { srgb: false, aniso: 4 }),
+      load(loader, `${base}/conv_deck_normal.jpg`, { srgb: false, aniso: 4 }),
     ]);
-  return { concreteAlbedo, concreteRough, concreteNormal, belt, fenceMesh, hazard, grating, wallPanel, boxTissueBlue, boxTissueGold, boxKraft };
+  return {
+    concreteAlbedo, concreteRough, concreteNormal, belt, fenceMesh, hazard, grating, wallPanel, boxTissueBlue, boxTissueGold, boxKraft,
+    convDeck, convDeckRough, convDeckNormal,
+  };
 }
 
 /** 生成中的贴图（仅用于静态平面，不参与 mipmap 过滤问题） */

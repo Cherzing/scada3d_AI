@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { SceneMaterials } from './materials';
 import type { FloorId } from '@shared/protocol';
 import type { SiteLayout } from './types';
+import { mergeStaticMeshes } from './mergeStatic';
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const unitCylinder = new THREE.CylinderGeometry(1, 1, 1, 12);
@@ -456,9 +457,9 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
     if (floor === '1F') {
       // AGV 主通道
       dashedLine(g, mats.lineWhite, -30, 0, 3, 0, 0.11, yl, 1.6, 1.2);
-      // 巷道入口导向（12 条）
+      // 巷道入口导向（12 条，按实测净巷宽 1.5 m 标示）
       for (const a of layout.aisles) {
-        floorLine(g, mats.lineYellow, 5.45, a.centerZ - 1.5, 5.45, a.centerZ + 1.5, 0.14, yl);
+        floorLine(g, mats.lineYellow, 4.9, a.centerZ - 0.75, 4.9, a.centerZ + 0.75, 0.14, yl);
       }
     }
     if (floor === '2F' || floor === '3F') {
@@ -479,10 +480,12 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
   }
 
   /* ---------------- 顶部高天棚灯 ---------------- */
+  // 注意：灯带本身是 emissive 自发光（fixture-strips），不再为每盏灯挂真实 PointLight。
+  // three.js 的 PBR 材质按编译期灯数逐片元循环：15 盏点光 = 每个片元多跑 15 次 GGX，
+  // 且与距离无关。原先 12 西 + 3 东点光对整体亮度贡献很小，删掉后由环境光/主光补偿。
   const fixtureHousings: BoxSpec[] = [];
   const fixtureStrips: BoxSpec[] = [];
   const cables: BoxSpec[] = [];
-  const westLampPoints: [number, number, number][] = [];
   for (const a of layout.aisles) {
     for (const x of [18, 46, 74, 102]) {
       fixtureHousings.push({ p: [x, WEST_ROOF - 3.5, a.centerZ], s: [7.0, 0.15, 0.42] });
@@ -490,39 +493,19 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
       cables.push({ p: [x - 2.8, WEST_ROOF - 3.03, a.centerZ], s: [0.025, 0.8, 0.025] });
       cables.push({ p: [x + 2.8, WEST_ROOF - 3.03, a.centerZ], s: [0.025, 0.8, 0.025] });
     }
-    westLampPoints.push([18, WEST_ROOF - 4.05, a.centerZ], [46, WEST_ROOF - 4.05, a.centerZ], [74, WEST_ROOF - 4.05, a.centerZ], [102, WEST_ROOF - 4.05, a.centerZ]);
   }
   // 东厅工位灯
-  const eastLampPoints: [number, number, number][] = [];
   for (const x of [126, 146, 166, 186, 202]) {
     for (const z of [52, 28]) {
       fixtureHousings.push({ p: [x, 16.55, z], s: [5.2, 0.13, 0.36] });
       fixtureStrips.push({ p: [x, 16.47, z], s: [4.7, 0.03, 0.22] });
       cables.push({ p: [x - 2, 17.0, z], s: [0.025, 0.85, 0.025] });
       cables.push({ p: [x + 2, 17.0, z], s: [0.025, 0.85, 0.025] });
-      eastLampPoints.push([x, 15.9, z]);
     }
   }
   addInstancedBoxes(group, mats.structureDark, fixtureHousings, { cast: false, receive: false, name: 'fixture-housings' });
   addInstancedBoxes(group, mats.emissiveWarm, fixtureStrips, { cast: false, receive: false, name: 'fixture-strips' });
   addInstancedBoxes(group, mats.structureDark, cables, { cast: false, receive: false, name: 'fixture-cables' });
-
-  // 实际点光源：控制数量与强度，避免性能崩坏
-  const pickLampIdx = Array.from({ length: Math.min(12, Math.ceil(westLampPoints.length / 4)) }, (_, i) => i * 4);
-  for (const i of pickLampIdx) {
-    const [x, y, z] = westLampPoints[i];
-    const l = new THREE.PointLight('#FFD8A8', 140, 30, 1.7);
-    l.position.set(x, y, z);
-    l.castShadow = false;
-    lightsGroup.add(l);
-  }
-  for (const i of [0, 4, 8]) {
-    const [x, y, z] = eastLampPoints[i];
-    const l = new THREE.PointLight('#FFE0BB', 160, 28, 1.7);
-    l.position.set(x, y, z);
-    l.castShadow = false;
-    lightsGroup.add(l);
-  }
 
   /* ---------------- 室外远景（防穿帮） ---------------- */
   // 深色地平圆盘
@@ -534,6 +517,22 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
   groundDisc.position.set(70, -1.2, -10);
   group.add(groundDisc);
 
+  // 静态合批：窗框/天窗框/外墙竖梃/地面标线/屋面圆管等数百个散件按材质合并，
+  // 窗面共享 winMat（hall.update 直接改这个材质），合并后仍随呼吸动画一起变化。
+  // 先按楼层分别合批（楼层过滤靠 floorGroups[f].visible 控制），再合批 group 级公共件。
+  for (const f of ['1F', '2F', '3F'] as FloorId[]) mergeStaticMeshes(floorGroups[f]);
+  const floorGroupSet = new Set<THREE.Object3D>([floorGroups['1F'], floorGroups['2F'], floorGroups['3F']]);
+  mergeStaticMeshes(group, {
+    skip: (mesh) => {
+      let p: THREE.Object3D | null = mesh.parent;
+      while (p && p !== group) {
+        if (floorGroupSet.has(p)) return true;
+        p = p.parent;
+      }
+      return false;
+    },
+  });
+
   return {
     group,
     floorGroups,
@@ -542,9 +541,7 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, tex: { wallP
     update(t) {
       // 窗面极轻微呼吸，避免完全死板（幅度极小）
       const k = 0.94 + Math.sin(t * 0.12) * 0.03;
-      for (const m of windowGlow) {
-        (m.material as THREE.MeshBasicMaterial).color.setScalar(k);
-      }
+      winMat.color.setScalar(k);
     },
   };
 }

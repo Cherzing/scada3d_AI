@@ -238,6 +238,7 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
 export function DevicePanel() {
   const now = useNow(1000);
   const selectedDeviceId = useAppStore((s) => s.selectedDeviceId);
+  const selectedDeviceKind = useAppStore((s) => s.selectedDeviceKind);
   const alarms = useAppStore((s) => s.alarms);
   const devices = useAppStore((s) => s.devices);
   const metrics = useAppStore((s) => s.metrics);
@@ -255,7 +256,10 @@ export function DevicePanel() {
   if (!selectedDeviceId) return null;
 
   const fallback = active[0];
-  const type = (dev?.type ?? fallback?.deviceType ?? 'conveyor') as DeviceType;
+  // 场景里 146 台 AGV 只有 22 台登记为逻辑设备：未登记的按 3D 点击时记录的模型类别回退，避免误显示成输送机
+  const sceneType: DeviceType | undefined =
+    selectedDeviceKind === 'agv' ? 'agv' : selectedDeviceKind === 'crane' ? 'stacker' : selectedDeviceKind === 'arm' ? 'arm' : undefined;
+  const type = (dev?.type ?? fallback?.deviceType ?? sceneType ?? 'conveyor') as DeviceType;
   const name = dev?.name ?? fallback?.deviceName ?? selectedDeviceId;
   const zone = dev?.zone ?? fallback?.zone ?? '未分区';
   const floor = dev?.floor ?? fallback?.floor ?? '1F';

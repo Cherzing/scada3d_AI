@@ -121,9 +121,9 @@ def main():
         ("crane_single", "SC-01 单立柱堆垛机", "single-mast stacker crane · 19.5 m", "crane_single"),
         ("crane_detail", "SC-03 载货台 / 伸缩货叉", "carriage, fork, beacons & Electrical detail", "crane_dual"),
         ("robot_arm", "HA-410 六轴码垛机械臂", "6-axis palletizing robot · initial pose", "robot_arm"),
-        ("agv_c10", "TUSK C10 低平台 AGV", "DWG 1147.5 × 1035 × 255.8 mm · 3F 成品入库", "agv_c10"),
-        ("agv_e10tc", "TUSK E10TC 超薄叉臂 AGV", "DWG 1283.55 × 1069 × 169.5 mm · 1F/2F 成品线", "agv_e10tc"),
-        ("agv_e10th", "TUSK E10TH 门架举升 AGV", "DWG 1394 × 1102 × 1880.4 mm · 2F/3F 辅助车间", "agv_e10th"),
+        ("agv_c10", "TUSK C10 低平台 AGV", "DWG 1147.5 × 1035 × 255.8 mm · 3F INBOUND", "agv_c10"),
+        ("agv_e10tc", "TUSK E10TC 超薄三叉 AGV", "DWG 1283.55 × 1069 × 169.5 mm · 1F OUTBOUND / 2F PICKING", "agv_e10tc"),
+        ("agv_e10th", "TUSK E10TH 单门架举升 AGV", "DWG 1394 × 1102 × 1880.4 mm · 2F/3F AUXILIARY", "agv_e10th"),
         ("pallet_tissue", "纸品托盘 · 抽纸成品", "HENGAN tissue cartons · stretch-wrapped pallet", "pallet_tissue"),
         ("pallet_kraft", "牛皮纸品托盘 · KRAFT", "kraft cartons + 3 wrapped paper rolls", "pallet_kraft"),
         ("pallet_roll", "卷纸托盘 · 大卷纸", "4 upright jumbo tissue rolls · printed bands", "pallet_roll"),
@@ -175,7 +175,7 @@ def main():
                 d.text((x + 36, y + 56), "写实工业资产库 · 规格一览", font=font(31, "cn_bold"), fill=(241, 244, 245))
                 lines = [
                     ("10", "件 glTF 2.0 资产（Y-up，米制，纹理内嵌，无相机/灯光）"),
-                    (f"{total_tris / 1000:.1f}k", "总三角面；crane≤90k · arm≤70k · AGV≤35k · pallet≤15k"),
+                    (f"{total_tris / 1000:.1f}k", "总三角面；crane≤90k · arm≤70k · AGV≤50k · pallet≤15k"),
                     ("44", "crane prims（static 20 prims / 12 材质；原 69 / 31）"),
                     ("7–8", "pallet 材质 primitives；每件仅 2 个 mesh 节点，可实例化"),
                 ]
@@ -213,22 +213,22 @@ def write_readme(manifest):
     table = "\n".join(rows)
     text = f"""# HENGAN · 重庆三期 — 工业资产预览与集成说明
 
-> 资产库：`public/models/*.glb` ｜ manifest：`public/models/manifest.json` ｜ 渲染：Blender 5.3 Cycles CPU，全部 **1600×1000，96 spp**（OIDN denoise），中性摄影棚 cove 背景，共 13 张。`contact-sheet.png` 采用其中 11 张资产主视角/细节 + 1 张规格卡；`robot_arm_detail.png`、`agv_pair.png` 为独立补充镜头（不计入 contact sheet）。  
-> 全部模型、PBR 贴图、纸箱印刷、铭牌、警示标签、HMI 界面均为本项目的**程序化原创内容**（Pillow + numpy + Blender Python），未复制第三方模型或品牌素材；`HENGAN / 恒安 / 心相印风格色块 / HA-410 / SC-01 / SC-03 / AGV-L03 / AGV-M07` 为场景化原创设计。
+> 资产库：`public/models/*.glb` ｜ manifest：`public/models/manifest.json` ｜ 渲染：Blender 5.3 Cycles CPU，全部 **1600×1000，96 spp**（OIDN denoise），中性摄影棚 cove 背景，共 12 张。`contact-sheet.png` 为 3 列 × 4 行，采用 11 件资产主视角 + 1 张 crane 载货台特写；`robot_arm_detail.png` 为独立补充镜头（不计入 contact sheet）。  
+> 全部模型、PBR 贴图、纸箱印刷、铭牌、警示标签、HMI 界面均为本项目的**程序化原创内容**（Pillow + numpy + Blender Python），未复制第三方模型或品牌素材；`HENGAN / 恒安 / 心相印风格色块 / HA-410 / SC-01 / SC-03 / TUSK C10 / E10TC / E10TH` 为场景化设计（AGV 外形/比例取自现场 DWG、参考图与视频）。
 
 ## 1. 预览图索引
 
 | 预览 | 对应资产 / 说明 |
 |---|---|
-| `contact-sheet.png`（另附 `.jpg`） | 全部 10 件资产 + 载货台特写的总览 contact sheet（2480 px 宽，3 列 × 4 行，含规格面板；11 张主视角 + 1 张规格卡） |
+| `contact-sheet.png`（另附 `.jpg`） | 11 件资产 + 载货台特写的总览 contact sheet（2480 px 宽，3 列 × 4 行） |
 | `crane_dual.png` | SC-03 双立柱巷道堆垛机整机 19.5 m 3/4 主视角 |
 | `crane_single.png` | SC-01 单立柱巷道堆垛机整机 19.5 m 3/4 主视角 |
 | `crane_detail.png` | SC-03 载货台 / 三色警示灯 / 伸缩货叉 / 三色灯柱 / 编码条与底梁特写 |
 | `robot_arm.png` | HA-410 六轴码垛机械臂初始姿态 3/4 主视角 |
 | `robot_arm_detail.png` | 补充特写：J4–J6 腕部、快换盘、6 吸盘 + 侧夹爪（1600×1000 / 96 spp） |
-| `agv_lift.png` | AGV-L03 潜伏顶升 AGV（顶盘 / 激光雷达 / 急停 / 灯带） |
-| `agv_mover.png` | AGV-M07 辊筒托盘搬运 AGV（17 根不锈钢辊筒 / 橙色导轨） |
-| `agv_pair.png` | 补充视角：两种 AGV 同框（1600×1000 / 96 spp） |
+| `agv_c10.png` | 现场 C10 低平台 AGV：放样珍珠白壳、四只外露胎纹大轮+黑轮眉、转盘+真实开孔石墨顶板（12 大孔 / 8 小孔 / 中心方孔）、前右 LiDAR、侧控制面板、青色示廓灯与前后急停（DWG 1147.5×1035×255.8 mm） |
+| `agv_e10tc.png` | 现场 E10TC 超薄三叉 AGV：钴蓝薄壳、石墨三叉梳状顶板（真实贯穿槽）、槽内铝承托板/导向条/银色停止块、包角绿色灯管、四角急停与 TUSK 标牌（DWG 1283.55×1069×169.5 mm） |
+| `agv_e10th.png` | 现场 E10TH 单门架举升 AGV：钴蓝三叉底盘+石墨护角、单根后置双导轨门架、蓝色下护罩、铝直线导轨/紧固件、HMI、蓝顶罩灯带与顶部传感器（DWG 1394×1102×1880.4 mm） |
 | `pallet_tissue.png` | 抽纸成品托盘：45 只印刷纸箱 + 木托盘 + 拉伸缠绕膜 |
 | `pallet_kraft.png` | 牛皮纸品托盘：12 只牛皮纸箱 + 3 个牛皮纸卷 + 缠绕膜 |
 | `pallet_roll.png` | 大卷纸托盘：4 个立式大卷纸 + 印刷围带 + 缠绕膜 |
@@ -243,7 +243,7 @@ def write_readme(manifest):
 |---|---|---:|---:|---:|---:|---:|---|
 {table}
 
-面数预算：crane < 90k、robot_arm < 70k、AGV < 35k、pallet < 15k；单文件均 < 8 MB，全部达标。  
+面数预算：crane < 90k、robot_arm < 70k、AGV < 50k、pallet < 15k；单文件均 < 8 MB，全部达标。  
 每个 `.blend` 源文件保存在 `blender/source/`，贴图源在 `blender/textures/`。
 
 ## 3. 节点结构与动画约定（重点）
@@ -289,17 +289,17 @@ def write_readme(manifest):
 - 若整臂再绕 Y 转 +90°，请对 `ArmRoot` 做三次场景级变换/旋转（而非改写关节局部旋转）；`ToolTip` 世界坐标会随层级正确变换。
 - 夹具：6 吸盘（3×2，蓝色硅胶波纹管）+ 左右侧夹爪 + 气动执行器 + 蓝/黑气管；全部属于 `Gripper` 子层级。J4 滚转时夹具与 ToolTip 一起滚动。
 
-### 3.3 AGVs — `agv_lift.glb` / `agv_mover.glb`
+### 3.3 AGVs — 现场 `agv_c10.glb` / `agv_e10tc.glb` / `agv_e10th.glb`
 
-- 根：`Root`（空节点，**地面中心 y=0，前向 +X**）。
-- **AGV-L03（lift）**：`Root → Body`（静态合并）、`LiftPlate`（独立 Mesh，可升降）、`Beacon`（独立发光灯带）。
-  - `LiftPlate.position = (−0.02, 0.500, 0.0)` 初始（低位）；**`LiftPlate.position.y = 0.500 + lift × 0.060`**，lift ∈ [0,1]；保持 x=−0.02、z=0。顶盘工作面约 Y=0.533，定位帽顶 ≈0.560；顶升 60 mm 后 ≈0.593 / 0.620。
-  - bbox：1.366 × 0.558 × 1.019 m（含轮毂螺栓/顶盘）；主体约 1.35 × 0.55 × 0.95。
-  - `Beacon` 材质 `AGVBeacon`（青蓝色发光），可独立改 emissive/emissiveIntensity；静态灯带外壳在 `Body`。
-- **AGV-M07（mover）**：`Root → Body`、`RollerDeck`（独立静态网格，17 根辊筒 + 导轨 + 挡停 + 驱动）、`Beacon`。
-  - bbox：1.898 × 0.573 × 1.208 m；辊筒中心 Y=0.480、辊顶 Y=0.532、间距 0.09、半径 0.052、轴线沿 Z；托盘（pallet_*）可直接放在辊筒面上。`rollerDeck.rollerCentersX` 见 manifest。
-  - 与 lift 共用深灰 + 安全橙 + 青蓝灯 + 激光雷达设计语言，但轮廓更大、更低、带橙色护边与钢结构辊筒床。
-- 两台 AGV 其它静态细节均合并：整机 mesh 节点 3 个（Body、LiftPlate/RollerDeck、Beacon）；材质槽 26，primitives 34 / 37。如性能吃紧可对 `Body` 做材质槽合并或 LOD。
+- 根：`Root`（空节点，**地面中心 y=0，前向 +X**）；`Root → Body`（静态合并）+ `Beacon`（独立发光灯网格）；三个车型的 `measured.bbox.size` 严格等于 DWG 标注整机外廓：
+  - C10：`1.1475 × 0.2558 × 1.035 m`（X×Y×Z）；珍珠白放样壳（宽肩、直立侧面、收腰上肩）、四只外露胎纹大轮+深灰轮拱衬盘+白色轮眉+合金螺栓、转盘机构（含外露黄铜齿轮）、**真实开孔**石墨工具顶板（按 DWG 顶视 12 个大孔 + 8 个小孔 + 中心方孔打孔，孔底沉头金属面）、前右 LiDAR、侧控制面板六圆孔+四颗状态灯、青色竖向示廓灯、前后红色急停。
+  - E10TC：`1.28355 × 0.1695 × 1.069 m`；钴蓝超薄放样底盘 + 石墨三叉梳状顶板（外叉长、中叉短、槽从前端贯穿），槽内露出铝承托板/纵向导向条/端头限位座与前端银色停止块；绿色包角灯管、四角红色急停、避障窗/超声波孔、TUSK 标牌与 E10-0C3T 徽标。
+  - E10TH：`1.394 × 1.8804 × 1.102 m`；同族钴蓝三叉底盘 + 石墨护角/绿色灯条/急停；**单根后置中央举升门架**（双深灰导轨 + 后移中央槽 + 蓝色 U 形下护罩 + 铝制直线导轨与 20 颗紧固件 + 四只夹持滚轮 + HMI 屏幕/按键 + 铝颈环 + 钴蓝顶罩/绿色灯带 + 顶部测距传感器）。
+- 三个车型均为 **2 个 Mesh 节点 / 3 个节点**（Root、Body、Beacon）；C10 49,848 tris / 18 prims，E10TC 18,552 tris / 15 prims，E10TH 30,786 tris / 17 prims（材质槽 15/15/16）。每车型一份 GLB，共享材质/几何并用 `InstancedMesh` 实例化 146 台。
+- 车辆编号**不烘进 GLB**：Three.js 用一张运行时编号图集给每台车贴左右两侧白底编号牌，`AGV_KIND_INFO.labelX/Y/Z/W/H` 与归一化后的真实侧壳面对应；车号来自 `data-source/agv-fleet-real.json`（146 台，5 区域 3 车型）。
+- 新 AGV 专用贴图/贴花由 [`gen_agv_textures.py`](../blender/gen_agv_textures.py) 生成（钴蓝/深蓝漆、珍珠白、石墨、防滑顶板+法线、拉丝铝、橡胶、HMI、C10/E10TC/E10TH/TUSK 徽标，512²–640²）；全部程序化原创。
+- 远景 LOD 代理按同楼层+车型批次实例化，近景高模按“离镜头最近的 AGV”距离切换（修复分散批次只显示代理盒的问题）；LOD 只保留色块轮廓，不包含胎纹/滚轮/屏幕文字。
+- 更完整的现场依据、第三轮建模说明、尺寸来源与未确认项见 [`docs/AGV_FLEET_REAL.md`](../docs/AGV_FLEET_REAL.md)。
 
 ### 3.4 Pallets — `pallet_tissue.glb` / `pallet_kraft.glb` / `pallet_roll.glb`
 
@@ -333,7 +333,8 @@ cd D:\\Work\\Program\\01_git_project\\.agents\\worktrees\\dsh-c0b62edf-9c7d\\sca
 - `blender/generate_textures.py` — Pillow/numpy 生成 PBR 贴图、纸箱印刷、标签、铭牌、HMI、三张 atlas 等（输出 `blender/textures/`）。
 - `blender/build_models.py` — 在 Blender 5.3 中构建全部模型、导出 GLB 并保存 `.blend` 到 `blender/source/`。
 - `blender/build_manifest.py` — 纯 Python 解析 GLB（bbox、节点、三角形、primitive/材质计数、世界枢轴）并写 `public/models/manifest.json`。
-- `blender/render_previews.py` — **重新导入导出的 GLB**（同时验证可读性），搭建中性摄影棚（程序化无缝 cove + 5 盏面积灯），Cycles CPU 96 spp / 1600×1000，输出 `deliverables/asset-previews/{{shot}}.png`。13 个镜头均成功重新导入并渲染（其中 11 张主视角/细节进入 contact sheet，2 张为补充镜头）。
+- `blender/gen_agv_textures.py` — 生成现场三车型的 AGV 专用 PBR 贴图与原创贴花（`agv_*.jpg`）。
+- `blender/render_previews.py` — **重新导入导出的 GLB**（同时验证可读性），搭建中性摄影棚（程序化无缝 cove + 5 盏面积灯），Cycles CPU 96 spp / 1600×1000，输出 `deliverables/asset-previews/{{shot}}.png`。12 个镜头均成功重新导入并渲染（11 张主视角/细节进入 contact sheet，1 张为补充镜头）。
 - `blender/make_contact_sheet.py` — 拼版 contact sheet 并生成本 README。
 - 源文件：`blender/source/*.blend`（每件一个）。
 
@@ -341,7 +342,7 @@ cd D:\\Work\\Program\\01_git_project\\.agents\\worktrees\\dsh-c0b62edf-9c7d\\sca
 
 ## 5. Three.js 集成注意事项
 
-1. **不要 recenter / 烘焙变换**：动画节点（Carriage、Fork、LiftPlate、J1..J6、Gripper、Beacon*）依赖已保存的局部原点/层级。缩放请对根节点或父 Group 统一处理。
+1. **不要 recenter / 烘焙变换**：动画节点（Carriage、Fork、J1..J6、Gripper、Beacon*）依赖已保存的局部原点/层级。缩放请对根节点或父 Group 统一处理。
 2. **glTF 轴**：导出 Y-up。`crane`：+X 行进、+Y 升降、±Z 伸叉；`robot_arm`：+X 前向、J1 绕 +Y、J2/J3/J5 绕局部 +Z、J4/J6 绕局部 +X；AGV/pallet：+X 前向、+Y 上。
 3. **材质**：金属/漆面/木/纸板/卷纸均为 PBR metallic-roughness；金属件 metallic 0.75–1.0，涂漆钢 0.2–0.3；橡胶/纸 0。建议环境贴图强度 0.8–1.3，ACESFilmic 或 AgX 色调映射，避免过曝；`PaintArm/PaintOrange/PaintYellow` 在强光下会偏浅，曝光可适当 −0.2。
 4. **透明膜**：glTF alphaMode=BLEND，双面；`WrapFilm` 必须参与透明排序，不写深度；高光靠法线/粗糙度贴图与 envMap。若需要折射感可替换为 MeshPhysicalMaterial（transmission 0.4–0.7, thickness 0.02, clearcoat 0.5），但请保留 alpha 测试/排序；隐藏 WrapFilm 可获得未包膜版本。
@@ -350,7 +351,7 @@ cd D:\\Work\\Program\\01_git_project\\.agents\\worktrees\\dsh-c0b62edf-9c7d\\sca
 7. **crane Fork 注意**：`Fork.position.z` 范围 ±1.6 m 是相对 Carriage 的局部 Z；向位伸出前请结合货架朝向与场景 Y 旋转决定符号；本题为双端叉，可同时适配左右两侧货架。`Fork.position.z` 初始为 0。
 8. **PBR 贴图分辨率**：主材质 768–1024，纸箱/标签 atlas 2048，木托盘 1024+法线/粗糙度；近景建议开启各向异性过滤（max anisotropy）。GLB 内嵌 JPEG，无需额外请求。
 9. **实例化**：pallet 每个只有 2 mesh 节点、7–8 个 material primitives；InstancedMesh 需按 primitive 拆（geometry + material 相同才可同批），或将 `Load` 的几何烘焙成单一材质+顶点色/atlas 以进一步减少批次。`WrapFilm` 可按需要整体关闭。
-10. **灯光**：`Beacon*`/`WorkLight`/`AGVBeacon` 节点自带独立 `KHR_materials_emissive_strength`；在 Three.js 中修改 `node.material.emissive`、`emissiveIntensity` 即可。静态小灯使用 `LedBlue`（非独立节点）。
+10. **灯光**：`Beacon*`/`WorkLight` 节点与 AGV `Beacon` 网格中的 `AGVLedGreen/Cyan/Red` 材质带 `KHR_materials_emissive_strength`；在 Three.js 中修改 `material.emissive`、`emissiveIntensity` 即可。AGV 静态灯罩/饰条在 `Body` 内。
 
 ## 6. 已知不足 / 可迭代方向
 
@@ -360,6 +361,7 @@ cd D:\\Work\\Program\\01_git_project\\.agents\\worktrees\\dsh-c0b62edf-9c7d\\sca
 - 托盘货物以箱/卷的规则码垛为主，箱角裁切/褶皱为几何倒角 + 法线膜表现，近景贴图文字在小尺寸下仍为插图级清晰度；Roll 的围带文字在被薄膜覆盖时偏淡，可调高 alpha 或单独关闭 WrapFilm。
 - 缠绕膜采用 alpha 混合近似真实拉伸膜，非物理折射/散射；极端强光下可能偏亮，建议按场景曝光微调（或改用 transmission 材质）。
 - 控制柜/操作台为加分资产，面数未做 LOD；若大规模铺开可只保留 `CabinetBody` 简化材质或降低贴图分辨率。
+- AGV 第三轮高模的现场限制：C10 的 `AGV_C10.mp4` 是误拷的扫地机视频，未用于建模；E10TH 门架为静态展态（HMI/滚轮/灯合并），项目遥测目前不驱动举升/叉臂动画；近景 LOD 阈值按最近 AGV 切换，详见 `docs/AGV_FLEET_REAL.md`。
 - 所有贴图/品牌为原创风格化设计，非恒安官方 VI 文件；正式对外展示前请按企业品牌规范复核文字与配色。
 
 ---

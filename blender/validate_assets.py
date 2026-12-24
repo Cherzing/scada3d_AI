@@ -50,8 +50,10 @@ def main():
     man = json.loads(MANIFEST.read_text(encoding="utf-8"))
     models = man["models"]
     print("== files / budgets ==")
-    budgets = {"crane_single": 90000, "crane_dual": 90000, "robot_arm": 70000, "agv_c10": 12000,
-               "agv_e10tc": 12000, "agv_e10th": 12000, "pallet_tissue": 15000, "pallet_kraft": 15000, "pallet_roll": 15000}
+    # 第三轮 AGV 高模：C10 增加放样壳体/真实开孔顶板/轮拱/转盘机构，面数上调至 50k；
+    # E10TC/E10TH 维持 35k 内。仍是同车型单 GLB + InstancedMesh 的批处理结构。
+    budgets = {"crane_single": 90000, "crane_dual": 90000, "robot_arm": 70000, "agv_c10": 50000,
+               "agv_e10tc": 35000, "agv_e10th": 35000, "pallet_tissue": 15000, "pallet_kraft": 15000, "pallet_roll": 15000}
     for key, v in models.items():
         mt = v["measured"]
         p = MODELS / v["file"]

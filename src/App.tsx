@@ -61,7 +61,13 @@ export default function App() {
         useAppStore.getState().setHover(deviceId ? { deviceId, x, y } : null);
       },
       onStats: (stats) => {
-        useAppStore.getState().setSceneStats({ fps: stats.fps, calls: stats.calls, triangles: stats.triangles, loadedModels: stats.loadedModels });
+        useAppStore.getState().setSceneStats({
+          fps: stats.fps,
+          calls: stats.calls,
+          triangles: stats.triangles,
+          loadedModels: stats.loadedModels,
+          totalModels: stats.totalModels,
+        });
       },
     })
       .then((handle) => {

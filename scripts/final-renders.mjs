@@ -148,6 +148,15 @@ await shot('beauty-arm.png');
 await hideUI(false);
 await page.waitForTimeout(400);
 
+// 05c 货架货位近景 —— 展示货架内统一货型（恒安抽纸成品箱托盘）
+await hideUI(true);
+await page.evaluate(() => window.__twinDebug.setCamera([20, 2.6, 49.12], [50, 3.0, 49.12], 52));
+await page.waitForTimeout(1500);
+await shot('10-rack-cargo.png');
+await hideUI(false);
+await page.evaluate(() => window.__twinnStore.getState().goPreset('overview'));
+await page.waitForTimeout(1600);
+
 // 06 告警中心：先注入一组事件
 await page.evaluate(() => window.__twinnStore.getState().clearSelection());
 await page.waitForTimeout(300);

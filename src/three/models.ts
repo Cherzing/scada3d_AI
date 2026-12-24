@@ -8,8 +8,6 @@ export const MODEL_URLS = {
   agv_e10th: '/models/agv_e10th.glb',
   robot_arm: '/models/robot_arm.glb',
   pallet_tissue: '/models/pallet_tissue.glb',
-  pallet_kraft: '/models/pallet_kraft.glb',
-  pallet_roll: '/models/pallet_roll.glb',
 } as const;
 
 export type ModelKey = keyof typeof MODEL_URLS;

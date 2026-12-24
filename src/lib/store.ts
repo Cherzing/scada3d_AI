@@ -38,6 +38,8 @@ export interface CameraIntent {
   kind: 'preset' | 'device' | 'floor';
   id: string;
   nonce: number;
+  /** 设备聚焦时优先对准的世界坐标（如输送线点击的那一段），而不是逻辑设备的固定锚点 */
+  focus?: [number, number, number] | null;
 }
 
 export interface SceneStatsState {
@@ -45,6 +47,7 @@ export interface SceneStatsState {
   calls: number;
   triangles: number;
   loadedModels: number;
+  totalModels: number;
 }
 
 export interface BootstrapData {
@@ -70,6 +73,8 @@ interface AppState {
   wsStatus: WsStatus;
   configVersion: string;
   selectedDeviceId: string | null;
+  /** 从 3D 场景选中时记录的模型类别（agv/crane/arm…），用于未登记设备的详情面板类型回退 */
+  selectedDeviceKind: string | null;
   selectedAlarmId: string | null;
   cameraIntent: CameraIntent | null;
   overlay: OverlayKind;
@@ -90,7 +95,7 @@ interface AppState {
   setWsStatus: (s: WsStatus) => void;
   setError: (e: string) => void;
   setSceneReady: () => void;
-  selectDevice: (id: string | null, opts?: { alarmId?: string | null; fromScene?: boolean }) => void;
+  selectDevice: (id: string | null, opts?: { alarmId?: string | null; fromScene?: boolean; kind?: string | null; focus?: [number, number, number] | null }) => void;
   selectAlarm: (id: string | null) => void;
   clearSelection: () => void;
   setOverlay: (o: OverlayKind) => void;
@@ -134,6 +139,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   wsStatus: 'connecting',
   configVersion: '',
   selectedDeviceId: null,
+  selectedDeviceKind: null,
   selectedAlarmId: null,
   cameraIntent: null,
   overlay: null,
@@ -241,7 +247,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   selectDevice: (id, opts = {}) => {
     if (id == null) {
-      set({ selectedDeviceId: null, selectedAlarmId: null });
+      set({ selectedDeviceId: null, selectedAlarmId: null, selectedDeviceKind: null });
       return;
     }
     const state = get();
@@ -260,12 +266,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       const keepFloor = dev?.type === 'stacker' || dev?.type === 'lift';
       return {
       selectedDeviceId: id,
+      selectedDeviceKind: opts.kind ?? null,
       selectedAlarmId: alarmId,
       overlay: null,
       hover: null,
       cameraIntent: opts.fromScene
         ? s.cameraIntent
-        : { kind: 'device', id, nonce: (s.cameraIntent?.nonce ?? 0) + 1 },
+        : { kind: 'device', id, nonce: (s.cameraIntent?.nonce ?? 0) + 1, focus: opts.focus ?? null },
       activePreset: opts.fromScene ? s.activePreset : 'device',
       floorFilter: opts.fromScene || keepFloor ? s.floorFilter : (dev?.floor ?? s.floorFilter),
       };
@@ -284,6 +291,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
       selectedAlarmId: id,
       selectedDeviceId: rec.deviceId,
+      selectedDeviceKind: null,
       overlay: null,
       cameraIntent: { kind: 'device', id: rec.deviceId, nonce: (s.cameraIntent?.nonce ?? 0) + 1 },
       activePreset: 'device',
@@ -292,7 +300,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  clearSelection: () => set({ selectedDeviceId: null, selectedAlarmId: null }),
+  clearSelection: () => set({ selectedDeviceId: null, selectedAlarmId: null, selectedDeviceKind: null }),
 
   setOverlay: (overlay) => set((s) => ({ overlay: s.overlay === overlay ? null : overlay })),
   setFloorFilter: (floorFilter) => set({ floorFilter }),
@@ -303,6 +311,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       activePreset: p,
       floorFilter: floor,
       selectedDeviceId: null,
+      selectedDeviceKind: null,
       selectedAlarmId: null,
       overlay: null,
       cameraIntent: { kind: 'preset', id: p, nonce: (s.cameraIntent?.nonce ?? 0) + 1 },
@@ -314,6 +323,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       floorFilter: f,
       activePreset: preset,
       selectedDeviceId: null,
+      selectedDeviceKind: null,
       selectedAlarmId: null,
       overlay: null,
       cameraIntent: { kind: 'floor', id: f, nonce: (s.cameraIntent?.nonce ?? 0) + 1 },

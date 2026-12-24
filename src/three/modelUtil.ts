@@ -91,6 +91,116 @@ export function cloneModel(model: LoadedModel): THREE.Object3D {
   return c;
 }
 
+/* ---------------------------- 实例化骨架（rig） ---------------------------- */
+
+export interface RigNode {
+  name: string;
+  parent: number;
+  /** 相对父节点的静态局部矩阵（来自 GLB 节点变换） */
+  base: THREE.Matrix4;
+}
+
+export interface RigPart {
+  mesh: THREE.InstancedMesh;
+  node: number;
+  /** 相对所属节点的局部矩阵 */
+  local: THREE.Matrix4;
+}
+
+export interface InstancedRig {
+  group: THREE.Group;
+  nodes: RigNode[];
+  parts: RigPart[];
+  count: number;
+  /** 按名字查找节点下标，找不到返回 -1 */
+  nodeIndex(name: string): number;
+  /** 给某个节点挂一份实例化代理（如阴影代理），返回创建的 InstancedMesh */
+  addProxy(node: number, geometry: THREE.BufferGeometry, material: THREE.Material, local: THREE.Matrix4, opts?: { cast?: boolean; receive?: boolean; name?: string }): THREE.InstancedMesh;
+  /**
+   * 写入第 i 个实例的整棵骨架矩阵。
+   * root 为模型根（gltf.scene 节点）的世界矩阵；override(nodeIndex) 可返回该节点的临时局部矩阵（关节动画），返回 null 用静态 base。
+   */
+  setInstance(i: number, root: THREE.Matrix4, override?: (nodeIndex: number) => THREE.Matrix4 | null): void;
+  /** 所有实例写完后调用一次，标记实例矩阵缓冲上传 */
+  commit(): void;
+}
+
+/**
+ * 把带节点层级的 GLB 转成「每节点一个 InstancedMesh 部件、跨实例共享」的骨架：
+ * 12 台堆垛机 / 8 台机械臂从 44 / 81 个 prim × N 台 = 数百 draw call，
+ * 压到 44 / 81 个 InstancedMesh。每帧只需给每个实例写一遍节点矩阵。
+ */
+export function buildInstancedRig(model: LoadedModel, count: number, opts: { cast?: boolean; receive?: boolean } = {}): InstancedRig {
+  const root = model.root;
+  root.updateMatrixWorld(true);
+  const group = new THREE.Group();
+  group.name = `rig-${model.key}`;
+  const nodes: RigNode[] = [{ name: root.name || 'root', parent: -1, base: new THREE.Matrix4() }];
+  const parts: RigPart[] = [];
+
+  const walk = (obj: THREE.Object3D, parentIdx: number) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh) {
+      const im = new THREE.InstancedMesh(mesh.geometry, mesh.material as THREE.Material | THREE.Material[], count);
+      im.castShadow = opts.cast ?? false;
+      im.receiveShadow = opts.receive ?? true;
+      im.frustumCulled = false;
+      im.name = `${model.key}-${mesh.name || 'part'}`;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(im);
+      parts.push({ mesh: im, node: parentIdx, local: mesh.matrix.clone() });
+      return;
+    }
+    const idx = nodes.length;
+    nodes.push({ name: obj.name || `node${idx}`, parent: parentIdx, base: obj.matrix.clone() });
+    for (const c of obj.children) walk(c, idx);
+  };
+  for (const c of root.children) walk(c, 0);
+
+  const worlds: THREE.Matrix4[] = nodes.map(() => new THREE.Matrix4());
+  const tmp = new THREE.Matrix4();
+
+  const rig: InstancedRig = {
+    group,
+    nodes,
+    parts,
+    count,
+    nodeIndex(name: string) {
+      for (let i = 0; i < nodes.length; i++) if (nodes[i].name === name) return i;
+      for (let i = 0; i < nodes.length; i++) if (nodes[i].name.toLowerCase() === name.toLowerCase()) return i;
+      return -1;
+    },
+    addProxy(node, geometry, material, local, o = {}) {
+      const im = new THREE.InstancedMesh(geometry, material, count);
+      im.castShadow = o.cast ?? true;
+      im.receiveShadow = o.receive ?? false;
+      im.frustumCulled = false;
+      im.name = o.name || `${model.key}-proxy`;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(im);
+      parts.push({ mesh: im, node, local });
+      return im;
+    },
+    setInstance(i, rootM, override) {
+      for (let n = 0; n < nodes.length; n++) {
+        const node = nodes[n];
+        const local = override ? override(n) ?? node.base : node.base;
+        const w = worlds[n];
+        if (node.parent < 0) w.multiplyMatrices(rootM, local);
+        else w.multiplyMatrices(worlds[node.parent], local);
+      }
+      for (const p of parts) {
+        tmp.multiplyMatrices(worlds[p.node], p.local);
+        p.mesh.setMatrixAt(i, tmp);
+      }
+    },
+    commit() {
+      for (const p of parts) p.mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+  return rig;
+}
+
 export function disposeModel(model: LoadedModel | null) {
   model?.root.traverse((o) => {
     const m = o as THREE.Mesh;

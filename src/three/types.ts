@@ -3,6 +3,10 @@ import type { FloorId } from '@shared/protocol';
 export interface RackRow {
   id: string;
   side: 'N' | 'S';
+  /** 是否为本巷道朝向堆垛机巷道的内排（false 为与内排背靠背的外排） */
+  inner?: boolean;
+  /** 本排沿进深方向货位层数：DWG 四排一组为单排单深（1），双深由背靠背两排实现 */
+  positionsDeep?: number;
   x0: number;
   x1: number;
   z: number;
@@ -149,7 +153,7 @@ export interface SiteLayout {
     bounds: { x0: number; x1: number; z0: number; z1: number };
     levels: number[];
     roof: { west: number; east: number };
-    rack: { x0: number; x1: number; bayCount: number; levels: number; depth: number; baseY: number; levelH: number; beamH: number };
+    rack: { x0: number; x1: number; bayCount: number; levels: number; depth: number; baseY: number; levelH: number; beamH: number; positionsDeep?: number; rowsPerAisle?: number; aisleCount?: number; rowCount?: number };
   };
   aisles: Aisle[];
   racks: RackRow[];
