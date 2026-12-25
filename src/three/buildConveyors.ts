@@ -304,21 +304,34 @@ export function buildConveyors(
       /* ---- 1. 蓝色花纹钢板台面（驱动站处断开，形成电机凹槽） ---- */
       // 凹槽只出现在 1.7 m 以上的驱动单元上；1.12 m 的过渡单元台面是整张的。
       const recLen = full && L >= 1.7 ? Math.min(0.95, L * 0.52) : 0;
+      // 现场照片（z_pitwide / z_rot）：凹槽几乎占满台面全宽，两侧只剩一条窄边唇，
+      // 所以 pitHalf 贴着 deckHalf；凹槽两端（沿输送方向）各立一块黄色护垫，不是两侧长条。
+      const pitHalf = recLen > 0.1 ? Math.max(0.2, deckHalf - 0.03) : 0;
+      const sideStripW = deckHalf - pitHalf;
       if (recLen > 0.1) {
         const segLen = (L - recLen) / 2;
         pushDeck(composeLocal(c, [-(recLen / 2 + segLen / 2), h - DECK_T / 2, 0], [segLen, DECK_T, deckW], 0, dev), segLen, deckW);
         pushDeck(composeLocal(c, [recLen / 2 + segLen / 2, h - DECK_T / 2, 0], [segLen, DECK_T, deckW], 0, dev), segLen, deckW);
+        // 凹槽两侧的窄台面带
+        for (const sz of [-1, 1]) {
+          pushDeck(
+            composeLocal(c, [0, h - DECK_T / 2, sz * (pitHalf + sideStripW / 2)], [recLen, DECK_T, sideStripW], 0, dev),
+            recLen,
+            sideStripW,
+          );
+        }
       } else {
         pushDeck(composeLocal(c, [0, h - DECK_T / 2, 0], [L - 0.01, DECK_T, deckW], 0, dev), L - 0.01, deckW);
       }
       // 台面横向压筋：现场台面是折弯成型的板，每 ~0.45 m 一道浅横筋，
       // 低机位掠射光下能看到一圈亮边 —— 这是"蓝漆铁板"最重要的近景特征。
       if (full) {
-        const nRib = Math.max(1, Math.round(L / 0.45));
+        const nRib = Math.max(1, Math.round(L / 0.42));
         for (let k = 0; k < nRib; k++) {
           const rx = -L / 2 + ((k + 0.5) * L) / nRib;
           if (recLen > 0.1 && Math.abs(rx) < recLen / 2 + 0.06) continue;
-          deckRibs.push(composeLocal(c, [rx, h + 0.0035, 0], [0.085, 0.011, deckW - 0.008], 0, dev));
+          // 折弯筋：只有 6 mm 高、30 mm 宽的浅折边，不能做成一条横贯的亮带
+          deckRibs.push(composeLocal(c, [rx, h + 0.002, 0], [0.03, 0.007, deckW - 0.01], 0, dev));
         }
       }
 
@@ -432,53 +445,62 @@ export function buildConveyors(
        * 现场（照片 z_rot / c_b4）：台面中央挖一个约 0.85×0.55 m 的矩形凹槽，
        * 槽底比台面低约 0.19 m；电机横卧在槽里，轴向**沿输送方向**，
        * 一端是带散热筋的电机筒、另一端是蜗轮箱，蜗轮箱上再压一个接线盒，
-       * 一根黑色电缆从接线盒绕半圈落回槽底。凹槽两侧各一块黄色护垫（U 形包边，
-       * 顶面与台面齐平），凹槽两端是带一排螺栓的镀锌压板。 */
+       * 一根黑色电缆从接线盒绕半圈落回槽底。凹槽**沿输送方向的两端**各立一块黄色
+       * 聚氨酯护垫（顶面高出台面约 85 mm，兼作端壁），凹槽两端的台面接缝上是带一排
+       * 螺栓的镀锌压板。 */
       if (full && recLen > 0.1) {
         const floorY = h - 0.19; // 凹槽底板标高
         const my = floorY + 0.098; // 电机轴线标高
-        const recHalfW = deckW / 2;
-        // 凹槽底板（低于台面 0.19 m）+ 四周挡板
-        pushDeck(composeLocal(c, [0, floorY - DECK_T / 2, 0], [recLen - 0.016, DECK_T, deckW], 0, dev), recLen - 0.016, deckW);
+        // 凹槽底板（低于台面 0.19 m）+ 两侧挡板（凹槽几乎占满台面宽度，只留窄边唇）
+        pushDeck(composeLocal(c, [0, floorY - DECK_T / 2, 0], [recLen - 0.016, DECK_T, pitHalf * 2], 0, dev), recLen - 0.016, pitHalf * 2);
         for (const sz of [-1, 1]) {
-          gutterFloors.push(composeLocal(c, [0, floorY + 0.085, sz * (recHalfW - 0.008)], [recLen - 0.016, 0.17, 0.016], 0, dev));
+          gutterFloors.push(composeLocal(c, [0, floorY + 0.085, sz * (pitHalf - 0.008)], [recLen - 0.016, 0.17, 0.016], 0, dev));
         }
         for (const sx of [-1, 1]) {
           gutterFloors.push(
-            composeLocal(c, [sx * (recLen / 2 - 0.008), floorY + 0.085, 0], [0.016, 0.17, deckW - 0.02], 0, dev),
+            composeLocal(c, [sx * (recLen / 2 - 0.008), floorY + 0.085, 0], [0.016, 0.17, pitHalf * 2], 0, dev),
           );
         }
-        // 电机筒（轴线沿输送方向 X，横卧）：散热筋段 + 前端盖 + 风扇罩
-        const mAz = 0.002;
-        // cylZ 的圆柱轴在局部 Z；yaw=+90° 把轴转到局部 X（沿输送方向），
-        // 所以尺寸按 [半径, 半径, 长度] 给。
-        motorBodies.push(composeLocal(c, [-0.115, my, mAz], [0.078, 0.078, 0.2], 0, dev, Math.PI / 2));
-        motorBodies.push(composeLocal(c, [-0.225, my, mAz], [0.086, 0.086, 0.03], 0, dev, Math.PI / 2));
-        fanCowls.push(composeLocal(c, [-0.222, my, mAz], [0.083, 0.083, 0.05], 0, dev, Math.PI / 2));
-        // 蜗轮箱：偏电机一侧，方形箱体 + 顶盖
-        gearboxes.push(composeLocal(c, [0.055, my - 0.004, mAz], [0.135, 0.152, 0.152], 0, dev));
-        gearboxes.push(composeLocal(c, [0.055, my + 0.082, mAz], [0.125, 0.016, 0.132], 0, dev));
-        // 接线盒：压在蜗轮箱顶部偏后
-        terminalBoxes.push(composeLocal(c, [0.055, my + 0.118, mAz + 0.012], [0.082, 0.052, 0.09], 0, dev));
+        // 电机：整台机组要占满凹槽长度的大半（照片里电机+蜗轮箱几乎顶到两块护垫），
+        // 轴线沿输送方向；cylZ 的轴在局部 Z，yaw=+90° 后尺寸按 [半径,半径,长度] 给。
+        const mAz = 0.004;
+        motorBodies.push(composeLocal(c, [-0.08, my, mAz], [0.084, 0.084, 0.3], 0, dev, Math.PI / 2));
+        motorBodies.push(composeLocal(c, [-0.255, my, mAz], [0.092, 0.092, 0.038], 0, dev, Math.PI / 2));
+        fanCowls.push(composeLocal(c, [-0.288, my, mAz], [0.088, 0.088, 0.06], 0, dev, Math.PI / 2));
+        // 蜗轮箱：方形箱体 + 顶盖（顶面必须留在台面以下，现场是低矮的卧式机组）
+        gearboxes.push(composeLocal(c, [0.15, my - 0.006, mAz], [0.2, 0.175, 0.2], 0, dev));
+        gearboxes.push(composeLocal(c, [0.15, my + 0.084, mAz], [0.186, 0.014, 0.186], 0, dev));
+        // 接线盒：挂在蜗轮箱靠光电侧的立面上
+        terminalBoxes.push(composeLocal(c, [0.15, my + 0.005, mAz - 0.122], [0.1, 0.085, 0.05], 0, dev));
         // 黑色电缆：从接线盒绕半圈落到槽底（半圆环，开口朝下）
-        cables.push(composeLocal(c, [0.145, my - 0.01, mAz + 0.09], [0.1, 0.1, 0.1], 0, dev));
-        // 凹槽两端镀锌压板 + 两排螺栓（现场压板压在台面接缝上）
+        cables.push(composeLocal(c, [0.235, my + 0.005, mAz - 0.085], [0.11, 0.11, 0.11], 0, dev, Math.PI));
+        // 机组底脚：两条垫在电机/蜗轮箱下面的灰铸铁脚
+        for (const fx of [-0.16, 0.13]) {
+          gearboxes.push(composeLocal(c, [fx, floorY + 0.012, mAz], [0.1, 0.024, 0.22], 0, dev));
+        }
+        // 凹槽两端的镀锌压板 + 一排螺栓：压板躺在凹槽外的台面上（照片里就是台面上的
+        // 那条亮银色带，螺栓头朝上排成一排）。
         for (const sx of [-1, 1]) {
-          coverPlates.push(composeLocal(c, [sx * (recLen / 2 + 0.075), h - 0.05, 0], [0.15, 0.012, deckW - 0.03], 0, dev));
+          coverPlates.push(composeLocal(c, [sx * (recLen / 2 + 0.078), h + 0.007, 0], [0.15, 0.013, deckW - 0.03], 0, dev));
           for (let k = 0; k < 5; k++) {
             const bz = -deckW / 2 + 0.075 + (k * (deckW - 0.15)) / 4;
-            coverBolts.push(composeLocal(c, [sx * (recLen / 2 + 0.075), h - 0.042, bz], [0.013, 0.013, 0.013], 0, dev));
+            coverBolts.push(composeLocal(c, [sx * (recLen / 2 + 0.078), h + 0.019, bz], [0.013, 0.013, 0.013], 0, dev));
           }
         }
-        // 黄色护垫：骑在凹槽两侧的台面边上，比台面高出约 30 mm，
-        // 顶部朝凹槽内侧倒角（现场是被托盘撞过的聚氨酯块，棱角圆钝）。
-        for (const sz of [-1, 1]) {
-          yellowPads.push(composeLocal(c, [0, h + 0.006, sz * (recHalfW - 0.055)], [recLen - 0.06, 0.05, 0.1], 0, dev));
-          // 内侧倒角块（略窄略低，做出斜面感）
-          yellowPads.push(composeLocal(c, [0, h + 0.001, sz * (recHalfW - 0.115)], [recLen - 0.06, 0.038, 0.022], 0, dev));
+        // 黄色聚氨酯护垫：立在凹槽**沿输送方向的两端**（照片 z_pitwide / z_rot 里两块黄块
+        // 分居电机左右），长边横跨幅宽（略窄于槽口），顶面只比台面高约 60 mm，
+        // 下面一段垂进凹槽当端壁。不是"沿台面两侧的长挡边"，也不是齐平台面的贴片。
+        for (const sx of [-1, 1]) {
+          const px = sx * (recLen / 2 - 0.085);
+          // 主体：顶面 +60 mm，底面探进凹槽 100 mm
+          yellowPads.push(composeLocal(c, [px, h - 0.02, 0], [0.17, 0.16, pitHalf * 2 * 0.95], 0, dev));
+          // 顶沿一圈窄压边（现场是上沿略外翻、棱角被撞钝的聚氨酯块）
+          yellowPads.push(composeLocal(c, [px, h + 0.048, 0], [0.155, 0.024, pitHalf * 2 * 0.88], 0, dev));
         }
-        // 电机下方镀锌接油盘
-        coverPlates.push(composeLocal(c, [0.0, floorY + 0.006, 0], [0.46, 0.012, deckW - 0.12], 0, dev));
+        // 电机底下的两根槽钢底座（现场是蓝漆槽钢，和槽底同色）
+        for (const bz of [-1, 1]) {
+          gutterFloors.push(composeLocal(c, [0.0, floorY + 0.03, bz * 0.17], [0.5, 0.06, 0.055], 0, dev));
+        }
       } else if (full) {
         // 短单元（1.12 m）：现场没有凹槽，减速机吊在台面下方的横梁上
         const my = h - 0.235;
@@ -523,9 +545,7 @@ export function buildConveyors(
     }
 
     /* ------------------------------- 材质登记 ------------------------------- */
-    const nameOf = (part: string) => `conv-${part}-${floor}`;
-    const full = floor === '1F';
-    const prefix = full ? 'murata' : 'conv';
+    const prefix = floor === '1F' ? 'murata' : 'conv';
     const nm = (part: string) => `${prefix}-${part}-${floor}`;
 
     // 台面：每档尺寸一个 InstancedMesh（各自独立 repeat，花纹按真实尺度铺开）

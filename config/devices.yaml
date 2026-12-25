@@ -2960,7 +2960,12 @@ alarmProfiles:
       advice: '缠膜机与 WCS/AGV 调度通讯中断；检查网络、接口服务与心跳，恢复后核对未完成任务再复位。'
 
 devices:
-  # ------------------------------ A 区 · 堆垛机 ------------------------------
+  # ---------------------------------------------------------------------------
+  #  立体库场景设备（2026-12-25 与 site-layout.json 对齐：全部 sceneNode 均可在场景中解析）
+  #  1F+2F+3F 详图：12 台堆垛机（A/B/C 三区）、3 条逻辑输送线（1F 库端/出库、2F、3F）、
+  #  3 台离线缠膜机、16 台 AGV（1F 7 + 3F 9）；2F 无 AGV / 无码垛设备 → 不在此列。
+  # ---------------------------------------------------------------------------
+  # ------------------------------ 堆垛机（A 区 UL01–04 / B 区 UL05–08 / C 区 UL09–12） ------------------------------
   - id: UL01
     name: 1 号堆垛机
     type: stacker
@@ -3005,7 +3010,7 @@ devices:
     name: 5 号堆垛机
     type: stacker
     floor: 1F
-    zone: A 区 · 05 巷道
+    zone: B 区 · 05 巷道
     sceneNode: UL05
     profile: stacker_dual
     plc: PLC-SRM-02
@@ -3015,7 +3020,7 @@ devices:
     name: 6 号堆垛机
     type: stacker
     floor: 1F
-    zone: A 区 · 06 巷道
+    zone: B 区 · 06 巷道
     sceneNode: UL06
     profile: stacker_dual
     plc: PLC-SRM-02
@@ -3025,7 +3030,7 @@ devices:
     name: 7 号堆垛机
     type: stacker
     floor: 1F
-    zone: A 区 · 07 巷道
+    zone: B 区 · 07 巷道
     sceneNode: UL07
     profile: stacker_dual
     plc: PLC-SRM-02
@@ -3035,7 +3040,7 @@ devices:
     name: 8 号堆垛机
     type: stacker
     floor: 1F
-    zone: A 区 · 08 巷道
+    zone: B 区 · 08 巷道
     sceneNode: UL08
     profile: stacker_dual
     plc: PLC-SRM-02
@@ -3045,7 +3050,7 @@ devices:
     name: 9 号堆垛机
     type: stacker
     floor: 1F
-    zone: A 区 · 09 巷道
+    zone: C 区 · 09 巷道
     sceneNode: UL09
     profile: stacker
     plc: PLC-SRM-03
@@ -3055,7 +3060,7 @@ devices:
     name: 10 号堆垛机
     type: stacker
     floor: 1F
-    zone: A 区 · 10 巷道
+    zone: C 区 · 10 巷道
     sceneNode: UL10
     profile: stacker
     plc: PLC-SRM-03
@@ -3065,7 +3070,7 @@ devices:
     name: 11 号堆垛机
     type: stacker
     floor: 1F
-    zone: A 区 · 11 巷道
+    zone: C 区 · 11 巷道
     sceneNode: UL11
     profile: stacker
     plc: PLC-SRM-03
@@ -3075,241 +3080,91 @@ devices:
     name: 12 号堆垛机
     type: stacker
     floor: 1F
-    zone: A 区 · 12 巷道
+    zone: C 区 · 12 巷道
     sceneNode: UL12
     profile: stacker
     plc: PLC-SRM-03
     priority: 1
     description: 北侧单立柱堆垛机 · 覆盖 12 巷道 9 层货位
 
-  # ------------------------------ C 区 · 机械臂 ------------------------------
-  - id: PL31
-    name: 1 号机械手
-    type: arm
-    floor: 3F
-    zone: C 区 · 码垛工段
-    sceneNode: PL31
-    profile: arm
-    plc: PLC-ARM-01
-    priority: 2
-    description: 六轴码垛机器人 · 双产品码缓存（DB103 / DB105）
-  - id: PL32
-    name: 2 号机械手
-    type: arm
-    floor: 3F
-    zone: C 区 · 码垛工段
-    sceneNode: PL32
-    profile: arm
-    plc: PLC-ARM-01
-    priority: 2
-    description: 六轴码垛机器人 · 双产品码缓存（DB103 / DB105）
-  - id: PL33
-    name: 3 号机械手
-    type: arm
-    floor: 3F
-    zone: C 区 · 码垛工段
-    sceneNode: PL33
-    profile: arm
-    plc: PLC-ARM-01
-    priority: 2
-    description: 六轴码垛机器人 · 双产品码缓存（DB103 / DB105）
-  - id: PL34
-    name: 4 号机械手
-    type: arm
-    floor: 3F
-    zone: C 区 · 码垛工段
-    sceneNode: PL34
-    profile: arm
-    plc: PLC-ARM-01
-    priority: 2
-    description: 六轴码垛机器人 · 双产品码缓存（DB103 / DB105）
-  - id: PL35
-    name: 5 号传统码垛机
-    type: arm
-    floor: 3F
-    zone: C 区 · 传统码垛工位
-    sceneNode: PL35
-    profile: palletizer
-    plc: PLC-ARM-02
-    priority: 2
-    description: 传统码垛机 · 分层推板式 · 非六轴机器人 · 配置 palletizer 字典
-  - id: PL36
-    name: 6 号传统码垛机
-    type: arm
-    floor: 3F
-    zone: C 区 · 传统码垛工位
-    sceneNode: PL36
-    profile: palletizer
-    plc: PLC-ARM-02
-    priority: 2
-    description: 传统码垛机 · 分层推板式 · 与 PL35 共用进料输送线
-  - id: PL37
-    name: 7 号机械手
-    type: arm
-    floor: 3F
-    zone: C 区 · 码垛工段
-    sceneNode: PL37
-    profile: arm
-    plc: PLC-ARM-02
-    priority: 2
-    description: 六轴码垛机器人 · 3F 辅助车间码垛工位
-  - id: PL38
-    name: 8 号机械手
-    type: arm
-    floor: 3F
-    zone: C 区 · 码垛工段
-    sceneNode: PL38
-    profile: arm
-    plc: PLC-ARM-02
-    priority: 2
-    description: 六轴码垛机器人 · 3F 辅助车间码垛工位（现场台账曾报 DISCONNECTED）
-
-  # ------------------------------ A 区 · 提升机 ------------------------------
-  - id: D-LF01
-    name: 1 号提升机
-    type: lift
-    floor: 1F
-    zone: A 区 · 垂直输送
-    sceneNode: D-LF01
-    profile: lift
-    plc: PLC-LIFT-01
-    priority: 3
-    description: 托盘提升机 · 0–12.6 m 三层贯通 · 载货台约 2.1×1.9 m · 链式提升
-  - id: D-LF02
-    name: 2 号提升机
-    type: lift
-    floor: 1F
-    zone: A 区 · 垂直输送
-    sceneNode: D-LF02
-    profile: lift
-    plc: PLC-LIFT-01
-    priority: 3
-    description: 托盘提升机 · 0–12.6 m 三层贯通 · 与 1F/2F/3F 输送线对接
-
-  # ------------------------------ 缠膜机 ------------------------------
-  - id: F2-WRAP1
-    name: 2F 辅助车间缠膜机
-    type: wrapper
-    floor: 2F
-    zone: E 区 · 2F 辅助车间
-    sceneNode: F2-WRAP1
-    profile: wrapper
-    plc: PLC-WRAP-01
-    priority: 3
-    description: 自动转盘缠膜机 · 预拉伸 250% · 转盘 Φ1.5 m · 2F 辅助车间
-  - id: F3-WRAP1
-    name: 3F 辅助车间 1 号缠膜机
-    type: wrapper
-    floor: 3F
-    zone: C 区 · 3F 辅助车间
-    sceneNode: F3-WRAP1
-    profile: wrapper
-    plc: PLC-WRAP-02
-    priority: 3
-    description: 自动转盘缠膜机 · 预拉伸 250% · 转盘 Φ1.5 m · 3F 辅助车间 1 号
-  - id: F3-WRAP2
-    name: 3F 辅助车间 2 号缠膜机
-    type: wrapper
-    floor: 3F
-    zone: C 区 · 3F 辅助车间
-    sceneNode: F3-WRAP2
-    profile: wrapper
-    plc: PLC-WRAP-02
-    priority: 3
-    description: 自动转盘缠膜机 · 预拉伸 250% · 转盘 Φ1.5 m · 3F 辅助车间 2 号
-
-  # ------------------------------ AGV 示例 ------------------------------
-  - { id: '404', name: '404', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '404', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '414', name: '414', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '414', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '429', name: '429', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '429', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '440', name: '440', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '440', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '918', name: '918', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '918', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '962', name: '962', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '962', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '988', name: '988', type: agv, floor: 1F, zone: 'D 区 · 出库接驳', sceneNode: '988', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '411', name: '411', type: agv, floor: 2F, zone: 'B 区 · 拣选接驳', sceneNode: '411', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '421', name: '421', type: agv, floor: 2F, zone: 'B 区 · 拣选接驳', sceneNode: '421', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '427', name: '427', type: agv, floor: 2F, zone: 'B 区 · 拣选接驳', sceneNode: '427', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '830', name: '830', type: agv, floor: 2F, zone: 'B 区 · 拣选接驳', sceneNode: '830', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1.284×1.069×0.170 m' }
-  - { id: '959', name: '959', type: agv, floor: 2F, zone: 'E 区 · 2F 辅助车间', sceneNode: '959', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
-  - { id: '983', name: '983', type: agv, floor: 2F, zone: 'E 区 · 2F 辅助车间', sceneNode: '983', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
-  - { id: '12101', name: '12101', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12101', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
-  - { id: '12106', name: '12106', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12106', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
-  - { id: '12112', name: '12112', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12112', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
-  - { id: '12151', name: '12151', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12151', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
-  - { id: '12163', name: '12163', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12163', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
-  - { id: '12236', name: '12236', type: agv, floor: 3F, zone: 'C 区 · 成品入库', sceneNode: '12236', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 1.147×1.035×0.256 m' }
-  - { id: '901', name: '901', type: agv, floor: 3F, zone: 'E 区 · 3F 辅助车间', sceneNode: '901', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
-  - { id: '909', name: '909', type: agv, floor: 3F, zone: 'E 区 · 3F 辅助车间', sceneNode: '909', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
-  - { id: '999', name: '999', type: agv, floor: 3F, zone: 'E 区 · 3F 辅助车间', sceneNode: '999', profile: agv, priority: 4, description: 'E10TH · 门架举升式 AGV · 1.394×1.102×1.880 m' }
-
-  # ------------------------------ 输送线（逻辑分组） ------------------------------
+  # ------------------------------ 输送线（逻辑设备；sceneNode = 该线首段输送单元） ------------------------------
   - id: CP11
-    name: 1F 出库输送线
+    name: 1F 库端 / 出库输送线
     type: conveyor
     floor: 1F
-    zone: D 区 · 出库接驳
-    sceneNode: P01004
+    zone: 西翼 · 库端与出库输送
+    sceneNode: CV1F-001
     profile: conveyor
     plc: PLC-CONV-01
     priority: 5
-    description: 成品出库 · 282 段链条/滚筒输送机
+    description: 1F 库端 Murata 输送 48 段 + 西翼接驳口 19 个 + 横向输送/托盘线 16 条（DWG 1F 立库详图）
   - id: CP32
-    name: 2F 拣选线 A
+    name: 2F 入库输送线
     type: conveyor
     floor: 2F
-    zone: B 区 · 拣选输送
-    sceneNode: P02002
+    zone: 东端 · 2F 入库输送
+    sceneNode: CV2F-001
     profile: conveyor
     plc: PLC-CONV-02
     priority: 5
-    description: 多穿拣选 · 北侧合流段
-  - id: CP33
-    name: 2F 拣选线 B
-    type: conveyor
-    floor: 2F
-    zone: B 区 · 拣选输送
-    sceneNode: F2-C2001
-    profile: conveyor
-    plc: PLC-CONV-02
-    priority: 5
-    description: 多穿拣选 · 中段缓存输送
-  - id: CP34
-    name: 2F 拣选线 C
-    type: conveyor
-    floor: 2F
-    zone: B 区 · 拣选输送
-    sceneNode: F2-C2013
-    profile: conveyor
-    plc: PLC-CONV-02
-    priority: 5
-    description: 多穿拣选 · 南侧回流段
-  - id: CP35
-    name: 2F 缠膜接驳线
-    type: conveyor
-    floor: 2F
-    zone: E 区 · 2F 辅助车间
-    sceneNode: P03002
-    profile: conveyor
-    plc: PLC-CONV-03
-    priority: 5
-    description: 缠膜机上下料接驳输送
+    description: 2F 入库输送 3 段（DWG 2F 详图，x≈144.8..149.7 / z=13.1）
   - id: CP41
     name: 3F 入库输送线
     type: conveyor
     floor: 3F
-    zone: C 区 · 成品入库
-    sceneNode: P11001
+    zone: 东端 · 3F 入库输送
+    sceneNode: CV3F-001
     profile: conveyor
     plc: PLC-CONV-04
     priority: 5
-    description: 码垛成品输出 · AGV 接驳缓存段
-  - id: CP42
-    name: 3F 码垛输送线
-    type: conveyor
+    description: 3F 入库输送 63 段（DWG 3F 详图，x≈140.7..148.7 / z 13.1..115.9）
+
+  # ------------------------------ 离线缠膜机（DWG 详图实测 3 台：1F 1 / 2F 1 / 3F 1） ------------------------------
+  - id: F1-WRAP1
+    name: 1F 离线缠膜机
+    type: wrapper
+    floor: 1F
+    zone: 西翼 · 出库 / 空托盘 / 缠膜区
+    sceneNode: F1-WRAP1
+    profile: wrapper
+    plc: PLC-WRAP-01
+    priority: 3
+    description: '离线缠膜机 · DWG 1F 详图 (x -0.19, z 79.77) · 外廓 6.9×4.2 m'
+  - id: F2-WRAP1
+    name: 2F 离线缠膜机
+    type: wrapper
+    floor: 2F
+    zone: 东端 · 2F 端头缠膜
+    sceneNode: F2-WRAP1
+    profile: wrapper
+    plc: PLC-WRAP-01
+    priority: 3
+    description: 离线缠膜机 · DWG 2F 详图 · 外廓 6.9×4.2 m
+  - id: F3-WRAP1
+    name: 3F 离线缠膜机
+    type: wrapper
     floor: 3F
-    zone: C 区 · 码垛工段
-    sceneNode: P11002
-    profile: conveyor
-    plc: PLC-CONV-04
-    priority: 5
-    description: 纸箱来料 · 机械臂码垛工位
+    zone: 东端 · 3F 端头缠膜
+    sceneNode: F3-WRAP1
+    profile: wrapper
+    plc: PLC-WRAP-02
+    priority: 3
+    description: 离线缠膜机 · DWG 3F 详图 · 外廓 6.9×4.2 m
+
+  # ------------------------------ AGV（1F 西翼停车位 7 台 + 3F 充电位 6 台 + 3F 潜伏式 3 台；与 layout.agvs 编号一致） ------------------------------
+  - { id: '404', name: '404', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '404', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
+  - { id: '414', name: '414', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '414', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
+  - { id: '429', name: '429', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '429', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
+  - { id: '440', name: '440', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '440', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
+  - { id: '918', name: '918', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '918', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
+  - { id: '962', name: '962', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '962', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
+  - { id: '988', name: '988', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '988', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
+  - { id: '12101', name: '12101', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12101', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
+  - { id: '12106', name: '12106', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12106', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
+  - { id: '12112', name: '12112', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12112', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
+  - { id: '12151', name: '12151', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12151', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
+  - { id: '12163', name: '12163', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12163', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
+  - { id: '12236', name: '12236', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12236', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 潜伏式停车位' }
+  - { id: '901', name: '901', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '901', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 潜伏式停车位' }
+  - { id: '909', name: '909', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '909', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 潜伏式停车位' }
+  - { id: '999', name: '999', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '999', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 潜伏式停车位' }

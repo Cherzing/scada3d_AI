@@ -130,7 +130,11 @@ export interface InstancedRig {
  * 12 台堆垛机 / 8 台机械臂从 44 / 81 个 prim × N 台 = 数百 draw call，
  * 压到 44 / 81 个 InstancedMesh。每帧只需给每个实例写一遍节点矩阵。
  */
-export function buildInstancedRig(model: LoadedModel, count: number, opts: { cast?: boolean; receive?: boolean } = {}): InstancedRig {
+export function buildInstancedRig(
+  model: LoadedModel,
+  count: number,
+  opts: { cast?: boolean; receive?: boolean; skipNodes?: readonly string[] } = {},
+): InstancedRig {
   const root = model.root;
   root.updateMatrixWorld(true);
   const group = new THREE.Group();
@@ -138,7 +142,11 @@ export function buildInstancedRig(model: LoadedModel, count: number, opts: { cas
   const nodes: RigNode[] = [{ name: root.name || 'root', parent: -1, base: new THREE.Matrix4() }];
   const parts: RigPart[] = [];
 
+  const skip = new Set(opts.skipNodes ?? []);
   const walk = (obj: THREE.Object3D, parentIdx: number) => {
+    // skipNodes：整段子树不进入骨架（例如堆垛机 GLB 自带的 6.7 m FloorRail 会随车移动，
+    // 把地轨卷进实例里；地轨由 buildRacks 按 DWG 通长铺设）。
+    if (skip.has(obj.name)) return;
     const mesh = obj as THREE.Mesh;
     if (mesh.isMesh) {
       const im = new THREE.InstancedMesh(mesh.geometry, mesh.material as THREE.Material | THREE.Material[], count);

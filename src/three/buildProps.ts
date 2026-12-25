@@ -56,6 +56,10 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
     group.add(floorGroups[f]);
   }
   const pickables: THREE.Object3D[] = [];
+  // 立体库模式：不建围栏/控制柜/缠膜机/提升机/空托盘堆/锥桶/灭火器/地面标字等场景道具。
+  if ((layout.structure as unknown as { mode?: string }).mode === 'asrs-only') {
+    return { group, floorGroups, pickables, update() {} };
+  }
   const railPosts: BoxSpec[] = [];
   const railBars: BoxSpec[] = [];
   const fencePanels: THREE.Mesh[] = [];

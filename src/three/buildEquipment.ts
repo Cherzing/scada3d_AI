@@ -96,12 +96,13 @@ interface AgvPartGroup {
 }
 
 const AGV_KIND_INFO: Record<Agv['kind'], { model: 'agv_c10' | 'agv_e10tc' | 'agv_e10th'; L: number; W: number; H: number; labelX: number; labelY: number; labelZ: number; labelW: number; labelH: number }> = {
-  // 编号牌贴在高模车体的平整侧壁：C10 珍珠白壳体居中；E10TC/E10TH 钴蓝下壳体靠前，
-  // 避开位于后侧象限的品牌贴花。坐标与 blender/build_agv_real.py 的侧壁位置一一对应。
-  // labelZ 由 Blender 射线求交实测（见 .tmp/probe_surface.py）：侧壳真实半宽 + 1.5 mm，贴牌不悬空、不陷入。
-  c10: { model: 'agv_c10', L: 1.1475, W: 1.035, H: 0.2558, labelX: 0.0, labelY: 0.138, labelZ: 0.4887, labelW: 0.34, labelH: 0.036 },
-  e10tc: { model: 'agv_e10tc', L: 1.28355, W: 1.069, H: 0.1695, labelX: 0.05, labelY: 0.084, labelZ: 0.5282, labelW: 0.36, labelH: 0.030 },
-  e10th: { model: 'agv_e10th', L: 1.394, W: 1.102, H: 1.8804, labelX: 0.05, labelY: 0.106, labelZ: 0.5456, labelW: 0.36, labelH: 0.032 },
+  // 编号牌贴在高模车体的平整侧壁：C10 珍珠白壳体、E10TC/E10TH 钴蓝壳体，
+  // 都落在前后轮/门架之间的平直段，避开轮拱、检修口与品牌贴花。
+  // labelZ 由 Blender 射线求交实测（.asset-cache/ref/anchors.json）：
+  // 侧壳真实半宽 + 1.5 mm，贴牌不悬空、不陷入。
+  c10: { model: 'agv_c10', L: 1.1475, W: 0.82, H: 0.2558, labelX: 0.0, labelY: 0.150, labelZ: 0.4030, labelW: 0.26, labelH: 0.030 },
+  e10tc: { model: 'agv_e10tc', L: 1.28355, W: 1.069, H: 0.1785, labelX: -0.10, labelY: 0.075, labelZ: 0.5260, labelW: 0.26, labelH: 0.024 },
+  e10th: { model: 'agv_e10th', L: 1.394, W: 1.069, H: 1.8804, labelX: -0.10, labelY: 0.075, labelZ: 0.5340, labelW: 0.26, labelH: 0.024 },
 };
 
 /**
@@ -238,6 +239,19 @@ export interface EquipmentBuild {
 
 const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
 const unitCylGeo = new THREE.CylinderGeometry(1, 1, 1, 16);
+
+/**
+ * 货叉侧移行程（m，按遥测 fork ∈ [-1.1, 1.1] 归一）。
+ * 几何约束：货架内排面距巷道中心 0.75 m、进深 1.2 m，外缘 1.95 m；
+ * 货叉静止半深 0.625 m，故叉尖位置 = 0.625 + |fork| × 行程。
+ * 取 1.3 m 时最大叉尖 0.625 + 0.9 × 1.3 ≈ 1.80 m —— 既压住整托盘（0.85..1.85 m），
+ * 又留在 1.95 m 外缘以内。取 1.5 m 则叉尖到 1.975 m，会捅穿货架背面 25 mm。
+ */
+const FORK_TRAVEL = 1.3;
+
+/** GLB 里的整机模型高度（m）：CraneStructure 节点实测 y ∈ [-0.025, 19.525]。 */
+const CRANE_MODEL_HEIGHT = 19.55;
+
 const invisibleMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, opacity: 0 });
 const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, color: 0x000000 });
 
@@ -486,7 +500,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     const list = layout.cranes.filter((c) => craneModelKey(c) === key);
     const model = models[key];
     if (!model || !list.length) continue;
-    const rig = buildInstancedRig(model, list.length, { cast: false, receive: true });
+    const rig = buildInstancedRig(model, list.length, { cast: false, receive: true, skipNodes: ['FloorRail'] });
     const craneIds = list.map((c) => c.id);
     // 阴影 + 拾取共用同一组贴合外廓的低面数代理盒：挂在 rig 节点上随载货台/货叉运动，
     // 并带 instanceIds 供射线拾取。不再使用整机大包围盒（会把相邻/后方模型的点击吸走）。
@@ -498,12 +512,14 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       mesh.userData.kind = 'crane';
       pickables.push(mesh);
     };
-    // 高模不直接参与 shadow pass：用 5 个低面数代理投影（与原逻辑一致）
-    addCraneProxy(0, [2.5, 0.85, 1.7], [0, 0.42, 0]);
-    addCraneProxy(0, [0.68, 18.7, 0.8], [0, 9.6, 0]);
-    addCraneProxy(0, [1.0, 0.5, 2.1], [0, 19.15, 0]);
-    addCraneProxy(rig.nodeIndex('Carriage'), [1.85, 1.35, 2.2], [0, 0.5, 0]);
-    addCraneProxy(rig.nodeIndex('Fork'), [1.35, 0.1, 2.4], [0, 0.36, 0]);
+    // 高模不直接参与 shadow pass：用 5 个低面数代理投影。
+    // 代理尺寸取自 GLB 实测节点包围盒（整机跨巷道 1.30 m、载货台 1.35 m、货叉 1.25 m），
+    // 旧的 1.7 / 2.2 / 2.4 m 代理比实体宽一倍，既投假阴影又把相邻货架与托盘点击吸走。
+    addCraneProxy(0, [5.16, 0.80, 1.30], [0, 0.40, 0]);
+    addCraneProxy(0, [0.60, 18.6, 0.62], [0, 9.6, 0]);
+    addCraneProxy(0, [1.0, 0.48, 1.14], [0, 19.15, 0]);
+    addCraneProxy(rig.nodeIndex('Carriage'), [1.90, 1.50, 1.35], [0, 0.78, 0]);
+    addCraneProxy(rig.nodeIndex('Fork'), [0.97, 0.11, 1.25], [0, 0.42, 0]);
     craneRigs.set(key, rig);
     group.add(rig.group);
   }
@@ -512,7 +528,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
   layout.cranes.forEach((cfg, idx) => {
     const key = craneModelKey(cfg);
     const model = models[key];
-    const scaleY = cfg.mastHeight / 19.5;
+    const scaleY = cfg.mastHeight / CRANE_MODEL_HEIGHT;
     // 初始位置分散在巷道中，避免 12 台整齐停在原点
     const travel = Math.max(1, cfg.x1 - cfg.x0 - 4);
     const curX = cfg.x0 + 2 + ((idx * 17.3) % travel);
@@ -823,25 +839,25 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
         st.hasTelemetry = true;
         st.target.x = THREE.MathUtils.clamp(tt.x, st.cfg.x0, st.cfg.x1);
         st.target.lift = THREE.MathUtils.clamp(tt.lift, 1.2, 20.6);
-        st.target.fork = THREE.MathUtils.clamp(tt.fork, -1.1, 1.1);
+        st.target.fork = THREE.MathUtils.clamp(tt.fork, -0.9, 0.9);
         st.load = !!tt.load;
       }
       st.cur.x += (st.target.x - st.cur.x) * kC;
       st.cur.lift += (st.target.lift - st.cur.lift) * kC;
       st.cur.fork += (st.target.fork - st.cur.fork) * kC;
-      const scaleY = st.cfg.mastHeight / 19.5;
+      const scaleY = st.cfg.mastHeight / CRANE_MODEL_HEIGHT;
       if (st.rig) {
         // 实例化路径：根矩阵 × 载货台（局部 y 覆盖）× 货叉（局部 z 覆盖）
         st.rootM.compose(tmpP.set(st.cur.x, 0, st.cfg.z), identityQ, tmpS.set(1, scaleY, 1));
         if (st.carriageNode >= 0) st.carriageLocal.elements[13] = st.cur.lift / scaleY;
-        if (st.forkNode >= 0) st.forkLocal.elements[14] = st.forkBaseZ + st.cur.fork * 1.5;
+        if (st.forkNode >= 0) st.forkLocal.elements[14] = st.forkBaseZ + st.cur.fork * FORK_TRAVEL;
         const cn = st.carriageNode;
         const fn = st.forkNode;
         st.rig.setInstance(st.rigIndex, st.rootM, (n) => (n === cn ? st.carriageLocal : n === fn ? st.forkLocal : null));
       } else {
         if (st.root) st.root.position.x = st.cur.x;
         if (st.carriage) st.carriage.position.y = st.cur.lift / scaleY;
-        if (st.fork) st.fork.position.z = st.forkBaseZ + st.cur.fork * 1.5;
+        if (st.fork) st.fork.position.z = st.forkBaseZ + st.cur.fork * FORK_TRAVEL;
       }
     }
     for (const rig of craneRigs.values()) rig.commit();

@@ -40,14 +40,14 @@ test('loadConfig：读取四份 YAML、校验结构、configVersion 为确定性
   assert.equal(cfg.site.site.timezone, 'Asia/Shanghai');
   assert.equal(cfg.site.site.demo, true);
   assert.equal(cfg.site.floors.length, 3);
-  assert.equal(cfg.site.scenarios.length, 8);
-  assert.equal(cfg.devices.devices.length, 54);
+  assert.equal(cfg.site.scenarios.length, 5);
+  assert.equal(cfg.devices.devices.length, 34);
   assert.equal(Object.keys(cfg.devices.alarmProfiles).length, 8);
   assert.equal(cfg.devices.alarmProfiles.stacker!.length, 128);
   assert.equal(cfg.devices.alarmProfiles.agv!.find((i) => i.code === 'G1000')!.severity, 'critical');
-  // 12 台 PLC（lead 已补齐 PLC-WRAP-* / PLC-CONV-*）、32 台点位设备
-  assert.equal(cfg.plcs.plcs.length, 12);
-  assert.equal(cfg.plcs.plcs.flatMap((p) => p.devices).length, 32);
+  // 8 台 PLC（堆垛机 3 + 输送 3 + 缠膜 2，已剔除场景中不存在的机械手/提升机/多余输送线绑定）、18 台点位设备
+  assert.equal(cfg.plcs.plcs.length, 8);
+  assert.equal(cfg.plcs.plcs.flatMap((p) => p.devices).length, 18);
   assert.equal(cfg.plcs.plcs[0]!.id, 'PLC-SRM-01');
   assert.equal(cfg.plcs.plcs[0]!.pollMs, 120);
 
@@ -411,8 +411,8 @@ test('POST /api/admin/reload：生效 site/devices/alarm 热更新（现有告�
   const rdata = reload.body.data;
   assert.notEqual(rdata.configVersionBefore, rdata.configVersion);
   assert.equal(rdata.configVersionBefore, version0);
-  assert.equal(rdata.devices, 54);
-  assert.equal(rdata.scenarios, 8);
+  assert.equal(rdata.devices, 34);
+  assert.equal(rdata.scenarios, 5);
   assert.deepEqual(rdata.restartRequired, []);
   assert.ok(rdata.applied.includes('site'));
   assert.ok(rdata.applied.includes('devices'));
@@ -421,7 +421,7 @@ test('POST /api/admin/reload：生效 site/devices/alarm 热更新（现有告�
 
   const reloadedMsg = await probe.waitFor((m) => m.type === 'config.reloaded', fromReload);
   assert.equal(reloadedMsg.configVersion, rdata.configVersion);
-  assert.equal(reloadedMsg.devices, 54);
+  assert.equal(reloadedMsg.devices, 34);
   assert.ok(reloadedMsg.seq > snap0.seq);
   // config.reloaded 后立即有一条 metrics 广播
   await probe.waitFor((m) => m.type === 'metrics' && m.seq > reloadedMsg.seq, fromReload, 2000);

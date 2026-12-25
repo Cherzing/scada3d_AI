@@ -617,14 +617,17 @@ def extrude_xy(s: Solid, pts, z0, z1, mat, bevel=0.0, bevel_segs=2, smooth_side=
             f.smooth = smooth_side
         except ValueError:
             pass
+    caps = []
     try:
-        tmp.faces.new(list(reversed(lo))).smooth = False
+        caps.append(tmp.faces.new(list(reversed(lo))))
     except ValueError:
         pass
     try:
-        tmp.faces.new(hi).smooth = False
+        caps.append(tmp.faces.new(hi))
     except ValueError:
         pass
+    for f in caps:
+        f.smooth = False
     bmesh.ops.recalc_face_normals(tmp, faces=list(tmp.faces))
     tmp.faces.ensure_lookup_table()
     if tmp.calc_volume(signed=True) < 0:
@@ -633,6 +636,15 @@ def extrude_xy(s: Solid, pts, z0, z1, mat, bevel=0.0, bevel_segs=2, smooth_side=
         bmesh.ops.bevel(tmp, geom=list(tmp.edges), offset=bevel, offset_type="OFFSET",
                         segments=bevel_segs, profile=0.5, affect="EDGES",
                         clamp_overlap=True)
+    # Blender's own triangulation of a concave n-gon is unreliable (it can
+    # produce overlapping triangles, which show up as missing patches on
+    # renders). Ear-clip them explicitly *after* the bevel so the internal
+    # diagonals are never beveled.
+    tmp.faces.ensure_lookup_table()
+    big = [f for f in tmp.faces if len(f.verts) > 4]
+    if big:
+        bmesh.ops.triangulate(tmp, faces=big, quad_method="BEAUTY",
+                              ngon_method="EAR_CLIP")
     n0 = len(s.bm.faces)
     _merge(s.bm, tmp)
     tmp.free()

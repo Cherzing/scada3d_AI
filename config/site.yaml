@@ -15,87 +15,91 @@ site:
   contact: 数字孪生运维中心
 
 # 三层作业面：+0 m / +6 m / +12 m，堆垛机与货架贯穿三层。
+# 立体库模式（asrs-only，2026-12-25 完整立库版）：1F+2F+3F 详图全套设备；
+# 不建墙/柱/屋面/楼板，只保留详图外轮廓地坪、两道分区防火墙（A/B/C）与 2F/3F 设备承托平台。
 floors:
   - id: 1F
     label: 1F
     name: 出库与缓存层
     elevation: 0
-    description: 成品出库、空托盘回收与 AGV 接驳
+    description: 库端输送 48 段 · 西翼出库/空托盘/缠膜区（19 接驳口 + 16 条横向线 + 离线缠膜/整形）· AGV 56 台
     accent: '#E8A04A'
   - id: 2F
     label: 2F
-    name: 拣选与缠膜层
+    name: 入库输送层
     elevation: 6
-    description: 多穿拣选、输送合流与自动缠膜
+    description: 2F 入库输送 3 段 · 西端占位块 9 个 · 离线缠膜 1 台
     accent: '#57C7E8'
   - id: 3F
     label: 3F
-    name: 入库与码垛层
+    name: 入库与 AGV 层
     elevation: 12
-    description: 机械臂码垛、AGV 入库与缓存
+    description: 3F 入库输送 63 段 · 东端占位块 13 个 · AGV 21 台 · 充电桩 6
     accent: '#F0C45A'
 
 # 相机机位：坐标为 three.js 世界坐标（米，Y 向上）。
 # position = 相机位置，target = 注视点，fov = 垂直视场角。
 cameras:
+  # 立体库模式机位：货架 x 21.7..140.1 m、z 36.5..120.0 m、高 22 m；
+  # 1F 地坪 x -18.3..151.55 / z 34.25..122.25；2F/3F 只铺设备承托平台。
   - id: overview
     label: 全景总览
-    description: 三期立体库 · 全楼剖视
-    position: [-92, 48, 122]
-    target: [58, 9, 14]
-    fov: 46
+    description: 完整立库 · 西翼库前区 / 12 巷 48 排货架 / 12 台堆垛机 / A·B·C 三区防火墙
+    position: [-118, 92, 208]
+    target: [58, 7, 84]
+    fov: 42
     floor: all
   - id: asrs
     label: 立体库区
-    description: 12 巷道 · 48 排货架（4 排/巷道）· 12 台堆垛机
-    position: [-82, 42, 110]
-    target: [64, 10, 20]
-    fov: 42
+    description: 12 巷道 · 48 排货架（4 排/巷道）· 12 台堆垛机 · A/B/C 三区
+    position: [-30, 46, 78]
+    target: [80, 9, 78]
+    fov: 48
     floor: all
   - id: picking
-    label: 2F 拣选
-    description: 拣选输送线与缠膜工位
-    position: [-28, 15.5, 64]
-    target: [-13, 6.6, 27]
-    fov: 43
+    label: 2F 输送
+    description: 2F 入库输送线（3 段）· 离线缠膜 · 西端占位块
+    position: [136, 14, 2]
+    target: [147.5, 6.6, 13]
+    fov: 40
     floor: 2F
   - id: inbound
-    label: 3F 码垛
-    description: 机械臂码垛与成品入库
-    position: [148, 17.2, 88]
-    target: [180, 14.5, 57]
-    fov: 36
+    label: 3F 入库
+    description: 3F 入库输送线（63 段）· 东端占位块 · AGV 21 台 · 充电桩 6
+    position: [174, 34, 122]
+    target: [144, 12, 100]
+    fov: 44
     floor: 3F
   - id: agv
     label: 1F 接驳
-    description: AGV 接驳与出库输送
-    position: [-31, 10.5, 70]
-    target: [2, 2.2, 46]
-    fov: 42
+    description: 1F 西翼 · 出库/空托盘/缠膜区 · 19 接驳口 · 16 条横向线 · AGV 56 台
+    position: [-16, 18, 130]
+    target: [6, 0.5, 80]
+    fov: 44
     floor: 1F
   - id: top
     label: 俯视
-    description: 总平面 · 货位俯瞰
-    position: [65, 210, 24]
-    target: [65, 0, 6]
-    fov: 42
+    description: 总平面 · 货位俯瞰 · 西翼 + 货架大厅 + 3F 入库线
+    position: [66, 268, 78]
+    target: [66, 0, 78]
+    fov: 40
     floor: all
 
 zones:
-  - id: ASRS
-    label: A 区 · 高架立体库
+  - id: ZONE-A
+    label: A 区 · 南 4 巷（UL01–UL04）
     color: '#7AA2FF'
-  - id: PICK
-    label: B 区 · 拣选输送
+  - id: ZONE-B
+    label: B 区 · 中 4 巷（UL05–UL08）
     color: '#57C7E8'
-  - id: INBOUND
-    label: C 区 · 成品入库
+  - id: ZONE-C
+    label: C 区 · 北 4 巷（UL09–UL12）
     color: '#F0C45A'
-  - id: OUTBOUND
-    label: D 区 · 成品出库 / 缓存
+  - id: WEST
+    label: 西翼 · 出库 / 空托盘 / 缠膜区
     color: '#E8A04A'
   - id: EAST
-    label: E 区 · 后道码垛车间
+    label: 东端 · 2F/3F 入库输送
     color: '#F0C45A'
 
 # 演示场景（仅用于演练与验收，可在界面右上角「演练」中触发）。
@@ -108,27 +112,15 @@ scenarios:
     label: AGV 急停
     deviceId: '12112'
     code: 'G1000'
-  - id: arm-servo
-    label: 机械手 J2 轴伺服过流
-    deviceId: PL34
-    code: 'ARM-202'
   - id: conveyor-jam
     label: 输送机堵包
-    deviceId: CP33
+    deviceId: CP32
     code: CONV-210
-  - id: lift-door
-    label: 提升机 1F 层门联锁断开
-    deviceId: D-LF01
-    code: 'LIFT-101'
   - id: wrapper-film
     label: 缠膜机膜卷断膜
     deviceId: F3-WRAP1
     code: 'WRAP-201'
-  - id: palletizer-jam
-    label: 传统码垛机纸箱来料堵塞
-    deviceId: PL35
-    code: 'PAL-209'
   - id: comm-loss
     label: 通讯抖动（质量不良）
-    deviceId: '411'
+    deviceId: '404'
     code: LINK-001

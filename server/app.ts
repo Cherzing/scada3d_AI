@@ -12,7 +12,7 @@
  *      WS /api/stream / 查询类 API 不鉴权（局域网大屏场景；生产请置于反向代理/内网之后）。
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
@@ -38,6 +38,7 @@ import {
   type AuditRow,
 } from './db.js';
 import { DemoController, type DemoBody } from './demo.js';
+import { demoOccupiedCount, type DemoRackRow } from '../shared/demo-occupancy.js';
 import {
   badRequest,
   conflict,
@@ -213,6 +214,34 @@ function auditRowView(row: AuditRow): Record<string, unknown> {
 /*                                 运行时工厂                                 */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * 从 src/data/site-layout.json 读取演示模式需要的两样东西：
+ *   - demoPallets：按 shared/demo-occupancy 逐货位计算的在库托盘数（与前端 buildRacks 画面一致）；
+ *   - agvAnchors：场景 AGV 车位（id → x/z/yaw），演示模式下让 AGV 停在各自车位附近。
+ * 布局文件缺失/损坏时返回 null（调用方退回旧行为）。
+ */
+function readLayoutInfo(rootDir: string): {
+  demoPallets?: number;
+  agvAnchors?: Map<string, { x: number; z: number; yaw: number }>;
+} | null {
+  try {
+    const file = path.join(rootDir, 'src', 'data', 'site-layout.json');
+    if (!existsSync(file)) return null;
+    const layout = JSON.parse(readFileSync(file, 'utf8')) as {
+      racks?: DemoRackRow[];
+      agvs?: { id: string; x: number; z: number; yaw: number }[];
+    };
+    const anchors = new Map<string, { x: number; z: number; yaw: number }>();
+    for (const a of layout.agvs ?? []) anchors.set(a.id, { x: a.x, z: a.z, yaw: a.yaw });
+    return {
+      demoPallets: Array.isArray(layout.racks) && layout.racks.length ? demoOccupiedCount(layout.racks) : undefined,
+      agvAnchors: anchors.size ? anchors : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function createRuntime(options: RuntimeOptions = {}): Runtime {
   const env: EnvMap = options.env ?? process.env;
   const logger = createLogger('server');
@@ -244,10 +273,14 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
     logger.warn('启动时清理过期数据失败（忽略）', describeError(error));
   }
 
+  // 读取三维布局（src/data/site-layout.json）：演示模式下 KPI 在库托盘数与 AGV 车位都与场景同源。
+  const layoutInfo = readLayoutInfo(config.rootDir);
   const telemetry = new TelemetryService({
     catalog: catalog0,
     mode: config.pipeline.source.mode,
     startedAtMs,
+    demoPallets: layoutInfo?.demoPallets,
+    agvAnchors: layoutInfo?.agvAnchors,
   });
 
   // ---- HTTP / WS / SSE ----

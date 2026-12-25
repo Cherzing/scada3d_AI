@@ -1,7 +1,7 @@
 {
   "schema": "hengan-asset-manifest/1.0",
   "project": "恒安纸业重庆三期纸品立体库 · 高端写实数字孪生",
-  "generatedAt": "2026-12-24T01:48:41+00:00",
+  "generatedAt": "2026-12-24T10:46:54+00:00",
   "units": "m",
   "upAxis": "+Y",
   "handedness": "right-handed glTF 2.0",
@@ -35,18 +35,27 @@
       "origin": "轨道安装平面、立柱中心线（base center / track plane, y=0）",
       "forwardAxis": "+X（沿地轨行进方向 / crane travel）",
       "forkAxis": "±Z（glTF）；+Z 对应 Blender -Y、在现场可由场景绕 Y 旋转对齐货架",
-      "height": 19.5,
+      "height": 19.55,
+      "envelope": {
+        "size": [
+          1.354,
+          19.55,
+          6.7
+        ],
+        "note": "整机包络（X 跨巷道 1.354 m × Y 高 19.55 m × Z 沿轨 6.70 m，含 6.7 m 地轨段）。DWG 图纸块「双工位堆垛机」实测包络 5069 × 1353 mm，本模型沿轨段按 GLB 自带轨道取 6.70 m；跨巷道 1.354 m 与图纸 1353 mm 相差 1 mm。",
+        "source": "tutorial/AGV/重庆恒安编号图纸.dwg 块 双工位堆垛机（handle 2593589）+ public/models/crane_single.glb 实测"
+      },
       "root": "CraneSingle",
       "staticNodes": [
         "FloorRail",
         "CraneStructure"
       ],
       "performance": {
-        "staticPrimitives": 20,
+        "staticPrimitives": 18,
         "staticMaterials": 12,
-        "totalPrimitives": 44,
+        "totalPrimitives": 41,
         "totalMaterials": 17,
-        "note": "静态优化后：CraneStructure 12 prims + FloorRail 8 prims（材质并集 12）；原版 69 prims / 31 mats。标签合并至 2048² CraneLabels atlas，少量小材质映射到既有 PBR 材质；Beacon*/WorkLight 保持独立。"
+        "note": "静态优化后：CraneStructure 12 prims + FloorRail 6 prims（材质并集 12）；原版 69 prims / 31 mats。标签合并至 2048² CraneLabels atlas，少量小材质映射到既有 PBR 材质；Beacon*/WorkLight 保持独立。"
       },
       "animatedNodes": {
         "Carriage": {
@@ -79,12 +88,13 @@
             0.0
           ],
           "range": [
-            -1.6,
-            1.6
+            -1.3,
+            1.3
           ],
           "units": "m",
-          "motion": "沿父节点 Carriage 的局部 Z 平移。Fork 初始与 Carriage 同原点；tines 为双端伸缩结构，Z=0 收拢，+Z 向一侧伸出 1.6 m，-Z 向另一侧伸出 1.6 m。",
-          "telemetryMapping": "fork_m ∈ [-1.0, 1.0] 可直接作为归一化值乘以 1.6 得到 position.z；或 clamp 到 ±1.6。",
+          "motion": "沿父节点 Carriage 的局部 Z 平移。Fork 初始与 Carriage 同原点；tines 为双端伸缩结构，Z=0 收拢（叉尖各露出 0.625 m），+Z 向一侧伸出 1.3 m，-Z 向另一侧伸出 1.3 m。",
+          "telemetryMapping": "fork_m ∈ [-0.9, 0.9] 为现场归一化值，乘以行程 1.3 m 得到 position.z（Three.js 客户端即 clamp(tt.fork, -0.9, 0.9) × 1.3，见 src/three/buildEquipment.ts 的 FORK_TRAVEL）；也可直接 clamp 到 ±1.3。",
+          "travelLimitNote": "行程上限由巷道净宽反算：内排面距巷道中心 0.75 m、货架进深 1.2 m，外缘 1.95 m；叉尖 = 0.625 + |fork| × 1.3 ≤ 1.80 m，留 150 mm 余量，保证不出货架背面。",
           "suggestedEasing": "取货/放货时先升到货位层再伸叉；建议行程 1.2–2.2 s，取出后先收叉回 0 再升降/行走。"
         },
         "BeaconRed": {
@@ -120,7 +130,7 @@
         "Fork": "双端伸缩货叉（每侧两根三级伸缩叉齿）。独立节点，可沿局部 Z 动画；tines 初始收拢在载货台上。",
         "BeaconRed/Amber/Green": "独立发光网格节点，各自只有一种材质（BeaconRed / BeaconAmber / BeaconGreen），三色位置沿 +Y 自上而下: Red 1.490, Amber 1.390, Green 1.290（Carriage 局部 Z）。",
         "WorkLight": "作业灯带独立网格，材质 WorkLight。",
-        "FloorRail": "地轨、压板、化学锚栓与端部缓冲挡块；如现场由场景统一铺设轨道，可 hide 此节点。",
+        "FloorRail": "地轨、压板、化学锚栓与端部缓冲挡块，长度 6.70 m（随模型行走会变成“移动的轨道”）。现场由场景统一铺设通长地轨（src/three/buildRacks.ts 的 crane-floor-rails，剖面 0.29 × 0.10 m 与本体一致），因此 Three.js 客户端用 buildInstancedRig(..., skipNodes: ['FloorRail']) 跳过该节点；本节点保留在 GLB 内供离线渲染与校验使用。",
         "CraneStructure": "静态合并网格：地轨行走底梁/轮组/驱动器/缓冲器/电控箱/安全激光扫描器、立柱主体/加劲肋/拼接板/编码条/拖链/提升带/品牌与警示牌/护柱、顶部横梁/天轨导向轮/起升电机/卷筒、检修爬梯与护笼。"
       },
       "notes": [
@@ -128,18 +138,18 @@
         "初始 Carriage 处于低位：position=(0, 1.56, 0)；Carriage 是一个 Mesh 节点，原点在载货台下框架参考面（世界 Y=1.56 m）。",
         "Fork 是 Carriage 的直接子节点且初始局部变换为单位变换；直接对 Fork.position.z 赋值即可（Three.js 中无需再换算轴）。",
         "本模型是双端伸缩货叉：收拢时 tines 两端各露出载货台边缘约 0.2 m；朝 +Z 移动时 +Z 端伸出并搭到货位，反向同理。",
-        "性能优化：静态部分 CraneStructure+FloorRail 已合并到 20 primitives / 12 材质（整机 44 prims / 17 mats）；12 台克隆时请共享材质并复用几何缓存。若还需再减 draw call，可将 FloorRail 合并进 CraneStructure（−8 prims，轨道不可单独隐藏）。",
+        "性能优化：静态部分 CraneStructure+FloorRail 已合并到 18 primitives / 12 材质（整机 41 prims / 17 mats）；12 台克隆时请共享材质并复用几何缓存。若还需再减 draw call，可将 FloorRail 合并进 CraneStructure（−6 prims，轨道不可单独隐藏）。",
         "所有警示灯/工作灯网格与本体分离且材质独立；若要切换灯光，请改 node.material.emissive / emissiveIntensity，并把其他灯调暗（材质不会自动互斥）。",
         "建议材质的 envMapIntensity 约 1.0；涂漆钢 metallic≈0.2–0.3、粗糙度≈0.4；金属件 metallic≈1.0、粗糙度≈0.25–0.42；橡胶粗糙度≈0.8。"
       ],
       "measured": {
-        "bytes": 5346508,
-        "sizeMB": 5.1,
-        "triangles": 81804,
-        "vertices": 100918,
+        "bytes": 4111376,
+        "sizeMB": 3.92,
+        "triangles": 57040,
+        "vertices": 67028,
         "meshCount": 8,
         "meshDefinitions": 8,
-        "primitiveCount": 44,
+        "primitiveCount": 41,
         "nodeCount": 9,
         "materialCount": 17,
         "textureCount": 19,
@@ -153,11 +163,11 @@
           "PaintOrange",
           "RubberBlack",
           "PaintLightGray",
-          "SteelBrushed",
           "Chevron",
           "WorkLight",
           "PaintGraphite",
           "DeckPlate",
+          "SteelBrushed",
           "LedBlue",
           "EStopRed",
           "CraneLabels",
@@ -166,18 +176,18 @@
         "bbox": {
           "min": [
             -3.35,
-            -0.03,
-            -1.2836
+            -0.025,
+            -0.668
           ],
           "max": [
             3.35,
-            19.5196,
-            1.317
+            19.525,
+            0.686
           ],
           "size": [
             6.7,
-            19.5496,
-            2.6006
+            19.55,
+            1.354
           ]
         },
         "nodes": {
@@ -186,14 +196,14 @@
             "path": "CraneSingle/Carriage/BeaconAmber",
             "type": "mesh",
             "worldPosition": [
-              0.975,
-              2.95,
-              0.735
+              0.885,
+              2.91,
+              0.5
             ],
             "localTranslation": [
-              0.975,
-              1.39,
-              0.735
+              0.885,
+              1.35,
+              0.5
             ],
             "localRotationQuat": [
               0.0,
@@ -214,14 +224,14 @@
             ],
             "bboxWorld": {
               "min": [
-                0.921,
-                2.909,
-                0.681
+                0.834,
+                2.871,
+                0.449
               ],
               "max": [
-                1.029,
-                2.996,
-                0.789
+                0.936,
+                2.9535,
+                0.551
               ]
             }
           },
@@ -230,14 +240,14 @@
             "path": "CraneSingle/Carriage/BeaconGreen",
             "type": "mesh",
             "worldPosition": [
-              0.975,
-              2.85,
-              0.735
+              0.885,
+              2.81,
+              0.5
             ],
             "localTranslation": [
-              0.975,
-              1.29,
-              0.735
+              0.885,
+              1.25,
+              0.5
             ],
             "localRotationQuat": [
               0.0,
@@ -258,14 +268,14 @@
             ],
             "bboxWorld": {
               "min": [
-                0.921,
-                2.809,
-                0.681
+                0.834,
+                2.771,
+                0.449
               ],
               "max": [
-                1.029,
-                2.896,
-                0.789
+                0.936,
+                2.8535,
+                0.551
               ]
             }
           },
@@ -274,14 +284,14 @@
             "path": "CraneSingle/Carriage/BeaconRed",
             "type": "mesh",
             "worldPosition": [
-              0.975,
-              3.05,
-              0.735
+              0.885,
+              3.01,
+              0.5
             ],
             "localTranslation": [
-              0.975,
-              1.49,
-              0.735
+              0.885,
+              1.45,
+              0.5
             ],
             "localRotationQuat": [
               0.0,
@@ -302,14 +312,14 @@
             ],
             "bboxWorld": {
               "min": [
-                0.921,
-                3.009,
-                0.681
+                0.834,
+                2.971,
+                0.449
               ],
               "max": [
-                1.029,
-                3.096,
-                0.789
+                0.936,
+                3.0535,
+                0.551
               ]
             }
           },
@@ -338,28 +348,27 @@
               1.0,
               1.0
             ],
-            "triangles": 4288,
-            "vertices": 4872,
-            "primitiveCount": 7,
+            "triangles": 3408,
+            "vertices": 3786,
+            "primitiveCount": 6,
             "materials": [
               "PaintYellow",
               "DarkSteel",
               "PaintOrange",
               "RubberBlack",
               "PaintLightGray",
-              "SteelBrushed",
               "Chevron"
             ],
             "bboxWorld": {
               "min": [
-                -0.49,
-                1.932,
-                -1.2836
+                -0.485,
+                1.927,
+                -0.6245
               ],
               "max": [
-                0.49,
-                2.0575,
-                1.2836
+                0.485,
+                2.038,
+                0.6245
               ]
             }
           },
@@ -368,14 +377,14 @@
             "path": "CraneSingle/Carriage/WorkLight",
             "type": "mesh",
             "worldPosition": [
-              -0.34,
-              2.795,
-              1.15
+              -0.3,
+              2.712,
+              0.657
             ],
             "localTranslation": [
-              -0.34,
-              1.235,
-              1.15
+              -0.3,
+              1.152,
+              0.657
             ],
             "localRotationQuat": [
               0.0,
@@ -396,14 +405,14 @@
             ],
             "bboxWorld": {
               "min": [
-                -0.63,
-                2.7775,
-                1.132
+                -0.575,
+                2.6955,
+                0.64
               ],
               "max": [
-                -0.05,
-                2.8125,
-                1.168
+                -0.025,
+                2.7285,
+                0.674
               ]
             }
           },
@@ -432,8 +441,8 @@
               1.0,
               1.0
             ],
-            "triangles": 14314,
-            "vertices": 16181,
+            "triangles": 8496,
+            "vertices": 9148,
             "primitiveCount": 13,
             "materials": [
               "PaintGraphite",
@@ -452,14 +461,14 @@
             ],
             "bboxWorld": {
               "min": [
-                -1.04,
-                1.5962,
-                -1.1375
+                -0.945,
+                1.5991,
+                -0.668
               ],
               "max": [
-                1.047,
-                3.1519,
-                1.317
+                0.953,
+                3.1022,
+                0.686
               ]
             }
           },
@@ -488,8 +497,8 @@
               1.0,
               1.0
             ],
-            "triangles": 59358,
-            "vertices": 74177,
+            "triangles": 41476,
+            "vertices": 48630,
             "primitiveCount": 12,
             "materials": [
               "PaintGraphite",
@@ -507,14 +516,14 @@
             ],
             "bboxWorld": {
               "min": [
-                -2.615,
-                -0.03,
-                -0.796
+                -2.58,
+                -0.025,
+                -0.6455
               ],
               "max": [
-                2.615,
-                19.5196,
-                0.851
+                2.58,
+                19.525,
+                0.652
               ]
             }
           },
@@ -543,29 +552,27 @@
               1.0,
               1.0
             ],
-            "triangles": 3248,
-            "vertices": 5044,
-            "primitiveCount": 8,
+            "triangles": 3064,
+            "vertices": 4820,
+            "primitiveCount": 6,
             "materials": [
               "SteelBrushed",
               "DarkSteel",
               "Galvanized",
-              "Chevron",
               "PaintOrange",
               "RubberBlack",
-              "PaintLightGray",
-              "CraneLabels"
+              "Chevron"
             ],
             "bboxWorld": {
               "min": [
                 -3.35,
                 -0.001,
-                -0.36
+                -0.2
               ],
               "max": [
                 3.35,
                 0.34,
-                0.36
+                0.2
               ]
             }
           },
@@ -606,18 +613,27 @@
       "origin": "轨道安装平面、立柱中心线（base center / track plane, y=0）",
       "forwardAxis": "+X（沿地轨行进方向 / crane travel）",
       "forkAxis": "±Z（glTF）；+Z 对应 Blender -Y、在现场可由场景绕 Y 旋转对齐货架",
-      "height": 19.5,
+      "height": 19.55,
+      "envelope": {
+        "size": [
+          1.354,
+          19.55,
+          6.7
+        ],
+        "note": "整机包络（X 跨巷道 1.354 m × Y 高 19.55 m × Z 沿轨 6.70 m，含 6.7 m 地轨段）。DWG 图纸块「双工位堆垛机」实测包络 5069 × 1353 mm，本模型沿轨段按 GLB 自带轨道取 6.70 m；跨巷道 1.354 m 与图纸 1353 mm 相差 1 mm。",
+        "source": "tutorial/AGV/重庆恒安编号图纸.dwg 块 双工位堆垛机（handle 2593589）+ public/models/crane_single.glb 实测"
+      },
       "root": "CraneDual",
       "staticNodes": [
         "FloorRail",
         "CraneStructure"
       ],
       "performance": {
-        "staticPrimitives": 20,
+        "staticPrimitives": 18,
         "staticMaterials": 12,
-        "totalPrimitives": 44,
+        "totalPrimitives": 41,
         "totalMaterials": 17,
-        "note": "静态优化后：CraneStructure 12 prims + FloorRail 8 prims（材质并集 12）；原版 69 prims / 31 mats。标签合并至 2048² CraneLabels atlas，少量小材质映射到既有 PBR 材质；Beacon*/WorkLight 保持独立。"
+        "note": "静态优化后：CraneStructure 12 prims + FloorRail 6 prims（材质并集 12）；原版 69 prims / 31 mats。标签合并至 2048² CraneLabels atlas，少量小材质映射到既有 PBR 材质；Beacon*/WorkLight 保持独立。"
       },
       "animatedNodes": {
         "Carriage": {
@@ -650,12 +666,13 @@
             0.0
           ],
           "range": [
-            -1.6,
-            1.6
+            -1.3,
+            1.3
           ],
           "units": "m",
-          "motion": "沿父节点 Carriage 的局部 Z 平移。Fork 初始与 Carriage 同原点；tines 为双端伸缩结构，Z=0 收拢，+Z 向一侧伸出 1.6 m，-Z 向另一侧伸出 1.6 m。",
-          "telemetryMapping": "fork_m ∈ [-1.0, 1.0] 可直接作为归一化值乘以 1.6 得到 position.z；或 clamp 到 ±1.6。",
+          "motion": "沿父节点 Carriage 的局部 Z 平移。Fork 初始与 Carriage 同原点；tines 为双端伸缩结构，Z=0 收拢（叉尖各露出 0.625 m），+Z 向一侧伸出 1.3 m，-Z 向另一侧伸出 1.3 m。",
+          "telemetryMapping": "fork_m ∈ [-0.9, 0.9] 为现场归一化值，乘以行程 1.3 m 得到 position.z（Three.js 客户端即 clamp(tt.fork, -0.9, 0.9) × 1.3，见 src/three/buildEquipment.ts 的 FORK_TRAVEL）；也可直接 clamp 到 ±1.3。",
+          "travelLimitNote": "行程上限由巷道净宽反算：内排面距巷道中心 0.75 m、货架进深 1.2 m，外缘 1.95 m；叉尖 = 0.625 + |fork| × 1.3 ≤ 1.80 m，留 150 mm 余量，保证不出货架背面。",
           "suggestedEasing": "取货/放货时先升到货位层再伸叉；建议行程 1.2–2.2 s，取出后先收叉回 0 再升降/行走。"
         },
         "BeaconRed": {
@@ -691,7 +708,7 @@
         "Fork": "双端伸缩货叉（每侧两根三级伸缩叉齿）。独立节点，可沿局部 Z 动画；tines 初始收拢在载货台上。",
         "BeaconRed/Amber/Green": "独立发光网格节点，各自只有一种材质（BeaconRed / BeaconAmber / BeaconGreen），三色位置沿 +Y 自上而下: Red 1.490, Amber 1.390, Green 1.290（Carriage 局部 Z）。",
         "WorkLight": "作业灯带独立网格，材质 WorkLight。",
-        "FloorRail": "地轨、压板、化学锚栓与端部缓冲挡块；如现场由场景统一铺设轨道，可 hide 此节点。",
+        "FloorRail": "地轨、压板、化学锚栓与端部缓冲挡块，长度 6.70 m（随模型行走会变成“移动的轨道”）。现场由场景统一铺设通长地轨（src/three/buildRacks.ts 的 crane-floor-rails，剖面 0.29 × 0.10 m 与本体一致），因此 Three.js 客户端用 buildInstancedRig(..., skipNodes: ['FloorRail']) 跳过该节点；本节点保留在 GLB 内供离线渲染与校验使用。",
         "CraneStructure": "静态合并网格：地轨行走底梁/轮组/驱动器/缓冲器/电控箱/安全激光扫描器、立柱主体/加劲肋/拼接板/编码条/拖链/提升带/品牌与警示牌/护柱、顶部横梁/天轨导向轮/起升电机/卷筒、检修爬梯与护笼。"
       },
       "notes": [
@@ -699,18 +716,18 @@
         "初始 Carriage 处于低位：position=(0, 1.56, 0)；Carriage 是一个 Mesh 节点，原点在载货台下框架参考面（世界 Y=1.56 m）。",
         "Fork 是 Carriage 的直接子节点且初始局部变换为单位变换；直接对 Fork.position.z 赋值即可（Three.js 中无需再换算轴）。",
         "本模型是双端伸缩货叉：收拢时 tines 两端各露出载货台边缘约 0.2 m；朝 +Z 移动时 +Z 端伸出并搭到货位，反向同理。",
-        "性能优化：静态部分 CraneStructure+FloorRail 已合并到 20 primitives / 12 材质（整机 44 prims / 17 mats）；12 台克隆时请共享材质并复用几何缓存。若还需再减 draw call，可将 FloorRail 合并进 CraneStructure（−8 prims，轨道不可单独隐藏）。",
+        "性能优化：静态部分 CraneStructure+FloorRail 已合并到 18 primitives / 12 材质（整机 41 prims / 17 mats）；12 台克隆时请共享材质并复用几何缓存。若还需再减 draw call，可将 FloorRail 合并进 CraneStructure（−6 prims，轨道不可单独隐藏）。",
         "所有警示灯/工作灯网格与本体分离且材质独立；若要切换灯光，请改 node.material.emissive / emissiveIntensity，并把其他灯调暗（材质不会自动互斥）。",
         "建议材质的 envMapIntensity 约 1.0；涂漆钢 metallic≈0.2–0.3、粗糙度≈0.4；金属件 metallic≈1.0、粗糙度≈0.25–0.42；橡胶粗糙度≈0.8。"
       ],
       "measured": {
-        "bytes": 5625208,
-        "sizeMB": 5.36,
-        "triangles": 86912,
-        "vertices": 108664,
+        "bytes": 4304996,
+        "sizeMB": 4.11,
+        "triangles": 60834,
+        "vertices": 72362,
         "meshCount": 8,
         "meshDefinitions": 8,
-        "primitiveCount": 44,
+        "primitiveCount": 41,
         "nodeCount": 9,
         "materialCount": 17,
         "textureCount": 19,
@@ -724,11 +741,11 @@
           "PaintOrange",
           "RubberBlack",
           "PaintLightGray",
-          "SteelBrushed",
           "Chevron",
           "WorkLight",
           "PaintGraphite",
           "DeckPlate",
+          "SteelBrushed",
           "LedBlue",
           "EStopRed",
           "CraneLabels",
@@ -737,18 +754,18 @@
         "bbox": {
           "min": [
             -3.35,
-            -0.03,
-            -1.2836
+            -0.025,
+            -0.6755
           ],
           "max": [
             3.35,
-            19.5196,
-            1.317
+            19.525,
+            0.686
           ],
           "size": [
             6.7,
-            19.5496,
-            2.6006
+            19.55,
+            1.3615
           ]
         },
         "nodes": {
@@ -757,14 +774,14 @@
             "path": "CraneDual/Carriage/BeaconAmber",
             "type": "mesh",
             "worldPosition": [
-              0.585,
-              2.95,
-              0.735
+              0.565,
+              2.91,
+              0.5
             ],
             "localTranslation": [
-              0.585,
-              1.39,
-              0.735
+              0.565,
+              1.35,
+              0.5
             ],
             "localRotationQuat": [
               0.0,
@@ -785,14 +802,14 @@
             ],
             "bboxWorld": {
               "min": [
-                0.531,
-                2.909,
-                0.681
+                0.514,
+                2.871,
+                0.449
               ],
               "max": [
-                0.639,
-                2.996,
-                0.789
+                0.616,
+                2.9535,
+                0.551
               ]
             }
           },
@@ -801,14 +818,14 @@
             "path": "CraneDual/Carriage/BeaconGreen",
             "type": "mesh",
             "worldPosition": [
-              0.585,
-              2.85,
-              0.735
+              0.565,
+              2.81,
+              0.5
             ],
             "localTranslation": [
-              0.585,
-              1.29,
-              0.735
+              0.565,
+              1.25,
+              0.5
             ],
             "localRotationQuat": [
               0.0,
@@ -829,14 +846,14 @@
             ],
             "bboxWorld": {
               "min": [
-                0.531,
-                2.809,
-                0.681
+                0.514,
+                2.771,
+                0.449
               ],
               "max": [
-                0.639,
-                2.896,
-                0.789
+                0.616,
+                2.8535,
+                0.551
               ]
             }
           },
@@ -845,14 +862,14 @@
             "path": "CraneDual/Carriage/BeaconRed",
             "type": "mesh",
             "worldPosition": [
-              0.585,
-              3.05,
-              0.735
+              0.565,
+              3.01,
+              0.5
             ],
             "localTranslation": [
-              0.585,
-              1.49,
-              0.735
+              0.565,
+              1.45,
+              0.5
             ],
             "localRotationQuat": [
               0.0,
@@ -873,14 +890,14 @@
             ],
             "bboxWorld": {
               "min": [
-                0.531,
-                3.009,
-                0.681
+                0.514,
+                2.971,
+                0.449
               ],
               "max": [
-                0.639,
-                3.096,
-                0.789
+                0.616,
+                3.0535,
+                0.551
               ]
             }
           },
@@ -909,28 +926,27 @@
               1.0,
               1.0
             ],
-            "triangles": 4288,
-            "vertices": 4872,
-            "primitiveCount": 7,
+            "triangles": 3408,
+            "vertices": 3786,
+            "primitiveCount": 6,
             "materials": [
               "PaintYellow",
               "DarkSteel",
               "PaintOrange",
               "RubberBlack",
               "PaintLightGray",
-              "SteelBrushed",
               "Chevron"
             ],
             "bboxWorld": {
               "min": [
-                -0.49,
-                1.932,
-                -1.2836
+                -0.485,
+                1.927,
+                -0.6245
               ],
               "max": [
-                0.49,
-                2.0575,
-                1.2836
+                0.485,
+                2.038,
+                0.6245
               ]
             }
           },
@@ -939,14 +955,14 @@
             "path": "CraneDual/Carriage/WorkLight",
             "type": "mesh",
             "worldPosition": [
-              -0.3,
-              2.795,
-              1.15
+              -0.26,
+              2.712,
+              0.657
             ],
             "localTranslation": [
-              -0.3,
-              1.235,
-              1.15
+              -0.26,
+              1.152,
+              0.657
             ],
             "localRotationQuat": [
               0.0,
@@ -967,14 +983,14 @@
             ],
             "bboxWorld": {
               "min": [
-                -0.59,
-                2.7775,
-                1.132
+                -0.535,
+                2.6955,
+                0.64
               ],
               "max": [
-                -0.01,
-                2.8125,
-                1.168
+                0.015,
+                2.7285,
+                0.674
               ]
             }
           },
@@ -1003,18 +1019,18 @@
               1.0,
               1.0
             ],
-            "triangles": 14176,
-            "vertices": 16149,
+            "triangles": 8338,
+            "vertices": 9120,
             "primitiveCount": 13,
             "materials": [
               "PaintGraphite",
               "DeckPlate",
+              "Chevron",
               "RubberBlack",
               "SteelBrushed",
               "PaintOrange",
               "DarkSteel",
               "PaintYellow",
-              "Chevron",
               "PaintLightGray",
               "LedBlue",
               "EStopRed",
@@ -1023,14 +1039,14 @@
             ],
             "bboxWorld": {
               "min": [
-                -0.87,
-                1.5962,
-                -1.081
+                -0.7875,
+                1.5991,
+                -0.668
               ],
               "max": [
-                0.773,
-                3.1519,
-                1.317
+                0.633,
+                3.1022,
+                0.686
               ]
             }
           },
@@ -1059,8 +1075,8 @@
               1.0,
               1.0
             ],
-            "triangles": 64604,
-            "vertices": 81955,
+            "triangles": 45428,
+            "vertices": 53992,
             "primitiveCount": 12,
             "materials": [
               "PaintGraphite",
@@ -1078,14 +1094,14 @@
             ],
             "bboxWorld": {
               "min": [
-                -2.615,
-                -0.03,
-                -1.016
+                -2.58,
+                -0.025,
+                -0.6755
               ],
               "max": [
-                2.615,
-                19.5196,
-                1.071
+                2.58,
+                19.525,
+                0.682
               ]
             }
           },
@@ -1114,29 +1130,27 @@
               1.0,
               1.0
             ],
-            "triangles": 3248,
-            "vertices": 5044,
-            "primitiveCount": 8,
+            "triangles": 3064,
+            "vertices": 4820,
+            "primitiveCount": 6,
             "materials": [
               "SteelBrushed",
               "DarkSteel",
               "Galvanized",
-              "Chevron",
               "PaintOrange",
               "RubberBlack",
-              "PaintLightGray",
-              "CraneLabels"
+              "Chevron"
             ],
             "bboxWorld": {
               "min": [
                 -3.35,
                 -0.001,
-                -0.36
+                -0.2
               ],
               "max": [
                 3.35,
                 0.34,
-                0.36
+                0.2
               ]
             }
           },
@@ -2025,7 +2039,7 @@
       "forwardAxis": "+X",
       "root": "Root",
       "size": {
-        "note": "1147.5 × 1035 × 255.8 mm（X×Z×Y，含轮拱护圈/轮胎/顶板/灯具）",
+        "note": "1147.5 × 820 × 255.8 mm（X×Z×Y；DWG 标注：1147.5 长 / 820 车体宽 / 255.8 高 / 离地 25）",
         "source": "tutorial/AGV/AGV图块.dwg DIMENSION_LINEAR + 现场视频/参考图片"
       },
       "textureSource": "编号由 Three.js 侧按 Excel 车辆编号绘制（agv-fleet-real.json），不烘进 GLB。",
@@ -2042,54 +2056,55 @@
         "Beacon": "独立发光灯带网格。"
       },
       "notes": [
-        "珍珠白直立高腰线注塑壳（宽肩收腰）+ 四只外露胎纹大轮/深灰轮拱衬盘/白色轮眉/合金螺栓 + 转盘机构（含外露黄铜齿轮）+ 真实开孔石墨工具顶板（12 个 Ø22 大孔、8 个 Ø8.4 定位孔、中心 74×74 举升方孔，孔底沉头金属面）+ 前右 LiDAR/侧控制面板/青色竖向示廓灯/四角红色急停；无门架。",
+        "珍珠白直立高腰线注塑壳（车体 1125×820、四角 R220，含碰撞条 1147.5）+ 左右两只 Ø208 驱动轮（真实轮拱开口 + 深灰轮腔衬盘 + 合金轮辋）+ 四只 Ø76 万向轮 + Ø300 转盘机构（含外露黄铜齿轮）+ 真实开孔石墨工具顶板（1035×770，12 个 Ø22 大孔、8 个 Ø8.4 定位孔、中心 74×74 举升方孔，孔底沉头金属面）+ 前右 LiDAR/侧控制面板（6 按键 + 4 状态灯）/青色竖向示廓灯/四角红色急停/前后橡胶防撞条；无门架。",
         "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
         "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。"
       ],
       "measured": {
-        "bytes": 2568516,
-        "sizeMB": 2.45,
-        "triangles": 49848,
-        "vertices": 51431,
+        "bytes": 2886172,
+        "sizeMB": 2.75,
+        "triangles": 42868,
+        "vertices": 62311,
         "meshCount": 2,
         "meshDefinitions": 2,
-        "primitiveCount": 18,
+        "primitiveCount": 16,
         "nodeCount": 3,
-        "materialCount": 15,
-        "textureCount": 10,
-        "imageCount": 8,
+        "materialCount": 16,
+        "textureCount": 11,
+        "imageCount": 9,
         "materials": [
           "AGVLedCyan",
-          "AGVLedRed",
-          "AGVLedGreen",
-          "AGVGraphite",
-          "AGVRubber",
           "AGVWhite",
           "AGVPocket",
+          "AGVRubber",
+          "AGVGraphite",
           "AGVTyre",
           "AGVRim",
           "AGVAluminum",
-          "AGVRed",
+          "AGVLedRed",
+          "AGVLedGreen",
           "AGVGlass",
-          "AGVBadgeC10",
+          "AGVRed",
           "AGVBrass",
-          "AGVDeck"
+          "AGVDeck",
+          "AGVBadgeC10",
+          "AGVC10Decal"
         ],
         "bbox": {
           "min": [
             -0.5737,
             0.0,
-            -0.5175
+            -0.41
           ],
           "max": [
             0.5737,
             0.2558,
-            0.5175
+            0.41
           ],
           "size": [
             1.1475,
             0.2558,
-            1.035
+            0.82
           ]
         },
         "nodes": {
@@ -2118,24 +2133,22 @@
               1.0,
               1.0
             ],
-            "triangles": 296,
-            "vertices": 352,
-            "primitiveCount": 3,
+            "triangles": 8,
+            "vertices": 16,
+            "primitiveCount": 1,
             "materials": [
-              "AGVLedCyan",
-              "AGVLedRed",
-              "AGVLedGreen"
+              "AGVLedCyan"
             ],
             "bboxWorld": {
               "min": [
-                -0.5606,
-                0.1186,
-                -0.4779
+                -0.4601,
+                0.0996,
+                -0.3716
               ],
               "max": [
-                0.5663,
-                0.1753,
-                0.4782
+                0.5098,
+                0.1581,
+                0.3346
               ]
             }
           },
@@ -2164,36 +2177,36 @@
               1.0,
               1.0
             ],
-            "triangles": 49552,
-            "vertices": 51079,
+            "triangles": 42860,
+            "vertices": 62295,
             "primitiveCount": 15,
             "materials": [
-              "AGVGraphite",
-              "AGVRubber",
               "AGVWhite",
               "AGVPocket",
+              "AGVRubber",
+              "AGVGraphite",
               "AGVTyre",
               "AGVRim",
               "AGVAluminum",
-              "AGVLedCyan",
-              "AGVRed",
-              "AGVGlass",
               "AGVLedRed",
               "AGVLedGreen",
-              "AGVBadgeC10",
+              "AGVGlass",
+              "AGVRed",
               "AGVBrass",
-              "AGVDeck"
+              "AGVDeck",
+              "AGVBadgeC10",
+              "AGVC10Decal"
             ],
             "bboxWorld": {
               "min": [
                 -0.5737,
                 0.0,
-                -0.5175
+                -0.41
               ],
               "max": [
                 0.5737,
                 0.2558,
-                0.5175
+                0.41
               ]
             }
           },
@@ -2218,9 +2231,9 @@
               1.0
             ],
             "localScale": [
-              0.995,
-              0.9488,
-              0.9631
+              1.0098,
+              0.9439,
+              0.9783
             ]
           }
         }
@@ -2235,7 +2248,7 @@
       "forwardAxis": "+X",
       "root": "Root",
       "size": {
-        "note": "1283.55 × 1069 × 169.5 mm（X×Z×Y，含灯条及急停）",
+        "note": "1283.55 × 1069 × 178.5 mm（X×Z×Y；DWG：1284 包络 / 1250 车体 / 170 台面高）",
         "source": "tutorial/AGV/AGV图块.dwg DIMENSION_LINEAR + 现场视频/参考图片"
       },
       "textureSource": "编号由 Three.js 侧按 Excel 车辆编号绘制（agv-fleet-real.json），不烘进 GLB。",
@@ -2252,37 +2265,35 @@
         "Beacon": "独立发光灯带网格。"
       },
       "notes": [
-        "钴蓝超薄底盘 + 石墨色三叉梳状顶板（两条外叉 216 mm 宽、中叉 236 mm 宽且前端短 286 mm），两条 159 mm 宽长槽从前端贯穿并实际镂空，槽内为拉丝铝承托板 + 纵向导向条 + 沉头螺钉 + 端部铝停止块；绿色包角灯管、四角红色急停、TUSK 中叉标牌。",
+        "钴蓝超薄底盘 + 石墨色三叉梳状顶板（按 DWG 俯视：两条外叉 1229.5×222 全长、中叉 942×255 全长、后横板 632 宽），两条 185 mm 宽长槽从前端贯穿并实际镂空，槽内为拉丝铝承托板 + 纵向导向条 + 沉头螺钉 + 端部铝停止块；叉臂两侧 8 只滚轮凸轮、钴蓝叉尖护罩 + 绿色灯条 + 红色急停 + 琥珀警示三角、四角绿色包角灯管、后部石键盘与检修口、TUSK 中叉标牌。",
         "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
         "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。"
       ],
       "measured": {
-        "bytes": 1302672,
-        "sizeMB": 1.24,
-        "triangles": 18552,
-        "vertices": 18833,
+        "bytes": 1597108,
+        "sizeMB": 1.52,
+        "triangles": 20736,
+        "vertices": 28038,
         "meshCount": 2,
         "meshDefinitions": 2,
-        "primitiveCount": 15,
+        "primitiveCount": 14,
         "nodeCount": 3,
-        "materialCount": 15,
-        "textureCount": 12,
-        "imageCount": 11,
+        "materialCount": 13,
+        "textureCount": 10,
+        "imageCount": 9,
         "materials": [
           "AGVLedGreen",
+          "AGVBlue",
+          "AGVDeck",
+          "AGVBlueDeep",
           "AGVGraphite",
           "AGVRubber",
-          "AGVBlue",
-          "AGVBlueDeep",
-          "AGVDeck",
-          "AGVPocket",
           "AGVRim",
+          "AGVPocket",
           "AGVAluminum",
-          "AGVGlass",
-          "AGVTusk",
-          "AGVWarn",
-          "AGVHWPlate",
           "AGVRed",
+          "AGVTusk",
+          "AGVGlass",
           "AGVE10TCDecal"
         ],
         "bbox": {
@@ -2293,12 +2304,12 @@
           ],
           "max": [
             0.6418,
-            0.1695,
+            0.1785,
             0.5345
           ],
           "size": [
             1.2836,
-            0.1695,
+            0.1785,
             1.069
           ]
         },
@@ -2328,22 +2339,22 @@
               1.0,
               1.0
             ],
-            "triangles": 1008,
-            "vertices": 906,
+            "triangles": 1220,
+            "vertices": 1052,
             "primitiveCount": 1,
             "materials": [
               "AGVLedGreen"
             ],
             "bboxWorld": {
               "min": [
-                -0.618,
-                0.0911,
-                -0.5281
+                0.3708,
+                0.0634,
+                -0.5345
               ],
               "max": [
-                0.6258,
-                0.1636,
-                0.5281
+                0.6418,
+                0.154,
+                0.4892
               ]
             }
           },
@@ -2372,34 +2383,33 @@
               1.0,
               1.0
             ],
-            "triangles": 17544,
-            "vertices": 17927,
-            "primitiveCount": 14,
+            "triangles": 19516,
+            "vertices": 26986,
+            "primitiveCount": 13,
             "materials": [
+              "AGVBlue",
+              "AGVDeck",
+              "AGVBlueDeep",
               "AGVGraphite",
               "AGVRubber",
-              "AGVBlue",
-              "AGVBlueDeep",
-              "AGVDeck",
-              "AGVPocket",
               "AGVRim",
+              "AGVPocket",
+              "AGVLedGreen",
               "AGVAluminum",
-              "AGVGlass",
-              "AGVTusk",
-              "AGVWarn",
-              "AGVHWPlate",
               "AGVRed",
+              "AGVTusk",
+              "AGVGlass",
               "AGVE10TCDecal"
             ],
             "bboxWorld": {
               "min": [
                 -0.6418,
                 0.0,
-                -0.5345
+                -0.5334
               ],
               "max": [
-                0.6418,
-                0.1695,
+                0.6373,
+                0.1785,
                 0.5345
               ]
             }
@@ -2425,9 +2435,9 @@
               1.0
             ],
             "localScale": [
-              0.9905,
-              1.0304,
-              1.0094
+              1.0171,
+              1.0378,
+              0.9801
             ]
           }
         }
@@ -2442,7 +2452,7 @@
       "forwardAxis": "+X",
       "root": "Root",
       "size": {
-        "note": "1394 × 1102 × 1880.4 mm（X×Z×Y）",
+        "note": "1394 × 1069 × 1880.4 mm（X×Z×Y；DWG：1394 长 / 1102 含护角 / 1880.4 至顶传感器）",
         "source": "tutorial/AGV/AGV图块.dwg DIMENSION_LINEAR + 现场视频/参考图片"
       },
       "textureSource": "编号由 Three.js 侧按 Excel 车辆编号绘制（agv-fleet-real.json），不烘进 GLB。",
@@ -2459,55 +2469,53 @@
         "Beacon": "独立发光灯带网格。"
       },
       "notes": [
-        "钴蓝三叉底盘（较短中叉/石墨端盖 + 下沉电池检修口）+ 后部单根中央举升门架：双深灰挤出导轨、铝制直线导轨与 20 颗紧固件、后置拖链/气管、蓝色 U 形下护罩（螺栓排 + 红色复位按钮）+ HMI 挂在 −Y 导轨、铝颈环、蓝色顶罩绿色灯带与顶部测距传感器。",
+        "钴蓝三叉底盘（与 E10TC 共用叉臂架构）+ 后部单根举升门架：蓝色 U 形下护罩（6 颗螺栓 + 红色复位按钮）、双深灰挤出导轨（53×60，顶 1711）+ 铝制直线导轨与紧固件 + 外侧面绿色状态灯条、−Y 侧导轨 HMI、铝颈环 + 石墨帽 + 蓝色顶盖前后绿色灯带 + 顶部测距传感器、四角橡胶防撞块与绿色包角灯管、后部驱动/转向块（Ø100 检修盖 + Ø94 副盖）。",
         "现场 146 台编号分布与车型映射见 data-source/agv-fleet-real.json（由设备ID设备类型所属楼层对应表.xlsx 生成）。",
         "同一型号共用一份 GLB；车号通过编号牌贴字覆盖，不能把车型号当成车辆编号。"
       ],
       "measured": {
-        "bytes": 1807172,
-        "sizeMB": 1.72,
-        "triangles": 30786,
-        "vertices": 30462,
+        "bytes": 1283052,
+        "sizeMB": 1.22,
+        "triangles": 18588,
+        "vertices": 27700,
         "meshCount": 2,
         "meshDefinitions": 2,
-        "primitiveCount": 17,
+        "primitiveCount": 15,
         "nodeCount": 3,
-        "materialCount": 16,
-        "textureCount": 12,
-        "imageCount": 11,
+        "materialCount": 14,
+        "textureCount": 9,
+        "imageCount": 8,
         "materials": [
           "AGVLedGreen",
-          "AGVGraphite",
           "AGVBlue",
+          "AGVGraphite",
           "AGVRubber",
-          "AGVBlueDeep",
-          "AGVDeck",
           "AGVRim",
-          "AGVPocket",
+          "AGVBlueDeep",
           "AGVAluminum",
+          "AGVPocket",
           "AGVRed",
           "AGVTusk",
-          "AGVHWPlate",
-          "AGVE10THDecal",
           "AGVGlass",
           "AGVHMI",
-          "AGVLedAmber"
+          "AGVLedRed",
+          "AGVE10THDecal"
         ],
         "bbox": {
           "min": [
             -0.697,
             0.0,
-            -0.551
+            -0.5345
           ],
           "max": [
             0.697,
             1.8804,
-            0.551
+            0.5345
           ],
           "size": [
             1.394,
             1.8804,
-            1.102
+            1.069
           ]
         },
         "nodes": {
@@ -2536,22 +2544,22 @@
               1.0,
               1.0
             ],
-            "triangles": 924,
-            "vertices": 860,
+            "triangles": 1060,
+            "vertices": 926,
             "primitiveCount": 1,
             "materials": [
               "AGVLedGreen"
             ],
             "bboxWorld": {
               "min": [
-                -0.6938,
-                0.1461,
-                -0.5484
+                -0.6241,
+                0.0808,
+                -0.5345
               ],
               "max": [
-                0.6938,
-                1.8086,
-                0.5484
+                0.697,
+                1.757,
+                0.4935
               ]
             }
           },
@@ -2580,37 +2588,35 @@
               1.0,
               1.0
             ],
-            "triangles": 29862,
-            "vertices": 29602,
-            "primitiveCount": 16,
+            "triangles": 17528,
+            "vertices": 26774,
+            "primitiveCount": 14,
             "materials": [
-              "AGVGraphite",
               "AGVBlue",
+              "AGVGraphite",
               "AGVRubber",
-              "AGVBlueDeep",
-              "AGVDeck",
               "AGVRim",
-              "AGVPocket",
+              "AGVBlueDeep",
               "AGVAluminum",
+              "AGVPocket",
               "AGVRed",
               "AGVTusk",
-              "AGVHWPlate",
-              "AGVE10THDecal",
               "AGVGlass",
               "AGVHMI",
+              "AGVLedRed",
               "AGVLedGreen",
-              "AGVLedAmber"
+              "AGVE10THDecal"
             ],
             "bboxWorld": {
               "min": [
                 -0.697,
                 0.0,
-                -0.551
+                -0.5312
               ],
               "max": [
-                0.697,
+                0.6917,
                 1.8804,
-                0.551
+                0.5345
               ]
             }
           },
@@ -2635,9 +2641,9 @@
               1.0
             ],
             "localScale": [
-              1.0128,
-              1.0013,
-              1.0327
+              1.0042,
+              1.007,
+              0.979
             ]
           }
         }

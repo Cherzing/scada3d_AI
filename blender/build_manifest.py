@@ -213,15 +213,20 @@ def crane_meta(dual: bool):
         "origin": "轨道安装平面、立柱中心线（base center / track plane, y=0）",
         "forwardAxis": "+X（沿地轨行进方向 / crane travel）",
         "forkAxis": "±Z（glTF）；+Z 对应 Blender -Y、在现场可由场景绕 Y 旋转对齐货架",
-        "height": 19.5,
+        "height": 19.55,
+        "envelope": {
+            "size": [1.354, 19.55, 6.70],
+            "note": "整机包络（X 跨巷道 1.354 m × Y 高 19.55 m × Z 沿轨 6.70 m，含 6.7 m 地轨段）。DWG 图纸块「双工位堆垛机」实测包络 5069 × 1353 mm，本模型沿轨段按 GLB 自带轨道取 6.70 m；跨巷道 1.354 m 与图纸 1353 mm 相差 1 mm。",
+            "source": "tutorial/AGV/重庆恒安编号图纸.dwg 块 双工位堆垛机（handle 2593589）+ public/models/crane_single.glb 实测",
+        },
         "root": "CraneDual" if dual else "CraneSingle",
         "staticNodes": ["FloorRail", "CraneStructure"],
         "performance": {
-            "staticPrimitives": 20,
+            "staticPrimitives": 18,
             "staticMaterials": 12,
-            "totalPrimitives": 44,
+            "totalPrimitives": 41,
             "totalMaterials": 17,
-            "note": "静态优化后：CraneStructure 12 prims + FloorRail 8 prims（材质并集 12）；原版 69 prims / 31 mats。标签合并至 2048² CraneLabels atlas，少量小材质映射到既有 PBR 材质；Beacon*/WorkLight 保持独立。"
+            "note": "静态优化后：CraneStructure 12 prims + FloorRail 6 prims（材质并集 12）；原版 69 prims / 31 mats。标签合并至 2048² CraneLabels atlas，少量小材质映射到既有 PBR 材质；Beacon*/WorkLight 保持独立。"
         },
         "animatedNodes": {
             "Carriage": {
@@ -239,10 +244,11 @@ def crane_meta(dual: bool):
                 "path": "Fork.position.z",
                 "parent": "Carriage",
                 "initial": [0.0, 0.0, 0.0],
-                "range": [-1.60, 1.60],
+                "range": [-1.30, 1.30],
                 "units": "m",
-                "motion": "沿父节点 Carriage 的局部 Z 平移。Fork 初始与 Carriage 同原点；tines 为双端伸缩结构，Z=0 收拢，+Z 向一侧伸出 1.6 m，-Z 向另一侧伸出 1.6 m。",
-                "telemetryMapping": "fork_m ∈ [-1.0, 1.0] 可直接作为归一化值乘以 1.6 得到 position.z；或 clamp 到 ±1.6。",
+                "motion": "沿父节点 Carriage 的局部 Z 平移。Fork 初始与 Carriage 同原点；tines 为双端伸缩结构，Z=0 收拢（叉尖各露出 0.625 m），+Z 向一侧伸出 1.3 m，-Z 向另一侧伸出 1.3 m。",
+                "telemetryMapping": "fork_m ∈ [-0.9, 0.9] 为现场归一化值，乘以行程 1.3 m 得到 position.z（Three.js 客户端即 clamp(tt.fork, -0.9, 0.9) × 1.3，见 src/three/buildEquipment.ts 的 FORK_TRAVEL）；也可直接 clamp 到 ±1.3。",
+                "travelLimitNote": "行程上限由巷道净宽反算：内排面距巷道中心 0.75 m、货架进深 1.2 m，外缘 1.95 m；叉尖 = 0.625 + |fork| × 1.3 ≤ 1.80 m，留 150 mm 余量，保证不出货架背面。",
                 "suggestedEasing": "取货/放货时先升到货位层再伸叉；建议行程 1.2–2.2 s，取出后先收叉回 0 再升降/行走。",
             },
             "BeaconRed": {
@@ -278,7 +284,7 @@ def crane_meta(dual: bool):
             "Fork": "双端伸缩货叉（每侧两根三级伸缩叉齿）。独立节点，可沿局部 Z 动画；tines 初始收拢在载货台上。",
             "BeaconRed/Amber/Green": "独立发光网格节点，各自只有一种材质（BeaconRed / BeaconAmber / BeaconGreen），三色位置沿 +Y 自上而下: Red 1.490, Amber 1.390, Green 1.290（Carriage 局部 Z）。",
             "WorkLight": "作业灯带独立网格，材质 WorkLight。",
-            "FloorRail": "地轨、压板、化学锚栓与端部缓冲挡块；如现场由场景统一铺设轨道，可 hide 此节点。",
+            "FloorRail": "地轨、压板、化学锚栓与端部缓冲挡块，长度 6.70 m（随模型行走会变成“移动的轨道”）。现场由场景统一铺设通长地轨（src/three/buildRacks.ts 的 crane-floor-rails，剖面 0.29 × 0.10 m 与本体一致），因此 Three.js 客户端用 buildInstancedRig(..., skipNodes: ['FloorRail']) 跳过该节点；本节点保留在 GLB 内供离线渲染与校验使用。",
             "CraneStructure": "静态合并网格：地轨行走底梁/轮组/驱动器/缓冲器/电控箱/安全激光扫描器、立柱主体/加劲肋/拼接板/编码条/拖链/提升带/品牌与警示牌/护柱、顶部横梁/天轨导向轮/起升电机/卷筒、检修爬梯与护笼。",
         },
         "notes": [
@@ -286,7 +292,7 @@ def crane_meta(dual: bool):
             "初始 Carriage 处于低位：position=(0, 1.56, 0)；Carriage 是一个 Mesh 节点，原点在载货台下框架参考面（世界 Y=1.56 m）。",
             "Fork 是 Carriage 的直接子节点且初始局部变换为单位变换；直接对 Fork.position.z 赋值即可（Three.js 中无需再换算轴）。",
             "本模型是双端伸缩货叉：收拢时 tines 两端各露出载货台边缘约 0.2 m；朝 +Z 移动时 +Z 端伸出并搭到货位，反向同理。",
-            "性能优化：静态部分 CraneStructure+FloorRail 已合并到 20 primitives / 12 材质（整机 44 prims / 17 mats）；12 台克隆时请共享材质并复用几何缓存。若还需再减 draw call，可将 FloorRail 合并进 CraneStructure（−8 prims，轨道不可单独隐藏）。",
+            "性能优化：静态部分 CraneStructure+FloorRail 已合并到 18 primitives / 12 材质（整机 41 prims / 17 mats）；12 台克隆时请共享材质并复用几何缓存。若还需再减 draw call，可将 FloorRail 合并进 CraneStructure（−6 prims，轨道不可单独隐藏）。",
             "所有警示灯/工作灯网格与本体分离且材质独立；若要切换灯光，请改 node.material.emissive / emissiveIntensity，并把其他灯调暗（材质不会自动互斥）。",
             "建议材质的 envMapIntensity 约 1.0；涂漆钢 metallic≈0.2–0.3、粗糙度≈0.4；金属件 metallic≈1.0、粗糙度≈0.25–0.42；橡胶粗糙度≈0.8。",
         ],
@@ -457,18 +463,18 @@ def agv_real_meta(model):
     info = {
         "C10": (
             "C10 低平台 AGV（3F 成品入库）",
-            "1147.5 × 1035 × 255.8 mm（X×Z×Y，含轮拱护圈/轮胎/顶板/灯具）",
-            "珍珠白直立高腰线注塑壳（宽肩收腰）+ 四只外露胎纹大轮/深灰轮拱衬盘/白色轮眉/合金螺栓 + 转盘机构（含外露黄铜齿轮）+ 真实开孔石墨工具顶板（12 个 Ø22 大孔、8 个 Ø8.4 定位孔、中心 74×74 举升方孔，孔底沉头金属面）+ 前右 LiDAR/侧控制面板/青色竖向示廓灯/四角红色急停；无门架。",
+            "1147.5 × 820 × 255.8 mm（X×Z×Y；DWG 标注：1147.5 长 / 820 车体宽 / 255.8 高 / 离地 25）",
+            "珍珠白直立高腰线注塑壳（车体 1125×820、四角 R220，含碰撞条 1147.5）+ 左右两只 Ø208 驱动轮（真实轮拱开口 + 深灰轮腔衬盘 + 合金轮辋）+ 四只 Ø76 万向轮 + Ø300 转盘机构（含外露黄铜齿轮）+ 真实开孔石墨工具顶板（1035×770，12 个 Ø22 大孔、8 个 Ø8.4 定位孔、中心 74×74 举升方孔，孔底沉头金属面）+ 前右 LiDAR/侧控制面板（6 按键 + 4 状态灯）/青色竖向示廓灯/四角红色急停/前后橡胶防撞条；无门架。",
         ),
         "E10TC": (
             "E10TC 超薄叉臂 AGV（1F 成品出库 / 2F 成品拣选）",
-            "1283.55 × 1069 × 169.5 mm（X×Z×Y，含灯条及急停）",
-            "钴蓝超薄底盘 + 石墨色三叉梳状顶板（两条外叉 216 mm 宽、中叉 236 mm 宽且前端短 286 mm），两条 159 mm 宽长槽从前端贯穿并实际镂空，槽内为拉丝铝承托板 + 纵向导向条 + 沉头螺钉 + 端部铝停止块；绿色包角灯管、四角红色急停、TUSK 中叉标牌。",
+            "1283.55 × 1069 × 178.5 mm（X×Z×Y；DWG：1284 包络 / 1250 车体 / 170 台面高）",
+            "钴蓝超薄底盘 + 石墨色三叉梳状顶板（按 DWG 俯视：两条外叉 1229.5×222 全长、中叉 942×255 全长、后横板 632 宽），两条 185 mm 宽长槽从前端贯穿并实际镂空，槽内为拉丝铝承托板 + 纵向导向条 + 沉头螺钉 + 端部铝停止块；叉臂两侧 8 只滚轮凸轮、钴蓝叉尖护罩 + 绿色灯条 + 红色急停 + 琥珀警示三角、四角绿色包角灯管、后部石键盘与检修口、TUSK 中叉标牌。",
         ),
         "E10TH": (
             "E10TH 门架举升式 AGV（2F/3F 辅助车间）",
-            "1394 × 1102 × 1880.4 mm（X×Z×Y）",
-            "钴蓝三叉底盘（较短中叉/石墨端盖 + 下沉电池检修口）+ 后部单根中央举升门架：双深灰挤出导轨、铝制直线导轨与 20 颗紧固件、后置拖链/气管、蓝色 U 形下护罩（螺栓排 + 红色复位按钮）+ HMI 挂在 −Y 导轨、铝颈环、蓝色顶罩绿色灯带与顶部测距传感器。",
+            "1394 × 1069 × 1880.4 mm（X×Z×Y；DWG：1394 长 / 1102 含护角 / 1880.4 至顶传感器）",
+            "钴蓝三叉底盘（与 E10TC 共用叉臂架构）+ 后部单根举升门架：蓝色 U 形下护罩（6 颗螺栓 + 红色复位按钮）、双深灰挤出导轨（53×60，顶 1711）+ 铝制直线导轨与紧固件 + 外侧面绿色状态灯条、−Y 侧导轨 HMI、铝颈环 + 石墨帽 + 蓝色顶盖前后绿色灯带 + 顶部测距传感器、四角橡胶防撞块与绿色包角灯管、后部驱动/转向块（Ø100 检修盖 + Ø94 副盖）。",
         ),
     }[model]
     return {

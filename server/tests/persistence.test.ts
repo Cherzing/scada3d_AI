@@ -95,7 +95,7 @@ test('重启恢复：活跃告警、ack 状态、审计、seq/epoch、eventId �
   // 新事件：seq 在当前（重启后）基线上继续递增，不与重启前冲突
   const newEvent = {
     eventId: 'restart-new-1',
-    deviceId: 'CP33',
+    deviceId: 'CP32',
     code: 'CONV-210',
     state: 'raised',
     source: 's7',
@@ -103,13 +103,13 @@ test('重启恢复：活跃告警、ack 状态、审计、seq/epoch、eventId �
   };
   const ingested = unwrap(await api(ctx2, 'POST', '/api/ingest/events', { token: TEST_EDGE_TOKEN, body: newEvent }));
   assert.equal(ingested.applied, 1);
-  const raisedMsg = await probe.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.deviceId === 'CP33');
+  const raisedMsg = await probe.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.deviceId === 'CP32');
   assert.ok(raisedMsg.seq > snap.seq);
   const boot2 = unwrap(await api(ctx2, 'GET', '/api/bootstrap'));
   assert.equal(boot2.alarms.length, 2);
-  const newRecord = boot2.alarms.find((a: any) => a.deviceId === 'CP33');
+  const newRecord = boot2.alarms.find((a: any) => a.deviceId === 'CP32');
   assert.equal(newRecord.label, '输送机堵包');
-  assert.equal(newRecord.deviceName, '2F 拣选线 B');
+  assert.equal(newRecord.deviceName, '2F 入库输送线');
 
   // ack 后的告警被人工复位，再重启验证 cleared 历史保留
   unwrap(await api(ctx2, 'POST', `/api/alarms/${alarmId}/clear`, { body: { operator: '张工' } }));
@@ -122,7 +122,7 @@ test('重启恢复：活跃告警、ack 状态、审计、seq/epoch、eventId �
   t.after(() => rmSync(dataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
   const boot3 = unwrap(await api(ctx3, 'GET', '/api/bootstrap'));
   assert.equal(boot3.alarms.length, 1);
-  assert.equal(boot3.alarms[0].deviceId, 'CP33');
+  assert.equal(boot3.alarms[0].deviceId, 'CP32');
   const all = unwrap(await api(ctx3, 'GET', '/api/alarms?status=all&limit=500'));
   assert.equal(all.length, 2);
   const old = all.find((a: any) => a.id === alarmId);

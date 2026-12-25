@@ -4,6 +4,7 @@ import { LeftRail } from '@/components/LeftRail';
 import { AlarmPanel } from '@/components/AlarmPanel';
 import { DevicePanel } from '@/components/DevicePanel';
 import { BottomDock } from '@/components/BottomDock';
+import { RailToggle } from '@/components/RailToggle';
 import { HoverTip, LoadingScreen, Toasts, BottomStats, CornerHint } from '@/components/Overlays';
 import { AlarmCenter, DeviceRegistry, LinkPanel } from '@/components/OverlayPanels';
 import { api } from '@/lib/api';
@@ -18,10 +19,15 @@ export default function App() {
   const sceneReady = useAppStore((s) => s.sceneReady);
   const selectedDeviceId = useAppStore((s) => s.selectedDeviceId);
   const overlay = useAppStore((s) => s.overlay);
+  const leftRailCollapsed = useAppStore((s) => s.leftRailCollapsed);
+  const rightRailCollapsed = useAppStore((s) => s.rightRailCollapsed);
+  const toggleRail = useAppStore((s) => s.toggleRail);
+  const alarms = useAppStore((s) => s.alarms);
   const [retryTick, setRetryTick] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneDisposeRef = useRef<(() => void) | null>(null);
   const realtimeRef = useRef<RealtimeClient | null>(null);
+  const activeAlarmCount = alarms.filter((a) => a.status === 'active' || a.status === 'acknowledged').length;
 
   /* ---------------------------- 1. 拉取配置与初始快照 ---------------------------- */
   useEffect(() => {
@@ -123,14 +129,24 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      data-rail-left={leftRailCollapsed ? 'collapsed' : 'expanded'}
+      data-rail-right={rightRailCollapsed ? 'collapsed' : 'expanded'}
+    >
       {/* 框架式布局：顶栏/左栏/画布/右栏/底栏 全部在网格流内，
           画布是内嵌视口，不再有 scrim / vignette / 悬浮 dock 叠在 3D 上。 */}
       <div className="app-frame">
         <TopBar />
-        <LeftRail />
-        <div className="scene-stage" ref={stageRef} />
-        {selectedDeviceId ? <DevicePanel /> : <AlarmPanel />}
+        {!leftRailCollapsed && <LeftRail />}
+        {/* 画布外壳：three.js 会往 .scene-stage 里 appendChild(canvas, markers)，
+            把手必须是它的 React 兄弟节点，不能写成 .scene-stage 的子节点。 */}
+        <div className="stage-shell">
+          <div className="scene-stage" ref={stageRef} />
+          <RailToggle side="left" collapsed={leftRailCollapsed} onToggle={toggleRail} />
+          <RailToggle side="right" collapsed={rightRailCollapsed} onToggle={toggleRail} badge={rightRailCollapsed ? activeAlarmCount : 0} />
+        </div>
+        {!rightRailCollapsed && (selectedDeviceId ? <DevicePanel /> : <AlarmPanel />)}
         <BottomDock left={<CornerHint />} right={<BottomStats />} />
       </div>
 

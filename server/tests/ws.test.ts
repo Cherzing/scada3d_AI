@@ -36,7 +36,7 @@ test('WS 首连：hello+snapshot → alarm / ack / clear / metrics / ping / resy
   assert.deepEqual(snapshot.alarms, []);
   assert.deepEqual(snapshot.activeIds, []);
   assert.equal(snapshot.telemetry.cranes.length, 12);
-  assert.equal(snapshot.telemetry.agvs.length, 22);
+  assert.equal(snapshot.telemetry.agvs.length, 16);
   assert.equal(snapshot.telemetry.synthetic, true);
   assert.equal(snapshot.metrics.link.mode, 'simulator');
   assert.equal(snapshot.metrics.link.wsClients, 1);
@@ -48,8 +48,8 @@ test('WS 首连：hello+snapshot → alarm / ack / clear / metrics / ping / resy
   // 高频遥测与指标：telemetry 的 delta 为全量紧凑快照；metrics 携带 alarms/site/link
   const telemetry = await probe.waitFor((m) => m.type === 'telemetry', 0, 3000);
   assert.equal(telemetry.delta.cranes.length, 12);
-  assert.equal(telemetry.delta.agvs.length, 22);
-  assert.equal(telemetry.delta.arms.length, 8);
+  assert.equal(telemetry.delta.agvs.length, 16);
+  assert.equal(telemetry.delta.arms.length, 0);
   assert.equal(telemetry.delta.conveyors.length, 3);
   assert.equal(telemetry.delta.synthetic, true);
   assert.equal(typeof telemetry.seq, 'number');
@@ -150,7 +150,7 @@ test('lastSeq 续传：?lastSeq= 与 in-band hello 只重放不 snapshot；lastS
 
   // --- 2) 断线期间发生 2 条事实事件 ---
   unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'clear', scenarioId: 'agv-estop' } }));
-  const triggerC = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'arm-servo' } }));
+  const triggerC = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', deviceId: 'UL05', code: '1037' } }));
 
   // --- 3) 带 ?lastSeq= 重连：hello(seq=lastSeq1) + 仅重放缺失事实，不发 snapshot ---
   const probe2 = await connectWs(`${ctx.wsUrl}?lastSeq=${lastSeq1}`);
@@ -211,7 +211,7 @@ test('lastSeq 续传：?lastSeq= 与 in-band hello 只重放不 snapshot；lastS
   await sleep(180);
   assert.equal(probe6.messages.some((m) => m.type === 'snapshot'), false, 'lastSeq=当前 seq 时不应 snapshot');
   assert.equal(probe6.messages.some((m) => m.type === 'alarm'), false, '没有缺失事实时不应重放');
-  const triggerF = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'lift-door' } }));
+  const triggerF = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'comm-loss' } }));
   const live6 = await probe6.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.id === triggerF.record.id);
   assert.ok(live6.seq > currentSeq);
   await probe6.close();
@@ -229,7 +229,7 @@ test('环形缓冲超界：断线期间事实消息超过 replayBufferSize → �
   // 断线期间产生 5 条事实消息（超出容量 3）
   const t1 = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'crane-fork' } }));
   unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }));
-  unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'arm-servo' } }));
+  unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', deviceId: 'UL05', code: '1037' } }));
   unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'conveyor-jam' } }));
   unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'clear', scenarioId: 'crane-fork' } }));
   const buffer = unwrap(await api(ctx, 'GET', '/api/state')).metrics.link;
@@ -244,7 +244,7 @@ test('环形缓冲超界：断线期间事实消息超过 replayBufferSize → �
   // 回退 snapshot：包含当前 3 条活跃告警（crane-fork 已 clear），activeIds 与 alarms 对齐
   assert.equal(snap2.alarms.length, 3);
   assert.equal(snap2.activeIds.length, 3);
-  assert.deepEqual(new Set(snap2.alarms.map((a: any) => a.deviceId)), new Set(['12112', 'PL34', 'CP33']));
+  assert.deepEqual(new Set(snap2.alarms.map((a: any) => a.deviceId)), new Set(['12112', 'UL05', 'CP32']));
   assert.equal(snap2.alarms.some((a: any) => a.id === t1.record.id), false);
   assert.equal(probe2.messages.slice(0, 2).some((m) => m.type === 'alarm'), false);
 
@@ -375,7 +375,7 @@ test('SSE 兜底：/api/stream 发 hello+snapshot，随后推 alarm/metrics；La
   await sse.close();
 
   // 断线期间再触发一条
-  const trigger2 = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'arm-servo' } }));
+  const trigger2 = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }));
 
   // 带 Last-Event-ID 重连：只重放缺失事实，不 snapshot
   const sse2 = await openSse(`${ctx.baseUrl}/api/stream`, { 'last-event-id': String(lastSeenSeq) });

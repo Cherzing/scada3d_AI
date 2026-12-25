@@ -43,11 +43,11 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(boot.site.floors.length, 3);
   assert.equal(boot.site.zones.length, 5);
   assert.equal(boot.site.cameras.length, 6);
-  assert.equal(boot.site.scenarios.length, 8);
+  assert.equal(boot.site.scenarios.length, 5);
   assert.equal(boot.site.scenarios[0].id, 'crane-fork');
   assert.equal(boot.site.scenarios[0].code, '20');
 
-  assert.equal(boot.devices.length, 54);
+  assert.equal(boot.devices.length, 34);
   const ul03 = boot.devices.find((d: any) => d.id === 'UL03');
   assert.equal(ul03.name, '3 号堆垛机');
   assert.equal(ul03.type, 'stacker');
@@ -57,7 +57,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.ok(Array.isArray(ul03.alarmProfile));
   assert.ok(ul03.alarmProfile.some((p: any) => p.code === '20' && p.severity === 'critical'));
   assert.equal(ul03.enabled, true);
-  const agv = boot.devices.find((d: any) => d.id === '411');
+  const agv = boot.devices.find((d: any) => d.id === '12112');
   assert.equal(agv.type, 'agv');
   assert.ok(agv.alarmProfile.some((p: any) => p.code === 'LINK-001'));
 
@@ -71,9 +71,10 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(siteMetrics.agvTotal, 146);
   assert.equal(siteMetrics.armTotal, 8);
   assert.equal(siteMetrics.conveyorTotal, 740);
-  assert.ok(siteMetrics.palletsStored >= 13000 && siteMetrics.palletsStored <= 14500, `pallets=${siteMetrics.palletsStored}`);
+  // 演示模式：在库托盘数与三维画面同源（shared/demo-occupancy：27833 / 42336 ≈ 65.7%）
+  assert.equal(siteMetrics.palletsStored, 27833, `pallets=${siteMetrics.palletsStored}`);
   assert.equal(siteMetrics.occupancyPct, Math.round((siteMetrics.palletsStored / 42336) * 1000) / 10);
-  assert.ok(siteMetrics.occupancyPct >= 30 && siteMetrics.occupancyPct <= 35, `occupancy=${siteMetrics.occupancyPct}`);
+  assert.ok(siteMetrics.occupancyPct >= 65 && siteMetrics.occupancyPct <= 67, `occupancy=${siteMetrics.occupancyPct}`);
   assert.ok(siteMetrics.craneRunning >= 8 && siteMetrics.craneRunning <= 11, `craneRunning=${siteMetrics.craneRunning}`);
   assert.ok(siteMetrics.armWorking >= 6 && siteMetrics.armWorking <= 8, `armWorking=${siteMetrics.armWorking}`);
   assert.ok(siteMetrics.agvActive >= 12 && siteMetrics.agvActive <= 24, `agvActive=${siteMetrics.agvActive}`);
@@ -88,10 +89,10 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(boot.epoch, health.epoch);
   assert.equal(boot.mode, 'simulator');
 
-  // 遥测：12 cranes / 22 AGV / 8 arms / 3 楼层 conveyor，synthetic=true，坐标在约定安全范围内
+  // 遥测：12 cranes / 16 AGV（devices.yaml 登记的车位）/ 0 arms / 3 楼层 conveyor，synthetic=true，坐标在约定安全范围内
   assert.equal(boot.telemetry.cranes.length, 12);
-  assert.equal(boot.telemetry.agvs.length, 22);
-  assert.equal(boot.telemetry.arms.length, 8);
+  assert.equal(boot.telemetry.agvs.length, 16);
+  assert.equal(boot.telemetry.arms.length, 0);
   assert.equal(boot.telemetry.conveyors.length, 3);
   assert.equal(boot.telemetry.synthetic, true);
   for (const crane of boot.telemetry.cranes) {
@@ -102,9 +103,9 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
     assert.equal(typeof crane.aisle, 'number');
   }
   const agvRanges: Record<string, { x: [number, number]; z: [number, number] }> = {
-    '1F': { x: [-20, -2], z: [-70, -8] },
-    '2F': { x: [-22, -10], z: [-75, 60] },
-    '3F': { x: [126, 202], z: [44, 58] },
+    '1F': { x: [-13, 18], z: [34, 123] },
+    '2F': { x: [-23, -9], z: [-76, 61] },
+    '3F': { x: [140, 152], z: [96, 121] },
   };
   const floorById = new Map(boot.devices.map((d: any) => [d.id, d.floor]));
   for (const agvTele of boot.telemetry.agvs) {
@@ -130,7 +131,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   const site = unwrap(await api(ctx, 'GET', '/api/site'));
   assert.equal(site.site.name, '恒安纸业 · 重庆三期');
   assert.equal(site.floors.length, 3);
-  assert.equal(site.scenarios.length, 8);
+  assert.equal(site.scenarios.length, 5);
   assert.equal(site.configVersion, boot.configVersion);
 
   const state = unwrap(await api(ctx, 'GET', '/api/state'));
@@ -152,14 +153,14 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.ok(metrics.seq >= boot.seq);
 });
 
-test('遥测与指标联动：告警设备 state=alarm（堆垛机/AGV/机械臂/输送机），running 仍在合理区间，站点 KPI 范围正确', async (t) => {
+test('遥测与指标联动：告警设备 state=alarm（堆垛机/AGV/输送机），running 仍在合理区间，站点 KPI 范围正确', async (t) => {
   const ctx = await startTestRuntime();
   t.after(() => ctx.close());
 
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'crane-fork' } }); // UL03
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }); // 12112
-  await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'arm-servo' } }); // PL34
-  await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'conveyor-jam' } }); // CP33 (2F)
+  await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }); // F3-WRAP1
+  await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'conveyor-jam' } }); // CP32 (2F)
   const state = unwrap(await api(ctx, 'GET', '/api/state'));
   const crane = state.telemetry.cranes.find((c: any) => c.id === 'UL03');
   assert.equal(crane.state, 'alarm');
@@ -169,8 +170,6 @@ test('遥测与指标联动：告警设备 state=alarm（堆垛机/AGV/机械臂
   assert.equal(agv.state, 'alarm');
   assert.equal(agv.speed, 0);
   assert.equal(agv.y, 12);
-  const arm = state.telemetry.arms.find((a: any) => a.id === 'PL34');
-  assert.equal(arm.state, 'alarm');
   // 2F 有输送机告警 → 2F 输送遥测停转，其余楼层仍运行
   const conv2F = state.telemetry.conveyors.find((c: any) => c.floor === '2F');
   assert.equal(conv2F.running, false);
@@ -325,7 +324,7 @@ test('ingest 鉴权：无令牌/错令牌 401；x-edge-token 与 Authorization B
   assert.equal(unwrap(dup).accepted, 0);
 
   // Authorization: Bearer + 裸数组
-  const eventB = { eventId: 'api-ingest-b', deviceId: 'D-LF01', code: 'LIFT-101', state: 'raised', sourceTs: base + 100 };
+  const eventB = { eventId: 'api-ingest-b', deviceId: 'F1-WRAP1', code: 'WRAP-201', state: 'raised', sourceTs: base + 100 };
   const bearer = await fetch(`${ctx.baseUrl}/api/ingest/events`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${TEST_EDGE_TOKEN}` },
@@ -338,8 +337,8 @@ test('ingest 鉴权：无令牌/错令牌 401；x-edge-token 与 Authorization B
   // {events:[]}：合法 + 重复 + 非法
   const mixed = [
     { ...eventA }, // 重复
-    { eventId: 'api-ingest-c', deviceId: 'CP33', code: 'CONV-210', state: 'raised', sourceTs: base + 200 },
-    { eventId: 'api-ingest-bad', deviceId: 'CP33', state: 'raised' }, // 缺 code
+    { eventId: 'api-ingest-c', deviceId: 'CP32', code: 'CONV-210', state: 'raised', sourceTs: base + 200 },
+    { eventId: 'api-ingest-bad', deviceId: 'CP32', state: 'raised' }, // 缺 code
   ];
   const r3 = unwrap(await api(ctx, 'POST', '/api/ingest/events', { body: { events: mixed }, token: TEST_EDGE_TOKEN }));
   assert.equal(r3.accepted, 1);
@@ -356,7 +355,7 @@ test('ingest 鉴权：无令牌/错令牌 401；x-edge-token 与 Authorization B
   assert.equal(before.length, 3);
   assert.deepEqual(
     before.map((a: any) => a.code).sort(),
-    ['CONV-210', 'LIFT-101', 'SRM-124'],
+    ['CONV-210', 'SRM-124', 'WRAP-201'],
   );
 });
 
@@ -370,7 +369,7 @@ test('告警查询、富化、ack、clear、审计与指标', async (t) => {
     body: {
       events: [
         { eventId: 'api-flow-1', deviceId: 'UL03', code: '20', state: 'raised', source: 's7', sourceTs: base, edgeSeq: 1 },
-        { eventId: 'api-flow-2', deviceId: 'CP33', code: 'CONV-210', state: 'raised', source: 's7', sourceTs: base + 10 },
+        { eventId: 'api-flow-2', deviceId: 'CP32', code: 'CONV-210', state: 'raised', source: 's7', sourceTs: base + 10 },
       ],
     },
   });
@@ -421,11 +420,11 @@ test('告警查询、富化、ack、clear、审计与指标', async (t) => {
   ].filter((k) => critical[k] !== undefined && critical[k] !== null).sort());
 
   const warning = active[1];
-  assert.equal(warning.deviceId, 'CP33');
-  assert.equal(warning.deviceName, '2F 拣选线 B');
+  assert.equal(warning.deviceId, 'CP32');
+  assert.equal(warning.deviceName, '2F 入库输送线');
   assert.equal(warning.floor, '2F');
-  assert.equal(warning.zone, 'B 区 · 拣选输送');
-  assert.equal(warning.location, '二层 · B 区 · 拣选输送');
+  assert.equal(warning.zone, '东端 · 2F 入库输送');
+  assert.equal(warning.location, '二层 · 东端 · 2F 入库输送');
   assert.equal(warning.advice.includes('堵包'), true);
 
   assert.equal(unwrap(await api(ctx, 'GET', '/api/alarms?deviceId=UL03')).length, 1);

@@ -77,7 +77,7 @@ await page.locator('.floor-row:not(.floor-row--all)', { hasText: '2F' }).click()
 await page.waitForTimeout(2200);
 check('floor filter 2F', (await page.evaluate(() => window.__twinnStore.getState().floorFilter)) === '2F');
 await page.screenshot({ path: path.join(outDir, '07-floor-2f.png') });
-await page.locator('.dock-item', { hasText: '3F 码垛' }).click();
+await page.locator('.dock-item', { hasText: '3F 入库' }).click();
 await page.waitForTimeout(2400);
 check('preset inbound sets 3F', (await page.evaluate(() => window.__twinnStore.getState().floorFilter)) === '3F');
 await page.screenshot({ path: path.join(outDir, '08-floor-3f.png') });

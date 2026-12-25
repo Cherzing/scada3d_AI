@@ -29,7 +29,7 @@ import { clamp, round, secondsSinceStartOfDay } from './time-utils.js';
 /** 立体库货位总数（DWG A$C13AE4415：12 巷道 × 4 排 = 48 排，48 排 × 98 托盘位 × 9 层（单排单深、背靠背两排成组）= 42336）。 */
 export const TOTAL_POSITIONS = 42_336;
 
-/** 现场布局设备总数（devices.yaml 只列出已接入演示的子集；总量与三维布局保持一致）。 */
+/** 现场布局设备总数（devices.yaml 只列出已接入演示的子集；总量与整厂设备台账一致）。 */
 export const LAYOUT_DEVICE_TOTALS = {
   crane: 12,
   arm: 8,
@@ -174,7 +174,12 @@ function generateCranes(catalog: AlarmCatalog, nowMs: number, active: Set<string
   });
 }
 
-function generateAgvs(catalog: AlarmCatalog, nowMs: number, active: Set<string>): AgvTelemetry[] {
+function generateAgvs(
+  catalog: AlarmCatalog,
+  nowMs: number,
+  active: Set<string>,
+  anchors?: Map<string, { x: number; z: number; yaw: number }>,
+): AgvTelemetry[] {
   const devices = catalog.enabledDevices.filter((d) => d.type === 'agv');
   const u = nowMs / 1000;
   const groups = new Map<FloorId, typeof devices>();
@@ -201,10 +206,29 @@ function generateAgvs(catalog: AlarmCatalog, nowMs: number, active: Set<string>)
       const anchorX = motion.centerX + (j - (n - 1) / 2) * motion.spacingX;
       const x = anchorX + motion.amplitudeX * Math.sin(angle);
       const laneZ = range.z[0] + (zSpan * (j + 0.5)) / n;
-      const speed = Math.abs(motion.amplitudeX * w * Math.cos(angle));
-      const moving = speed > 0.04;
       const battery = 100 - ((u * 0.55 + j * 13 + (floor === '2F' ? 7 : floor === '3F' ? 17 : 0)) % 68);
       const isAlarm = active.has(device.id);
+      const anchor = anchors?.get(device.id);
+      if (anchor) {
+        // 立体库场景车位：停在各自停车位附近小幅摆动（不跨区行驶），与 layout.agvs 对齐
+        const x = anchor.x + 0.16 * Math.sin(angle * 0.5);
+        const z = anchor.z + 0.06 * Math.sin(angle * 0.5 + 1.1);
+        const state: AgvTelemetry['state'] = isAlarm ? 'alarm' : battery < 48 ? 'charging' : 'idle';
+        result.push({
+          id: device.id,
+          x: round(x, 3),
+          z: round(z, 3),
+          yaw: anchor.yaw,
+          y: round(baseY, 3),
+          load: false,
+          state,
+          battery: round(battery, 1),
+          speed: 0,
+        });
+        return;
+      }
+      const speed = Math.abs(motion.amplitudeX * w * Math.cos(angle));
+      const moving = speed > 0.04;
       let state: AgvTelemetry['state'];
       if (isAlarm) state = 'alarm';
       else if (moving) state = 'running';
@@ -276,18 +300,26 @@ export interface TelemetryServiceOptions {
   catalog: AlarmCatalog;
   mode: 'simulator' | 'http' | 'mqtt' | 'redis-streams';
   startedAtMs?: number;
+  /** 演示模式（无真实库存）在库托盘数：由 site-layout.json 的货架按 shared/demo-occupancy 计算，与三维画面一致。 */
+  demoPallets?: number;
+  /** 场景 AGV 车位（layout.agvs）：演示模式下让 AGV 停在各自车位附近小幅摆动。 */
+  agvAnchors?: Map<string, { x: number; z: number; yaw: number }>;
 }
 
 export class TelemetryService {
   private catalog: AlarmCatalog;
   private mode: TelemetryServiceOptions['mode'];
   private overlay: { snapshot: TelemetrySnapshot; receivedAtMs: number } | null = null;
+  private demoPallets: number | undefined;
+  private agvAnchors: Map<string, { x: number; z: number; yaw: number }> | undefined;
   readonly startedAtMs: number;
 
   constructor(options: TelemetryServiceOptions) {
     this.catalog = options.catalog;
     this.mode = options.mode;
     this.startedAtMs = options.startedAtMs ?? Date.now();
+    this.demoPallets = options.demoPallets;
+    this.agvAnchors = options.agvAnchors;
   }
 
   updateConfig(patch: { catalog?: AlarmCatalog; mode?: TelemetryServiceOptions['mode'] }): void {
@@ -360,7 +392,7 @@ export class TelemetryService {
   private generateSimulated(nowMs: number, active: ReadonlySet<string>): TelemetrySnapshot {
     return {
       cranes: generateCranes(this.catalog, nowMs, active as Set<string>),
-      agvs: generateAgvs(this.catalog, nowMs, active as Set<string>),
+      agvs: generateAgvs(this.catalog, nowMs, active as Set<string>, this.agvAnchors),
       arms: generateArms(this.catalog, nowMs, active as Set<string>),
       conveyors: generateConveyors(this.catalog, nowMs, active as Set<string>),
       conveyorPhase: round(((nowMs / 1000 / 12) % 1 + 1) % 1, 4),
@@ -402,12 +434,17 @@ export class TelemetryService {
     const runningArms = snapshot.arms.filter((a) => a.state === 'running').length;
     const secondsToday = secondsSinceStartOfDay(timezone, nowMs);
     const u = nowMs / 1000;
-    // 库存：初始约 13784 / 42336 = 32.6%，随时间小幅波动；occupancyPct 始终按 stored/total 动态计算。
-    const palletsStored = clamp(
-      Math.round(13_784 + 70 * Math.sin((u * TWO_PI) / 7200) + 22 * Math.sin(u / 173) + 8 * Math.sin(u / 29)),
-      0,
-      TOTAL_POSITIONS,
-    );
+    // 库存：优先用与前端画面同源的演示占用数（site-layout 货架 + shared/demo-occupancy），
+    // 保证 KPI「在库托盘」与三维场景里的托盘实例数完全一致；未提供时退回旧的演示估算。
+    // occupancyPct 始终按 stored/total 动态计算。
+    const palletsStored =
+      this.demoPallets != null
+        ? clamp(Math.round(this.demoPallets), 0, TOTAL_POSITIONS)
+        : clamp(
+            Math.round(13_784 + 70 * Math.sin((u * TWO_PI) / 7200) + 22 * Math.sin(u / 173) + 8 * Math.sin(u / 29)),
+            0,
+            TOTAL_POSITIONS,
+          );
     // 出入库/吞吐：围绕 1248 / 1106 / 86 小幅波动（结合已过今日秒数做很缓的日内漂移）。
     const dayDrift = Math.min(1, secondsToday / 86_400);
     const inboundToday = Math.max(0, Math.round(1248 + 24 * dayDrift + 22 * Math.sin(u / 540) + 9 * Math.sin(u / 97)));
@@ -420,6 +457,8 @@ export class TelemetryService {
     }
     // 演示模式：running/active 由当前遥测驱动并约束在“现场合理区间”；
     // 真实模式：直接使用真实遥测计数（只统计已接入设备）。
+    // 注：total 为整厂台账（146 AGV / 740 输送段 / 8 码垛设备），三维场景为立体库模式只建其中一部分；
+    // 指标口径保持与台账一致，场景内实际数量见 site-layout.json 的 stats。
     const craneRunning = isSimulator ? clamp(runningCranes, 8, 11) : runningCranes;
     const armWorking = isSimulator ? clamp(runningArms, 6, 8) : runningArms;
     const agvActive = isSimulator ? clamp(runningAgvs, 12, 24) : runningAgvs;

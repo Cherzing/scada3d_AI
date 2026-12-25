@@ -131,9 +131,10 @@ def main():
     check(origin == [0.0, 0.0, 0.0], "robot_arm: rotating ArmRoot around Y leaves ground origin unchanged (0,0,0)")
     print("\n== AGVs ==")
     agv_dims = {
-        "agv_c10": (1.1475, 0.2558, 1.035),
-        "agv_e10tc": (1.2836, 0.1695, 1.069),
-        "agv_e10th": (1.394, 1.8804, 1.102),
+        # (X, Y-up, Z) envelope from the DWG AGV block annotations
+        "agv_c10": (1.1475, 0.2558, 0.820),
+        "agv_e10tc": (1.28355, 0.1785, 1.069),
+        "agv_e10th": (1.394, 1.8804, 1.069),
     }
     for key, exp in agv_dims.items():
         g = Glb(MODELS / models[key]["file"])

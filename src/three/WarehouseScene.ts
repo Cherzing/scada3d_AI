@@ -13,9 +13,10 @@ import type { SiteLayout } from './types';
 import { loadSceneTextures, type SceneTextures } from './textures';
 import { createMaterials, type SceneMaterials } from './materials';
 import { buildHall, type HallBuild } from './buildHall';
-import { buildRacks, type RackBuild } from './buildRacks';
+import { buildRacks, type PalletSlot, type RackBuild } from './buildRacks';
 import { buildConveyors } from './buildConveyors';
 import { buildProps } from './buildProps';
+import { buildAux } from './buildAux';
 import { buildEquipment, type EquipmentBuild } from './buildEquipment';
 import { buildLoads } from './buildLoads';
 import { loadAllModels, type ModelMap } from './models';
@@ -60,6 +61,101 @@ const SEV_COLOR: Record<string, string> = {
   critical: '#FF4B35',
   warning: '#FFB23F',
   info: '#6AC8FF',
+};
+
+/* ------------------------------ 光照 / 背景预设（?look=day|dusk） ------------------------------ */
+/**
+ * 两套观感，用 `?look=` 切换：
+ * - day（默认）：亮色日光 —— 虚空/雾/清屏统一为 #F7F9FC，主光转中性白、环境提亮；
+ * - dusk：原有黄昏观感（数值与改动前逐项一致），`?look=dusk` 可一键回退。
+ *
+ * 注意：清屏色、雾色、纯色背景三者都**不吃色调映射**——
+ *   · 天空贴图是 sRGB，background shader 的 toneMapped=false；
+ *   · 雾在 colorspace 转换之后混合（fogColor 用 getUnlitUniformColorSpace）；
+ *   · 清屏是直接写 framebuffer。
+ * 所以这里的 `void` 就是屏幕上的显示值，三处必须填同一个值，否则远处会露接缝。
+ */
+interface LookPreset {
+  /** 虚空底色（清屏色 / 雾色 / 纯色背景，三处共用） */
+  void: string;
+  fogDensity: number;
+  exposure: number;
+  envIntensity: number;
+  envIntensityFallback: number;
+  hemiSky: string;
+  hemiGround: string;
+  hemiIntensity: number;
+  keyColor: string;
+  keyIntensity: number;
+  fillColor: string;
+  fillIntensity: number;
+  rimColor: string;
+  rimIntensity: number;
+  spotArm: number;
+  spotPick: number;
+  spotOut: number;
+  shadowRadius: number;
+  /** 是否用程序化黄昏天空贴图（day 用纯色虚空，省一张 1024×512 canvas） */
+  useSkyTexture: boolean;
+  /**
+   * ?post=on 的 bloom 参数。day 的虚空亮度（#F7F9FC 线性 ≈ 0.945）高于原阈值 0.92，
+   * 不抬阈值会让**整块背景**成为泛光源、整屏发白；day 下阈值抬到 1.05（高于纯白），
+   * 相当于日光下只保留极弱的辉光。
+   */
+  bloomStrength: number;
+  bloomRadius: number;
+  bloomThreshold: number;
+}
+
+const LOOK: Record<'day' | 'dusk', LookPreset> = {
+  day: {
+    void: '#F7F9FC',
+    fogDensity: 0.0007,
+    exposure: 1.28,
+    envIntensity: 0.95,
+    envIntensityFallback: 0.5,
+    hemiSky: '#EAF2FF',
+    hemiGround: '#C9C2B4',
+    hemiIntensity: 1.0,
+    keyColor: '#FFF6E6',
+    keyIntensity: 3.3,
+    fillColor: '#C4D8FF',
+    fillIntensity: 0.75,
+    rimColor: '#FFE8CC',
+    rimIntensity: 0.42,
+    spotArm: 700,
+    spotPick: 600,
+    spotOut: 420,
+    shadowRadius: 1.4,
+    useSkyTexture: false,
+    bloomStrength: 0.18,
+    bloomRadius: 0.4,
+    bloomThreshold: 1.05,
+  },
+  dusk: {
+    void: '#080a0d',
+    fogDensity: 0.00155,
+    exposure: 1.24,
+    envIntensity: 0.7,
+    envIntensityFallback: 0.35,
+    hemiSky: '#ADC8EA',
+    hemiGround: '#3A2F24',
+    hemiIntensity: 0.88,
+    keyColor: '#FFE4C2',
+    keyIntensity: 3.35,
+    fillColor: '#8CB6FF',
+    fillIntensity: 0.9,
+    rimColor: '#FFD2A0',
+    rimIntensity: 0.48,
+    spotArm: 1150,
+    spotPick: 950,
+    spotOut: 680,
+    shadowRadius: 2.2,
+    useSkyTexture: true,
+    bloomStrength: 0.26,
+    bloomRadius: 0.62,
+    bloomThreshold: 0.92,
+  },
 };
 
 /** 程序化黄昏天空（equirectangular，360° 无缝背景） */
@@ -134,6 +230,9 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   const { container } = opts;
   const params = new URLSearchParams(window.location.search);
   const quality = params.get('quality') ?? 'high';
+  // 观感预设：默认 day（亮色日光）；?look=dusk 回退到原黄昏观感
+  const lookId: 'day' | 'dusk' = params.get('look') === 'dusk' ? 'dusk' : 'day';
+  const look = LOOK[lookId];
   // 默认走干净的 ACES + PCF 阴影渲染；?post=on 可开启 GTAO + bloom 电影感后期
   const usePost = params.get('post') === 'on';
   const useAo = params.get('ao') !== 'off' && quality !== 'low';
@@ -156,7 +255,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   renderer.setSize(container.clientWidth, container.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.24;
+  renderer.toneMappingExposure = look.exposure;
   // 默认保留阴影；?quality=low 或 ?shadows=off 可关掉 shadow pass 换帧率。
   renderer.shadowMap.enabled = quality !== 'low' && params.get('shadows') !== 'off';
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -164,24 +263,26 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   // 逐帧重绘 2048² 阴影图没有可见收益，却让每帧多跑一遍全部投影物。
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  renderer.setClearColor('#080a0d', 1);
+  renderer.setClearColor(look.void, 1);
   renderer.domElement.classList.add('twin-canvas');
   renderer.domElement.setAttribute('aria-label', '恒安重庆三期立体库三维数字孪生场景');
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const skyTexture = makeDuskSkyTexture();
-  scene.background = skyTexture;
+  // day：纯色虚空（显示值精确 = look.void，且不额外占一张 1024×512 贴图）；
+  // dusk：保留原程序化黄昏天空（可见地平线余晖）。
+  const skyTexture: THREE.CanvasTexture | null = look.useSkyTexture ? makeDuskSkyTexture() : null;
+  scene.background = skyTexture ?? new THREE.Color(look.void);
   scene.backgroundIntensity = 1.0;
-  scene.fog = new THREE.FogExp2('#080a0d', 0.00155);
+  scene.fog = new THREE.FogExp2(look.void, look.fogDensity);
 
   const width = Math.max(320, container.clientWidth);
   const height = Math.max(240, container.clientHeight);
-  const camera = new THREE.PerspectiveCamera(36, width / height, 0.25, 700);
+  const camera = new THREE.PerspectiveCamera(36, width / height, 0.25, 1400);
   const defaultCam = site?.cameras?.find((c) => c.id === 'overview') ?? {
-    position: [-62, 54, 136] as [number, number, number],
-    target: [38, 5, 2] as [number, number, number],
-    fov: 34,
+    position: [205, 112, 222] as [number, number, number],
+    target: [80, 8, 78] as [number, number, number],
+    fov: 42,
   };
   camera.position.set(...defaultCam.position);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -193,7 +294,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   controls.panSpeed = 0.8;
   controls.screenSpacePanning = false;
   controls.minDistance = 6;
-  controls.maxDistance = 260;
+  controls.maxDistance = 620;
   controls.minPolarAngle = 0.05;
   controls.maxPolarAngle = Math.PI * 0.492;
   controls.autoRotateSpeed = 0.32;
@@ -207,7 +308,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     const pmrem = new THREE.PMREMGenerator(renderer);
     envTex = pmrem.fromEquirectangular(hdr).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.7;
+    scene.environmentIntensity = look.envIntensity;
     hdr.dispose();
     pmrem.dispose();
   } catch (e) {
@@ -215,57 +316,58 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     const pmrem = new THREE.PMREMGenerator(renderer);
     envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.35;
+    scene.environmentIntensity = look.envIntensityFallback;
     pmrem.dispose();
   }
 
-  const hemi = new THREE.HemisphereLight('#ADC8EA', '#3A2F24', 0.88);
+  const hemi = new THREE.HemisphereLight(look.hemiSky, look.hemiGround, look.hemiIntensity);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight('#FFE4C2', 3.35);
-  keyLight.position.set(-52, 92, 74);
-  keyLight.target.position.set(34, 2, 2);
+  const keyLight = new THREE.DirectionalLight(look.keyColor, look.keyIntensity);
+  // 立体库模式：保持原主光方向（东南高角度打向西北），只把照射中心/阴影范围移到货架区
+  keyLight.position.set(-90, 150, 228);
+  keyLight.target.position.set(80, 2, 78);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(quality === 'low' ? 1024 : 2048, quality === 'low' ? 1024 : 2048);
   const sc = keyLight.shadow.camera;
-  sc.left = -82;
-  sc.right = 104;
-  sc.top = 98;
-  sc.bottom = -112;
+  sc.left = -120;
+  sc.right = 120;
+  sc.top = 120;
+  sc.bottom = -120;
   sc.near = 10;
-  sc.far = 270;
+  sc.far = 520;
   keyLight.shadow.bias = -0.00035;
   keyLight.shadow.normalBias = 0.06;
-  keyLight.shadow.radius = 2.2;
+  keyLight.shadow.radius = look.shadowRadius;
   scene.add(keyLight);
   scene.add(keyLight.target);
 
-  const fill = new THREE.DirectionalLight('#8CB6FF', 0.9);
-  fill.position.set(130, 56, -110);
-  fill.target.position.set(30, 6, 10);
+  const fill = new THREE.DirectionalLight(look.fillColor, look.fillIntensity);
+  fill.position.set(230, 76, -170);
+  fill.target.position.set(80, 6, 78);
   scene.add(fill);
   scene.add(fill.target);
 
-  const rim = new THREE.DirectionalLight('#FFD2A0', 0.48);
-  rim.position.set(-100, 34, -60);
-  rim.target.position.set(36, 8, 20);
+  const rim = new THREE.DirectionalLight(look.rimColor, look.rimIntensity);
+  rim.position.set(-200, 44, -120);
+  rim.target.position.set(80, 8, 78);
   scene.add(rim);
   scene.add(rim.target);
 
-  // 工位聚光（机器人码垛区 & 2F 拣选区）
-  const spotArm = new THREE.SpotLight('#FFE0B8', 1150, 62, 0.72, 0.78, 1.4);
-  spotArm.position.set(179, 19.0, 74);
-  spotArm.target.position.set(180, 12, 60);
+  // 立体库模式工位聚光：3F 入库输送带 / 2F 输送带 / 1F 库端输送
+  const spotArm = new THREE.SpotLight('#FFE0B8', look.spotArm, 90, 0.72, 0.78, 1.4);
+  spotArm.position.set(150, 30, 86);
+  spotArm.target.position.set(143, 12, 64);
   scene.add(spotArm);
   scene.add(spotArm.target);
-  const spotPick = new THREE.SpotLight('#D6E8FF', 950, 54, 0.8, 0.85, 1.45);
-  spotPick.position.set(-14, 13.2, 42);
-  spotPick.target.position.set(-16, 6, 30);
+  const spotPick = new THREE.SpotLight('#D6E8FF', look.spotPick, 80, 0.8, 0.85, 1.45);
+  spotPick.position.set(138, 20, 0);
+  spotPick.target.position.set(147.5, 6.6, 13);
   scene.add(spotPick);
   scene.add(spotPick.target);
-  const spotOut = new THREE.SpotLight('#FFE1BE', 680, 46, 0.82, 0.85, 1.45);
-  spotOut.position.set(-4, 15.5, 46);
-  spotOut.target.position.set(-8, 0, 34);
+  const spotOut = new THREE.SpotLight('#FFE1BE', look.spotOut, 70, 0.82, 0.85, 1.45);
+  spotOut.position.set(2, 18, 98);
+  spotOut.target.position.set(20, 0.5, 78);
   scene.add(spotOut);
   scene.add(spotOut.target);
 
@@ -304,6 +406,10 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   const props = buildProps(layout, mats, tex);
   scene.add(props.group);
 
+  // 立体库详图配套：西翼库前/库后区、2F/3F 端头占位块、离线缠膜机、地面标注
+  const aux = buildAux(layout, mats, tex);
+  scene.add(aux.group);
+
   // 加载 GLB（并行；缺失时使用兜底程序化模型）
   let models: ModelMap = {};
   let loadedModels = 0;
@@ -341,6 +447,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   }
   for (const o of equipment.pickables) pickables.push(o);
   for (const o of props.pickables) pickables.push(o);
+  for (const o of aux.pickables) pickables.push(o);
 
   /* ------------------------------ 报警可视化 ------------------------------ */
   const fxGroup = new THREE.Group();
@@ -542,6 +649,9 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   let flySpherical = { r0: 1, theta0: 0, phi0: 0, r1: 1, theta1: 0, phi1: 0 };
   let dprHoldWindows = 0; // 飞行中及刚结束的统计窗口内不做自适应分辨率切换（重建缓冲会造成卡顿）
   let focusFollow: { id: string; posDx: number; posDy: number; posDz: number; tgtDx: number; tgtDy: number; tgtDz: number } | null = null;
+  // 落地后继续跟着选中的设备平移镜头（堆垛机在 42–54 s 周期里以数 m/s 行走，落点后不再跟随就会
+  // 让刚对准的机位在 1–2 秒内变成一条空巷道）。任何手动相机操作 / 取消选中 / 机位切换都会终止跟随。
+  const focusLast = new THREE.Vector3();
 
   // 五次缓动：两端加速度为 0（C2 连续），峰值速度只有平均速度的 1.875 倍（三次缓动是 3 倍，中段会“窜”一下）
   function smootherstep(t: number): number {
@@ -597,6 +707,29 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     flyTo(cam.position, cam.target, cam.fov ?? 36, duration);
   }
 
+  /**
+   * 近景机位：沿“当前相机 → 焦点”的水平方向后退到 dist 米，俯角收敛到 18°~54°。
+   * 既保持原视角方向，又不会超出 OrbitControls 极角限制（避免降落瞬间被夹回），且 dist 不小于 minDistance(6)。
+   * 焦点必须是射线命中点（hit.point）：库位货箱在货架内紧密排列，overview 下是掠射角，
+   * 若以箱体中心为焦点，视线会被相邻货箱/立柱挡住（实测 31/36 被挡）；改取命中点后 36/36 无遮挡。
+   */
+  function focusNearPoint(p: [number, number, number], opts: { dist: number; fov?: number; duration?: number; floorY?: number }) {
+    const [px, py, pz] = p;
+    const dx = camera.position.x - px;
+    const dy = camera.position.y - py;
+    const dz = camera.position.z - pz;
+    const hLen = Math.hypot(dx, dz) || 1;
+    const elev = THREE.MathUtils.clamp(Math.atan2(Math.max(dy, 0), hLen), 0.32, 0.95);
+    const floorY = opts.floorY ?? 0;
+    const pos: [number, number, number] = [
+      px + (dx / hLen) * Math.cos(elev) * opts.dist,
+      Math.max(floorY + 2.2, py + Math.sin(elev) * opts.dist),
+      pz + (dz / hLen) * Math.cos(elev) * opts.dist,
+    ];
+    const target: [number, number, number] = [px, py + 0.25, pz];
+    flyTo(pos, target, opts.fov ?? 36, opts.duration ?? 1.05);
+  }
+
   function focusDevice(deviceId: string, duration = 1.25, focusPoint?: [number, number, number] | null) {
     const dev = deviceById.get(deviceId);
     const anchor = resolveAnchor(deviceId);
@@ -613,29 +746,17 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     if (type === 'conveyor' && focusPoint) {
       // 输送线：740 段共用 7 个逻辑设备，锚点只代表整条线的一个点。
       // 聚焦时对准“被点中的那一段”（focusPoint），沿当前视线方向拉近，而不是飞回逻辑设备的固定锚点。
-      const [px, py, pz] = focusPoint;
-      const dx = camera.position.x - px;
-      const dy = camera.position.y - py;
-      const dz = camera.position.z - pz;
-      // 水平方向沿用当前视线，俯角收敛到 18°~54°：既保持原视角方向，又不会超出 OrbitControls 极角限制（避免降落瞬间被夹回）
-      const hLen = Math.hypot(dx, dz) || 1;
-      const elev = THREE.MathUtils.clamp(Math.atan2(Math.max(dy, 0), hLen), 0.32, 0.95);
-      const dist = 9;
-      pos = [
-        px + (dx / hLen) * Math.cos(elev) * dist,
-        Math.max(floorY + 2.2, py + Math.sin(elev) * dist),
-        pz + (dz / hLen) * Math.cos(elev) * dist,
-      ];
-      target = [px, py + 0.25, pz];
-      fov = 36;
-      flyTo(pos, target, fov, Math.min(duration, 1.05));
+      focusNearPoint(focusPoint, { dist: 9, fov: 36, duration: Math.min(duration, 1.05), floorY });
       return;
     }
     if (type === 'stacker') {
-      // 站在巷道中线的前方看向堆垛机：避免被相邻货架遮挡，同时保留两侧货架纵深
-      target = [x, 9.6, z];
-      pos = [x - 24.5, 13.4, z + 1.15];
-      fov = 47;
+      // 站在巷道内、巷道中线附近看向堆垛机：保留两侧货架纵深。
+      // 巷道净宽只有 1.5 m（内排面距中线 0.75 m），相机横向偏移必须 < 0.6 m，
+      // 否则会落进货架实体里 —— 旧值 z + 1.15 m 就会穿进货架、画面被托盘糊死。
+      // 纵向：机高 22 m，在 26 m 距离用 fov 50 才勉强框满（2·26·tan25° ≈ 24.2 m）。
+      target = [x, 8.9, z];
+      pos = [x - 26, 12.4, z + 0.45];
+      fov = 50;
     } else if (type === 'arm') {
       // 近景英雄机位：机械臂占画面约一半；仍高于 1.5m 工位围栏、低于屋面桁架
       target = [x, floorY + 2.45, z - 0.7];
@@ -666,12 +787,13 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     pos[1] = Math.max(pos[1], 2.2);
     flyTo(pos, target, fov, duration);
     if (type === 'stacker' || type === 'arm' || type === 'agv') {
-      // 跟随运动中的设备修正落点（仅在飞行过程中），确保镜头落到设备当前所在位置
+      // 飞行中修正落点，落地后继续跟随（见 animate 的 else 分支）
       focusFollow = {
         id: deviceId,
         posDx: pos[0] - x, posDy: pos[1], posDz: pos[2] - z,
         tgtDx: target[0] - x, tgtDy: target[1], tgtDz: target[2] - z,
       };
+      focusLast.set(x, 0, z);
     }
   }
 
@@ -683,6 +805,9 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       applyPreset(intent.id);
     } else if (intent.kind === 'device') {
       focusDevice(intent.id, undefined, intent.focus ?? null);
+    } else if (intent.kind === 'slot') {
+      // 库位货箱：对准点击命中点，沿当前视线退到 7 m（实测该位姿 36/36 无遮挡、不落入货架内部）
+      if (intent.focus) focusNearPoint(intent.focus, { dist: 7, fov: 36, duration: 1.05 });
     } else if (intent.kind === 'floor') {
       const map: Record<string, string> = { '1F': 'agv', '2F': 'picking', '3F': 'inbound', all: 'overview' };
       applyPreset(map[intent.id] ?? 'overview');
@@ -699,6 +824,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       hall.floorGroups[f].visible = show;
       conveyors.floorGroups[f].visible = show;
       props.floorGroups[f].visible = show;
+      aux.floorGroups[f].visible = show;
       equipment.floorGroups[f].visible = show;
     }
     // 3F 东区码垛工段在“全楼”西侧机位与 1F/2F 机位中会被高架库完全遮挡：
@@ -729,7 +855,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       composer.addPass(gtaoPass);
     }
     if (useBloom) {
-      bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.26, 0.62, 0.92);
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), look.bloomStrength, look.bloomRadius, look.bloomThreshold);
       composer.addPass(bloomPass);
     }
     composer.addPass(new OutputPass());
@@ -744,8 +870,32 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   let downPos = { x: 0, y: 0 };
   let downAt = 0;
   let pointerActive = false;
-  // 双击判定：同一设备、两次 pointerup 间隔 ≤360ms 且位移 ≤8px
-  let lastClick = { deviceId: '', kind: null as string | null, point: null as [number, number, number] | null, at: 0, x: 0, y: 0 };
+  interface DevicePick {
+    deviceId: string;
+    alarmId?: string;
+    kind?: string;
+    point?: [number, number, number];
+  }
+  interface SlotPick {
+    /** 货位唯一键：排:列:层:深 */
+    key: string;
+    slot: PalletSlot;
+    /** 射线命中的货箱表面世界坐标（不是箱体中心） */
+    point: [number, number, number];
+  }
+  type ScenePick = { type: 'device'; hit: DevicePick } | { type: 'slot'; hit: SlotPick };
+  // 双击判定：同一目标（设备 id 或货位 key）、两次 pointerup 间隔 ≤360ms 且位移 ≤8px
+  interface LastClick {
+    deviceId: string;
+    slotKey: string;
+    kind: string | null;
+    point: [number, number, number] | null;
+    at: number;
+    x: number;
+    y: number;
+  }
+  const emptyLastClick = (): LastClick => ({ deviceId: '', slotKey: '', kind: null, point: null, at: 0, x: 0, y: 0 });
+  let lastClick: LastClick = emptyLastClick();
 
   function isVisible(obj: THREE.Object3D): boolean {
     let o: THREE.Object3D | null = obj;
@@ -756,38 +906,94 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     return true;
   }
 
-  function hitDevice(list: THREE.Object3D[], clientX: number, clientY: number): { deviceId: string; alarmId?: string; kind?: string; point?: [number, number, number] } | null {
+  function setRay(clientX: number, clientY: number) {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
+  }
+
+  function resolveDeviceHit(hit: THREE.Intersection): DevicePick | null {
+    const o = hit.object;
+    let deviceId: string | undefined;
+    if (o.userData.instanceIds && hit.instanceId != null) {
+      deviceId = (o.userData.instanceIds as string[])[hit.instanceId];
+    } else if (o.userData.instanceDevices && hit.instanceId != null) {
+      deviceId = (o.userData.instanceDevices as string[])[hit.instanceId];
+    } else {
+      let p: THREE.Object3D | null = o;
+      while (p && !deviceId) {
+        deviceId = p.userData?.deviceId as string | undefined;
+        p = p.parent;
+      }
+    }
+    if (!deviceId) return null;
+    const active = useAppStore.getState().alarms.find((a) => a.deviceId === deviceId && (a.status === 'active' || a.status === 'acknowledged'));
+    // 代理盒上带 kind（agv / crane / arm / conveyor），供未登记设备在详情面板回退显示正确类型；
+    // point 为射线命中的世界坐标（输送线聚焦到被点中的那一段用）
+    return {
+      deviceId,
+      alarmId: active?.id,
+      kind: o.userData.kind as string | undefined,
+      point: hit.point ? [hit.point.x, hit.point.y, hit.point.z] : undefined,
+    };
+  }
+
+  function hitDevice(list: THREE.Object3D[], clientX: number, clientY: number): DevicePick | null {
+    setRay(clientX, clientY);
     const targets = list.filter((o) => isVisible(o));
     const hits = raycaster.intersectObjects(targets, true);
     for (const hit of hits) {
+      const dev = resolveDeviceHit(hit);
+      if (dev) return dev;
+    }
+    return null;
+  }
+
+  /** 半透明几何（玻璃罩 / 透明贴片，opacity < 0.5）不参与点击遮挡 */
+  function isTranslucent(o: THREE.Object3D): boolean {
+    const mat = (o as THREE.Mesh).material;
+    if (!mat) return false;
+    const list = Array.isArray(mat) ? mat : [mat];
+    return list.length > 0 && list.every((m) => m.transparent && m.opacity < 0.5);
+  }
+
+  function isRackPart(o: THREE.Object3D): boolean {
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === racks.group) return true;
+    return false;
+  }
+
+  /**
+   * 场景点击拾取：库位货箱 + 设备拾取物 + 货架结构，按距离取最近命中。
+   * - 命中货箱（userData.kind==='slot'）→ slot，instanceId 即 racks.slots 下标
+   * - 命中带设备标记的网格 → device（沿用 hitDevice 的解析规则）
+   * - 先命中货架结构 / 其他几何体 → null：它会挡住后方的设备与库位，不再穿透
+   * 只用于 pointerup 点击（pointermove 悬停仍走 hitDevice，成本要低）。
+   */
+  function pickScene(clientX: number, clientY: number): ScenePick | null {
+    setRay(clientX, clientY);
+    const targets: THREE.Object3D[] = [];
+    for (const o of pickables) if (isVisible(o)) targets.push(o);
+    for (const o of loads.meshes) if (isVisible(o)) targets.push(o);
+    for (const o of racks.group.children) if (isVisible(o) && !isTranslucent(o)) targets.push(o);
+    const hits = raycaster.intersectObjects(targets, true);
+    for (const hit of hits) {
       const o = hit.object;
-      let deviceId: string | undefined;
-      if (o.userData.instanceIds && hit.instanceId != null) {
-        deviceId = (o.userData.instanceIds as string[])[hit.instanceId];
-      } else if (o.userData.instanceDevices && hit.instanceId != null) {
-        deviceId = (o.userData.instanceDevices as string[])[hit.instanceId];
-      } else {
-        let p: THREE.Object3D | null = o;
-        while (p && !deviceId) {
-          deviceId = p.userData?.deviceId as string | undefined;
-          p = p.parent;
-        }
-      }
-      if (deviceId) {
-        const active = useAppStore.getState().alarms.find((a) => a.deviceId === deviceId && (a.status === 'active' || a.status === 'acknowledged'));
-        // 代理盒上带 kind（agv / crane / arm / conveyor），供未登记设备在详情面板回退显示正确类型；
-        // point 为射线命中的世界坐标（输送线聚焦到被点中的那一段用）
+      if (o.userData.kind === 'slot') {
+        const slot = hit.instanceId != null ? racks.slots[hit.instanceId] : undefined;
+        if (!slot) continue;
         return {
-          deviceId,
-          alarmId: active?.id,
-          kind: o.userData.kind as string | undefined,
-          point: hit.point ? [hit.point.x, hit.point.y, hit.point.z] : undefined,
+          type: 'slot',
+          hit: {
+            key: `${slot.row}:${slot.bay}:${slot.level}:${slot.depth}`,
+            slot,
+            point: [hit.point.x, hit.point.y, hit.point.z],
+          },
         };
       }
+      const dev = resolveDeviceHit(hit);
+      if (dev) return { type: 'device', hit: dev };
+      if (isRackPart(o)) return null;
     }
     return null;
   }
@@ -822,26 +1028,40 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     downAt = performance.now();
     pointerActive = true;
     cancelFly();
+    focusFollow = null;
   }
   function onPointerUp(ev: PointerEvent) {
     pointerActive = false;
     const dist = Math.hypot(ev.clientX - downPos.x, ev.clientY - downPos.y);
     if (dist > 5 || performance.now() - downAt > 520) return;
     if (ev.button !== 0) return;
-    const hit = hitDevice(pickables, ev.clientX, ev.clientY);
+    const pick = pickScene(ev.clientX, ev.clientY);
     const st = useAppStore.getState();
     const now = performance.now();
     const inDoubleWindow = now - lastClick.at <= 360 && Math.hypot(ev.clientX - lastClick.x, ev.clientY - lastClick.y) <= 8;
-    if (hit) {
+    if (pick?.type === 'slot') {
+      const { key, point } = pick.hit;
+      if (lastClick.slotKey === key && inDoubleWindow) {
+        lastClick = emptyLastClick();
+        // 双击库位：只发库位聚焦指令。不调用 selectDevice —— 不选设备、不自动展开右栏（避免画布重排导致双击错位）、不切楼层过滤
+        st.focusSlot(key, point);
+      } else {
+        lastClick = { deviceId: '', slotKey: key, kind: null, point, at: now, x: ev.clientX, y: ev.clientY };
+      }
+      selectionPoint = null;
+      return;
+    }
+    if (pick?.type === 'device') {
+      const hit = pick.hit;
       // 输送线：聚焦/选中环都落在被点中的那一段（hit.point），而不是逻辑设备的固定锚点
       const pt = hit.kind === 'conveyor' && hit.point ? hit.point : null;
       const isDouble = lastClick.deviceId === hit.deviceId && inDoubleWindow;
       if (isDouble) {
-        lastClick = { deviceId: '', kind: null, point: null, at: 0, x: 0, y: 0 };
+        lastClick = emptyLastClick();
         // 双击模型：选中并拉近镜头聚焦放大（复用设备聚焦机位 + 运动跟随）
         st.selectDevice(hit.deviceId, { alarmId: hit.alarmId ?? null, fromScene: false, kind: hit.kind ?? null, focus: pt });
       } else {
-        lastClick = { deviceId: hit.deviceId, kind: hit.kind ?? null, point: pt, at: now, x: ev.clientX, y: ev.clientY };
+        lastClick = { deviceId: hit.deviceId, slotKey: '', kind: hit.kind ?? null, point: pt, at: now, x: ev.clientX, y: ev.clientY };
         st.selectDevice(hit.deviceId, { alarmId: hit.alarmId ?? null, fromScene: true, kind: hit.kind ?? null });
       }
       if (pt) {
@@ -850,20 +1070,30 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       } else {
         selectionPoint = null;
       }
+      return;
+    }
+    // 未命中可交互对象（空白处 / 被货架结构挡住 / 非设备拾取物）
+    if (lastClick.slotKey && inDoubleWindow) {
+      // 第二击落空（例如在两格货位之间的立柱上松开）：仍按首击的库位做双击聚焦
+      const key = lastClick.slotKey;
+      const focus = lastClick.point;
+      lastClick = emptyLastClick();
+      if (focus) st.focusSlot(key, focus);
     } else if (lastClick.deviceId && inDoubleWindow) {
       // 第二击落空（移动中的模型刚好移开几厘米）：仍按首击命中的同一设备做双击聚焦，避免“双击没反应”
       const id = lastClick.deviceId;
       const kind = lastClick.kind;
       const focus = lastClick.point;
-      lastClick = { deviceId: '', kind: null, point: null, at: 0, x: 0, y: 0 };
+      lastClick = emptyLastClick();
       st.selectDevice(id, { fromScene: false, kind, focus });
     } else {
-      lastClick = { deviceId: '', kind: null, point: null, at: 0, x: 0, y: 0 };
+      lastClick = emptyLastClick();
       st.clearSelection();
     }
   }
   function onWheel() {
     cancelFly();
+    focusFollow = null;
   }
 
   renderer.domElement.addEventListener('pointermove', onPointerMove);
@@ -885,6 +1115,8 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     if (state.selectedDeviceId !== prev.selectedDeviceId) {
       selectedDeviceId = state.selectedDeviceId;
       if (selectionPoint && selectionPoint.id !== selectedDeviceId) selectionPoint = null;
+      // 取消选中或换了一台设备：立即停止跟随（新的设备聚焦会重新设置 focusFollow）
+      if (!state.selectedDeviceId || state.selectedDeviceId !== focusFollow?.id) focusFollow = null;
       if (state.selectedDeviceId && state.cameraIntent === prev.cameraIntent) {
         // 从 3D 点击选择：不移动镜头
       }
@@ -1074,7 +1306,11 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       camera.updateProjectionMatrix();
       if (t01 >= 1) {
         flying = false;
-        focusFollow = null;
+        if (focusFollow) {
+          const anchorNow = resolveAnchor(focusFollow.id);
+          if (anchorNow) focusLast.set(anchorNow.pos[0], 0, anchorNow.pos[2]);
+          else focusFollow = null;
+        }
         dprHoldWindows = 2;
         shadowFrames = 999; // 落地立即补一帧阴影，避免飞行期间暂停阴影造成滞后
         controls.enabled = true;
@@ -1082,11 +1318,31 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
         controls.update();
       }
     } else {
+      // 落地后的运动跟随：按设备锚点位移同步平移相机与注视点（不改变用户拉好的距离/角度）。
+      // 只在选中设备与跟随目标一致时生效；拖拽/滚轮/切机位/取消选中都会清掉 focusFollow。
+      if (focusFollow) {
+        const sel = useAppStore.getState().selectedDeviceId;
+        const anchorNow = sel === focusFollow.id ? resolveAnchor(focusFollow.id) : null;
+        if (!anchorNow) {
+          focusFollow = null;
+        } else {
+          const dx = anchorNow.pos[0] - focusLast.x;
+          const dz = anchorNow.pos[2] - focusLast.z;
+          if (dx !== 0 || dz !== 0) {
+            camera.position.x += dx;
+            camera.position.z += dz;
+            controls.target.x += dx;
+            controls.target.z += dz;
+            focusLast.set(anchorNow.pos[0], 0, anchorNow.pos[2]);
+          }
+        }
+      }
       controls.update();
     }
 
     hall.update(t, dt);
     props.update(t, dt);
+    aux.update(t, dt);
     conveyors.update(t, dt, true);
     equipment.update(t, dt, latestTelemetry, camera.position);
     updateAlarmFx(dt);
@@ -1188,6 +1444,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   const debugApi = {
     setCamera(pos: [number, number, number], target: [number, number, number], fov = 36) {
       flying = false;
+      focusFollow = null;
       controls.enabled = true;
       camera.position.set(...pos);
       controls.target.set(...target);
@@ -1213,6 +1470,18 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     },
     setFog(v: number) {
       (scene.fog as THREE.FogExp2).density = v;
+    },
+    /** 当前观感预设（?look=day|dusk）；验收脚本用 */
+    getLook() {
+      return {
+        id: lookId,
+        void: look.void,
+        fog: { color: `#${(scene.fog as THREE.FogExp2).color.getHexString()}`, density: (scene.fog as THREE.FogExp2).density },
+        exposure: renderer.toneMappingExposure,
+        background: scene.background instanceof THREE.Color ? `#${scene.background.getHexString()}` : 'texture',
+        environmentIntensity: scene.environmentIntensity,
+        skyTexture: !!skyTexture,
+      };
     },
     getCamera() {
       return { position: camera.position.toArray(), target: controls.target.toArray(), fov: camera.fov };
@@ -1276,7 +1545,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       v.coreMat.dispose();
     }
     envTex?.dispose();
-    skyTexture.dispose();
+    skyTexture?.dispose();
     if ((window as unknown as { __twinDebug?: typeof debugApi }).__twinDebug === debugApi) {
       delete (window as unknown as { __twinDebug?: typeof debugApi }).__twinDebug;
     }

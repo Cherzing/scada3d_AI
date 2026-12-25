@@ -1,38 +1,90 @@
 {
-  "generatedAt": "2026-12-24T02:05:48.012Z",
+  "generatedAt": "2026-12-25T01:20:11.206Z",
   "dwg": "D:\\Work\\Program\\01_git_project\\tutorial\\AGV\\重庆恒安编号图纸.dwg",
   "dwgVersion": "AC1032 (AutoCAD 2018)",
-  "dwgObjectsParsed": 2051985,
-  "entitiesParsed": {
-    "LINE": 1463633,
-    "ARC": 186306,
-    "SPLINE": 124507,
-    "CIRCLE": 58845,
-    "LWPOLYLINE": 46451,
-    "ELLIPSE": 30340,
-    "INSERT": 29688,
-    "POINT": 13554,
-    "MTEXT": 7252,
-    "TEXT": 4563
+  "extractor": "scripts/extract-dwg-truth.mjs (LibreDWG 0.15 → DXF → block graph)",
+  "perFloor": {
+    "1F": {
+      "shellBlock": "1f",
+      "equipBlock": "A$C13AE4415",
+      "walls": 1449,
+      "columns": 604,
+      "footprintM2": 24149,
+      "rackRows": 48,
+      "rackAisles": 12,
+      "rackBays": 2374,
+      "cranes": 8,
+      "unitsByLayer": {
+        "0": 23,
+        "0立库设备": 26,
+        "0用电用气": 4,
+        "TUSK--托盘": 63,
+        "TUSK--区域规划": 56,
+        "TUSK--设备": 18,
+        "04_Murata_cv": 48,
+        "TUSK--AGV路线计算": 14,
+        "AM_7": 8
+      },
+      "registration": {
+        "dx": 144668.9,
+        "dy": -11383.8
+      }
+    },
+    "2F": {
+      "shellBlock": "2F",
+      "equipBlock": "A$C5D1E604B",
+      "walls": 1159,
+      "columns": 428,
+      "footprintM2": 25509,
+      "rackRows": 48,
+      "rackAisles": 12,
+      "rackBays": 2353,
+      "cranes": 8,
+      "unitsByLayer": {
+        "0": 17,
+        "0立库设备": 11,
+        "0用电用气": 1,
+        "TUSK--托盘": 114,
+        "TUSK--区域规划": 41,
+        "TUSK--AGV路线": 4,
+        "AM_9N": 5,
+        "TUSK--AGV路线计算": 7,
+        "04_Murata_cv": 3
+      },
+      "registration": {
+        "dx": 144668.9,
+        "dy": -11383.8
+      }
+    },
+    "3F": {
+      "shellBlock": "3F",
+      "equipBlock": "A$C33A00683",
+      "walls": 843,
+      "columns": 312,
+      "footprintM2": 25711,
+      "rackRows": 48,
+      "rackAisles": 12,
+      "rackBays": 2375,
+      "cranes": 8,
+      "unitsByLayer": {
+        "0": 13,
+        "0立库设备": 22,
+        "虚线层": 1,
+        "0用电用气": 1,
+        "TUSK--托盘": 9,
+        "TUSK--AGV路线": 15,
+        "TUSK--设备": 6,
+        "TUSK--区域规划": 4,
+        "TUSK--AGV路线计算": 9,
+        "04_Murata_cv": 63,
+        "AM_9N": 2
+      },
+      "registration": {
+        "dx": 144668.9,
+        "dy": -11383.8
+      }
+    }
   },
-  "warehouseLayers": {
-    "0立库设备": 2144,
-    "TUSK--设备": 10590,
-    "TUSK--AGV路线": 706,
-    "TUSK--托盘": 450,
-    "TUSK--区域规划": 118,
-    "原点侧设备": 16,
-    "库设备": 13,
-    "ROBO-设备": 2
-  },
-  "extractedLabels": [
-    "成品出库口",
-    "空托盘入库口",
-    "拣货区域",
-    "空托盘跺",
-    "实托盘",
-    "上层1分3"
-  ],
   "layoutStats": {
     "aisles": 12,
     "rackRows": 48,
@@ -43,31 +95,61 @@
     "cranes": 12,
     "singleMast": 8,
     "dualMast": 4,
-    "conveyors": 740,
+    "conveyors": 114,
     "conveyorsByFloor": {
-      "1F": 282,
-      "2F": 273,
-      "3F": 185
+      "1F": 48,
+      "2F": 3,
+      "3F": 63
     },
-    "agvs": 146,
+    "agvs": 77,
     "agvsByFloor": {
       "1F": 56,
-      "2F": 33,
-      "3F": 57
+      "2F": 0,
+      "3F": 21
     },
-    "arms": 8,
-    "lifts": 2,
     "wrappers": 3,
-    "fences": 81,
-    "controlCases": 12,
+    "aux": 199,
+    "auxByFloor": {
+      "1F": 154,
+      "2F": 13,
+      "3F": 32
+    },
+    "auxByKind": {
+      "station": 19,
+      "chain": 7,
+      "palletLine": 9,
+      "shaper": 2,
+      "transfer": 10,
+      "roller": 3,
+      "camera": 18,
+      "palletStack": 54,
+      "fixture": 10,
+      "guard": 10,
+      "charger": 22,
+      "placeholder": 31,
+      "forklift": 4
+    },
+    "routeSegments": 414,
+    "fireWalls": 2,
+    "groundRects": 2,
+    "columns": {
+      "1F": 604,
+      "2F": 428,
+      "3F": 312
+    },
+    "footprintAreaM2": {
+      "1F": 24149,
+      "2F": 25509,
+      "3F": 25711
+    },
     "bounds": {
       "x": [
-        -38.35,
-        218
+        -58.922,
+        137.7
       ],
       "z": [
-        -98,
-        78
+        -73.234,
+        120.766
       ]
     }
   }

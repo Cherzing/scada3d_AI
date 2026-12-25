@@ -1,0 +1,12 @@
+{
+  "outDir": ".tmp/cam",
+  "shots": [
+    { "name": "ov-a", "position": [220, 150, 230], "target": [40, 8, 24], "fov": 42, "floor": "all", "ui": false },
+    { "name": "ov-b", "position": [-120, 170, 240], "target": [40, 8, 24], "fov": 42, "floor": "all", "ui": false },
+    { "name": "ov-c", "position": [40, 260, 250], "target": [40, 8, 24], "fov": 40, "floor": "all", "ui": false },
+    { "name": "top-a", "position": [40, 330, 24.5], "target": [40, 0, 24], "fov": 40, "floor": "all", "ui": false },
+    { "name": "top-1f", "position": [40, 330, 24.5], "target": [40, 0, 24], "fov": 40, "floor": "1F", "ui": false },
+    { "name": "top-2f", "position": [40, 330, 24.5], "target": [40, 0, 24], "fov": 40, "floor": "2F", "ui": false },
+    { "name": "top-3f", "position": [40, 330, 24.5], "target": [40, 0, 24], "fov": 40, "floor": "3F", "ui": false }
+  ]
+}

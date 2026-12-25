@@ -43,19 +43,24 @@ BODY_HW = BODY_W / 2
 BUMPER_L = 1.28355
 TOP = 0.1785
 DECK_TOP = 0.1700
-DECK_Z0 = 0.1250          # deck is 45 mm thick (DWG elevation)
+DECK_Z0 = 0.1370          # deck plate is 33 mm thick; below it the cobalt shell
 
-# comb deck footprint (from the DWG plan, metre coordinates about the centre)
-TIP_X = 0.5420          # fork tip plane  (outer tines)
-REAR_X = -0.6227        # rear plate face
-REAR_PLATE_L = 0.3091
-REAR_PLATE_W = 0.632
-OUTER_TINE_W = 0.222
-CENTRE_TINE_W = 0.255
-OUTER_TINE_Y = 0.4079   # centre of each outer tine
-SLOT_W = 0.1855
-CENTRE_TINE_TIP = 0.3193
-SLOT_END_X = -0.3225
+# Comb deck, straight off the DWG plan (metres, body centre = 0, fork tips +X):
+#   deck         x -0.622..+0.612, y +-0.5345
+#   outer tines  y 0.3125..0.5345  and  -0.5345..-0.3125   (222 wide, full length)
+#   centre tine  y -0.1275..+0.1275                        (255 wide, full length)
+#   slots        y 0.1275..0.3125   and mirrored           (185 wide, open at tips)
+#   rear plate   x -0.622..-0.3195                         (solid, full width,
+#                                                          326 wide block in the middle)
+TIP_X = 0.6120
+REAR_X = -0.6225
+REAR_PLATE_L = 0.3030
+OUTER_TINE_W = 0.2220
+CENTRE_TINE_W = 0.2550
+OUTER_TINE_Y = 0.4235
+SLOT_W = 0.1850
+SLOT_END_X = -0.3195
+DECK_EDGE_Y = 0.5345
 
 # body shell (8 sections)
 SECTIONS = [
@@ -97,6 +102,7 @@ def build_e10tc():
     _front_details(body, beacon_mb)
     _rear_details(body)
     _cams(body)
+    _deck_hatch(body)
     body.to_builder(body_mb)
     _decals(body_mb)
     _finish("agv_e10tc", root, body_mb, beacon_mb, (BUMPER_L, BODY_W, TOP))
@@ -126,38 +132,48 @@ def _comb_deck(body: G.Solid):
 
 
 def _comb_outline():
-    """CCW outline of the comb deck: rear plate + two slots opening to +X."""
-    top = BODY_HW * 0.979          # 0.5234 -> deck is inset 11 mm from the body
-    y_out = OUTER_TINE_Y + OUTER_TINE_W / 2
-    y_in = OUTER_TINE_Y - OUTER_TINE_W / 2
-    yc = CENTRE_TINE_W / 2
+    """CCW outline of the comb deck: full-width rear plate, three tines, two
+    slots that open through the fork tips.
+
+    Traversal starts on the top flank at the rear and runs clockwise in the
+    (x, y) sense that keeps the polygon counter-clockwise: along the top tine
+    to the tip, back down the first slot, around the centre tine, down the
+    second slot, out along the bottom tine, then around the rear plate.
+    """
+    y_top = DECK_EDGE_Y
+    y_slot = 0.3125          # slot outer wall
+    y_ct = CENTRE_TINE_W / 2  # 0.1275
+    r_tip, r_rear, r_slot, r_ct = 0.020, 0.060, 0.012, 0.008
+    yc_slot = (y_slot + y_ct) / 2
     xs = SLOT_END_X
-    r_tip = 0.018
-    r_rear = 0.070
     pts = []
-    # start at the rear-top corner, run forward along the top outer tine
-    pts += G.arc_pts(REAR_X + r_rear, y_out - r_rear, r_rear, PI / 2, 0.0, 6)[::-1]
-    pts += [(TIP_X - r_tip, y_out)]
-    pts += G.arc_pts(TIP_X - r_tip, y_out - r_tip, r_tip, PI / 2, 0.0, 5)
-    # top slot: rearwards along the slot wall, round the end, forwards again
-    pts += [(TIP_X, y_in + 0.001)]
-    pts += [(xs, y_in + 0.001)]
-    pts += G.arc_pts(xs, y_in - (SLOT_W - OUTER_TINE_W) / 2, 0.001, PI / 2, 1.5 * PI, 4)
-    pts += [(xs, yc + 0.001)]
-    # centre tine tip (shorter than the outer tines)
-    pts += [(CENTRE_TINE_TIP - 0.006, yc + 0.001)]
-    pts += G.arc_pts(CENTRE_TINE_TIP - 0.006, yc - 0.006, 0.006, PI / 2, 0.0, 3)
-    pts += [(CENTRE_TINE_TIP, -yc + 0.006)]
-    pts += G.arc_pts(CENTRE_TINE_TIP - 0.006, -yc + 0.006, 0.006, 0.0, -PI / 2, 3)
-    pts += [(xs, -yc - 0.001)]
-    pts += G.arc_pts(xs, -y_in + (SLOT_W - OUTER_TINE_W) / 2, 0.001, PI / 2, -PI / 2, 4)
-    pts += [(TIP_X, -y_in - 0.001)]
-    # bottom outer tine
-    pts += [(TIP_X, -y_out + r_tip)]
-    pts += G.arc_pts(TIP_X - r_tip, -y_out + r_tip, r_tip, 0.0, -PI / 2, 5)
-    pts += [(REAR_X + r_rear, -y_out)]
-    pts += G.arc_pts(REAR_X + r_rear, -y_out + r_rear, r_rear, -PI / 2, -PI, 6)
-    pts += [(REAR_X, y_out - r_rear)]
+    # --- top flank and top outer tine -------------------------------------
+    pts += [(REAR_X + r_rear, y_top)]
+    pts += G.arc_pts(REAR_X + r_rear, y_top - r_rear, r_rear, PI / 2, 0.0, 5)
+    pts += [(TIP_X - r_tip, y_top)]
+    pts += G.arc_pts(TIP_X - r_tip, y_top - r_tip, r_tip, PI / 2, 0.0, 5)
+    # --- first slot, walked rearwards along its outer wall ----------------
+    pts += [(TIP_X, y_slot)]
+    pts += [(xs, y_slot)]
+    # closed end: semicircle bulging towards +X (angle +90 -> -90 through 0)
+    pts += G.arc_pts(xs, yc_slot, r_slot, PI / 2, -PI / 2, 9)
+    pts += [(xs, y_ct)]
+    # --- centre tine (full length, square tip) ----------------------------
+    pts += [(TIP_X - r_ct, y_ct)]
+    pts += G.arc_pts(TIP_X - r_ct, y_ct - r_ct, r_ct, PI / 2, 0.0, 3)
+    pts += [(TIP_X, -y_ct + r_ct)]
+    pts += G.arc_pts(TIP_X - r_ct, -y_ct + r_ct, r_ct, 0.0, -PI / 2, 3)
+    # --- second slot, mirror of the first --------------------------------
+    pts += [(xs, -y_ct)]
+    pts += G.arc_pts(xs, -yc_slot, r_slot, -PI / 2, PI / 2, 9)
+    pts += [(xs, -y_slot)]
+    pts += [(TIP_X, -y_slot)]
+    # --- bottom outer tine and rear plate --------------------------------
+    pts += [(TIP_X, -y_top + r_tip)]
+    pts += G.arc_pts(TIP_X - r_tip, -y_top + r_tip, r_tip, 0.0, -PI / 2, 5)
+    pts += [(REAR_X + r_rear, -y_top)]
+    pts += G.arc_pts(REAR_X + r_rear, -y_top + r_rear, r_rear, -PI / 2, -PI, 5)
+    pts += [(REAR_X, y_top - r_rear)]
     return _clean(pts)
 
 
@@ -183,22 +199,29 @@ def _underbody(body: G.Solid):
 
 
 def _corner_lamps(body: G.Solid, leds: L.MeshBuilder):
-    """Green wrap-around light pipes in the four body corners."""
+    """Green wrap-around light pipes following the real shell plan at mid-height."""
     glow_solid = G.Solid("glow")
     hl, hw = 0.625, 0.5345
-    r = 0.105
+    prof = _profile()
+    ring = [(x * hl, y * hw) for x, y in prof]
+    # corner spans: outline vertices where both coordinates are in the corner zone
     for sx in (-1, 1):
         for sy in (-1, 1):
-            cx = sx * (hl - r)
-            cy = sy * (hw - r)
-            a0, a1 = {(-1, -1): (PI, 1.5 * PI), (-1, 1): (PI / 2, PI),
-                      (1, -1): (1.5 * PI, 2 * PI), (1, 1): (0.0, PI / 2)}[(sx, sy)]
-            pts = G.arc_pts(cx, cy, r, a0, a1, 9)
-            G.tube(body, [(x, y, 0.0700) for x, y in pts], 0.0075, "AGVGraphite",
-                   sides=7, smooth=True)
-            glow = [(x + (x - cx) * 0.008, y + (y - cy) * 0.008, 0.0712)
-                    for x, y in pts]
-            G.tube(glow_solid, glow, 0.0044, "AGVLedGreen", sides=7, smooth=True)
+            mid = math.degrees(math.atan2(hw, hl)) * 1 if sx * sy > 0 else 90.0 - math.degrees(math.atan2(hw, hl))
+            sel = []
+            for x, y in ring:
+                ang = math.degrees(math.atan2(y * sy, x * sx))
+                if abs(ang - mid) <= 19.0:
+                    sel.append((x * sx, y * sy, 0.0700))
+            sel.sort(key=lambda p: math.atan2(p[1] * sy, p[0] * sx))
+            pts = sel
+            if len(pts) < 2:
+                continue
+            G.tube(body, [(p[0] * 1.001, p[1] * 1.001, 0.0700) for p in pts],
+                   0.0076, "AGVGraphite", sides=7, smooth=True, samples=3)
+            glow = [(p[0] * 1.0135, p[1] * 1.0135, 0.0700) for p in pts]
+            G.tube(glow_solid, glow, 0.0042, "AGVLedGreen", sides=7, smooth=True,
+                   samples=3)
     glow_solid.to_builder(leds)
 
 
@@ -222,7 +245,7 @@ def _flank_details(body: G.Solid):
             G.surface_patch(body, -0.548, -0.494, 0.0620 + k * 0.0090,
                             0.0660 + k * 0.0090, "AGVPocket", _hw, side=side,
                             offset=0.0002, nu=4, nv=1)
-        # side brand band (dark blue recess)
+        # side brand band recess (decal goes on top of it)
         G.surface_patch(body, -0.455, -0.250, 0.0740, 0.0980, "AGVBlueDeep", _hw,
                         side=side, offset=0.0002, nu=10, nv=4)
         # front corner repeater
@@ -232,29 +255,50 @@ def _flank_details(body: G.Solid):
                 "AGVLedGreen", bevel=0.0012)
 
 
+def _deck_hatch(body: G.Solid):
+    """Recessed controller hatch in the rear deck plate (from the DWG plan)."""
+    # The DWG plan shows a large rectangular hatch (≈310 x 640 mm) on the rear
+    # deck, only 4 mm proud of the plate, with a sunken graphite lid.
+    cx = REAR_X + REAR_PLATE_L / 2 + 0.015
+    G.box(body, (cx, 0.0, DECK_TOP + 0.0010), (0.300, 0.620, 0.0060),
+          "AGVBlueDeep", bevel=0.005, segs=2)
+    G.box(body, (cx, 0.0, DECK_TOP + 0.0028), (0.268, 0.586, 0.0030),
+          "AGVGraphite", bevel=0.0022)
+    for xx in (cx - 0.115, cx + 0.115):
+        for yy in (-0.262, 0.262):
+            G.screw_z(body, xx, yy, DECK_TOP + 0.0044, r=0.0058, h=0.0024,
+                      mat="AGVRim")
+    # connector plate + QR sticker near the right rear
+    G.box(body, (REAR_X + 0.070, -0.420, DECK_TOP + 0.0012),
+          (0.108, 0.078, 0.0024), "AGVAluminum", bevel=0.0018)
+    G.box(body, (REAR_X + 0.070, -0.420, DECK_TOP + 0.0026),
+          (0.092, 0.062, 0.0010), "AGVGlass", bevel=0.0006)
+
+
 def _slot_floors(body: G.Solid):
     """Brushed aluminium load floor + guide rails + stop blocks in each slot."""
+    zf = DECK_Z0 - 0.0030
     for sy in (-1, 1):
-        y = sy * (OUTER_TINE_Y - OUTER_TINE_W / 2 - SLOT_W / 2)
-        G.box(body, (0.120, y, 0.1075), (0.860, SLOT_W - 0.016, 0.0070),
+        y = sy * ((0.3125 + CENTRE_TINE_W / 2) / 2)
+        G.box(body, (0.150, y, zf), (0.880, SLOT_W - 0.010, 0.0070),
               "AGVAluminum", bevel=0.0025, segs=2)
-        G.box(body, (0.120, y, 0.1118), (0.760, 0.030, 0.0028), "AGVRim",
+        G.box(body, (0.150, y, zf + 0.0040), (0.800, 0.030, 0.0028), "AGVRim",
               bevel=0.0012)
         for k in range(5):
-            G.screw_z(body, -0.220 + k * 0.150, y, 0.1135, r=0.0050, h=0.0020,
+            G.screw_z(body, -0.200 + k * 0.170, y, zf + 0.0056, r=0.0050, h=0.0020,
                       mat="AGVAluminum")
         # stop block near the tip, kept inside the slot
-        G.box(body, (0.492, y, 0.1160), (0.044, SLOT_W - 0.026, 0.0130),
+        G.box(body, (0.552, y, zf + 0.0090), (0.044, SLOT_W - 0.020, 0.0160),
               "AGVAluminum", bevel=0.0035)
-        G.box(body, (-0.290, y, 0.1160), (0.030, SLOT_W - 0.026, 0.0120),
+        G.box(body, (-0.292, y, zf + 0.0085), (0.030, SLOT_W - 0.020, 0.0150),
               "AGVAluminum", bevel=0.0030)
 
 
 def _cams(body: G.Solid):
     """Roller cams on both sides of each outer tine (DWG note)."""
     for sy in (-1, 1):
-        for sx in (-0.470, 0.470):
-            y = sy * (OUTER_TINE_Y + OUTER_TINE_W / 2 - 0.004)
+        for sx in (-0.470, 0.540):
+            y = sy * (DECK_EDGE_Y - 0.004)
             G.cylinder(body, (sx, y, 0.1360), 0.0165, 0.0130, "AGVGraphite",
                        axis="Y", segs=20, bevel=0.0016)
             G.cylinder(body, (sx, y + sy * 0.0075, 0.1360), 0.0105, 0.0075,
@@ -271,40 +315,31 @@ def _front_details(body: G.Solid, leds: L.MeshBuilder):
     """
     for sy in (-1, 1):
         y = sy * OUTER_TINE_Y
-        # blue end cap wrapping the tine tip (matches AGV1_E10TC.webp)
-        G.box(body, (TIP_X - 0.0135, y, 0.1445), (0.0270, OUTER_TINE_W - 0.006,
-                                                  0.0510), "AGVBlue",
+        # Cobalt end cap wrapping the tine tip: side cheeks + a green bar face
+        G.box(body, (TIP_X - 0.0140, y, 0.1470), (0.0280, OUTER_TINE_W - 0.004,
+                                                  0.0460), "AGVBlue",
               bevel=0.006, segs=3)
-        G.box(body, (TIP_X - 0.0125, y, 0.1470), (0.0250, OUTER_TINE_W - 0.052,
-                                                  0.0290), "AGVBlueDeep",
-              bevel=0.004, segs=2)
-        # green light bar in a recess across the cap
-        G.box(body, (TIP_X + 0.0010, y, 0.1500), (0.0026, 0.156, 0.0135),
-              "AGVPocket", bevel=0.0016)
-        _led_bar(leds, (TIP_X + 0.0026, y, 0.1500), 0.140, 0.0092)
-        # black corner boot + rubber bumper below
-        G.box(body, (TIP_X - 0.0175, y, 0.1180), (0.0350, OUTER_TINE_W - 0.004,
-                                                  0.0150), "AGVGraphite",
+        # green light bar across the cap face, in a shallow black recess
+        G.box(body, (TIP_X + 0.0006, y, 0.1480), (0.0016, 0.168, 0.0150),
+              "AGVPocket", bevel=0.0012)
+        _led_bar(leds, (TIP_X + 0.0016, y, 0.1480), 0.150, 0.0104)
+        # black corner boot + rubber bumper below the cap
+        G.box(body, (TIP_X - 0.0200, y, 0.1170), (0.0400, OUTER_TINE_W - 0.004,
+                                                  0.0170), "AGVGraphite",
               bevel=0.005, segs=2)
-        G.box(body, (TIP_X - 0.0145, y, 0.1105), (0.0320, OUTER_TINE_W - 0.010,
-                                                  0.0090), "AGVRubber",
+        G.box(body, (TIP_X - 0.0165, y, 0.1085), (0.0330, OUTER_TINE_W - 0.010,
+                                                  0.0100), "AGVRubber",
               bevel=0.0035, segs=2)
-        # amber warning triangle low on the corner boot
-        G.box(body, (TIP_X - 0.0345, y - sy * 0.075, 0.1180), (0.0012, 0.019,
-                                                               0.017), "AGVWarn",
-              bevel=0.0008)
-        # e-stop on the tip cap
-        _estop(body, (TIP_X + 0.0005, sy * (OUTER_TINE_Y + 0.062), 0.1330),
+        # e-stop on the tip cap's outer corner
+        _estop(body, (TIP_X + 0.0010, sy * (OUTER_TINE_Y + 0.050), 0.1330),
                (1, 0, 0))
-    # centre tine cap: graphite wedge with the TUSK wordmark
-    G.box(body, (CENTRE_TINE_TIP - 0.0180, 0.0, 0.1425), (0.0360, CENTRE_TINE_W - 0.010,
-                                                          0.0440), "AGVGraphite",
-          bevel=0.007, segs=3)
-    G.box(body, (CENTRE_TINE_TIP + 0.0008, 0.0, 0.1450), (0.0020, 0.130, 0.0240),
+    # centre tine cap: the deck plate itself reaches the tip, so only a small
+    # graphite wear shoe and the TUSK wordmark are added
+    G.box(body, (TIP_X - 0.0160, 0.0, 0.1320), (0.0320, CENTRE_TINE_W - 0.012,
+                                                0.0150), "AGVGraphite",
+          bevel=0.005, segs=2)
+    G.box(body, (TIP_X + 0.0006, 0.0, 0.1480), (0.0018, 0.120, 0.0210),
           "AGVTusk", bevel=0.0010)
-    # sensor window on the centre cap top
-    G.box(body, (CENTRE_TINE_TIP - 0.0180, 0.0, 0.1650), (0.0230, 0.070, 0.0030),
-          "AGVGlass", bevel=0.0012)
 
 
 def _led_bar(leds: L.MeshBuilder, origin, w, h):
