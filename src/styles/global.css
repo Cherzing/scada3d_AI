@@ -4256,3 +4256,174 @@ code {
     animation: none !important;
   }
 }
+
+/* ---------------------------------- 右栏 · 库位详情（WCS） ---------------------------------- */
+
+.location-panel .device-hero__icon {
+  background: linear-gradient(160deg, rgb(var(--cyan-rgb) / 0.22), rgb(var(--cyan-rgb) / 0.05));
+  border-color: rgb(var(--cyan-rgb) / 0.28);
+  color: var(--cyan);
+}
+.loc-coord {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgb(var(--elev-rgb) / 0.03);
+  border: 1px solid rgb(var(--elev-rgb) / 0.06);
+}
+.loc-coord__label {
+  font-size: 11px;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.loc-coord code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  word-break: normal;
+  flex: 1;
+  min-width: 0;
+}
+.loc-pallet {
+  margin-bottom: 8px;
+  padding: 9px 10px 8px;
+  border-radius: 10px;
+  background: rgb(var(--elev-rgb) / 0.03);
+  border: 1px solid rgb(var(--elev-rgb) / 0.07);
+}
+.loc-pallet__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.loc-pallet__head b {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.loc-pallet__idx {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  flex: none;
+}
+.loc-chip {
+  margin-left: auto;
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.loc-chip.is-product {
+  color: var(--cyan);
+  background: rgb(var(--cyan-rgb) / 0.1);
+  border: 1px solid rgb(var(--cyan-rgb) / 0.2);
+}
+.loc-chip.is-empty {
+  color: var(--ink-3);
+  background: rgb(var(--elev-rgb) / 0.05);
+  border: 1px solid rgb(var(--elev-rgb) / 0.1);
+}
+.loc-pallet__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.loc-pallet__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.loc-pallet__leid {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.75;
+}
+.loc-pallet__empty {
+  margin-top: 7px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.loc-materials {
+  width: 100%;
+  margin-top: 7px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.loc-materials th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 10px;
+  color: var(--ink-3);
+  padding: 3px 4px;
+  border-bottom: 1px solid rgb(var(--elev-rgb) / 0.08);
+  white-space: nowrap;
+}
+.loc-materials td {
+  padding: 5px 4px;
+  vertical-align: top;
+  color: var(--ink-2);
+  border-bottom: 1px dashed rgb(var(--elev-rgb) / 0.06);
+  word-break: break-word;
+}
+.loc-materials tr:last-child td { border-bottom: none; }
+.loc-materials td b {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+.loc-materials td small {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+}
+.loc-materials .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.loc-raw {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 10px;
+  font-size: 11px;
+}
+.loc-raw > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgb(var(--elev-rgb) / 0.06);
+}
+.loc-raw span { color: var(--ink-3); font-family: var(--font-mono); font-size: 10px; }
+.loc-raw b { color: var(--ink-2); font-weight: 500; font-family: var(--font-mono); font-size: 11px; word-break: break-all; text-align: right; }
+.loc-error {
+  margin-top: 12px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgb(var(--red-rgb) / 0.07);
+  border: 1px solid rgb(var(--red-rgb) / 0.2);
+  font-size: 12px;
+}
+.loc-error b { display: block; color: var(--red); font-size: 12px; margin-bottom: 3px; }
+.loc-error p { margin: 0 0 5px; color: var(--ink-2); word-break: break-word; line-height: 1.5; }
+.loc-error__hint { font-size: 11px; color: var(--ink-3); line-height: 1.5; margin-bottom: 7px; }

@@ -70,6 +70,13 @@
 | POST | `/api/admin/reload` | 配置热重载 |
 | POST | `/api/demo/scenario` | 演练动作（见 §4） |
 | GET | `/api/audit` | 审计日志（`limit` 默认 50，最大 500） |
+| GET | `/api/locations/detail?gang&rowNo&xPos&yPos&depth` | **WCS 库位详情（按坐标）**：状态、托盘、物料 |
+| GET | `/api/locations/slot?rackId&bay&level` | **WCS 库位详情（按三维货位）**：`rackId=R-R04-2`、`bay 0..97`、`level 0..8` |
+| GET | `/api/locations/:locId` | **WCS 库位详情（按 locId 主键）** |
+| GET | `/api/pallets/conveyor` | **WCS 输送线上托盘**（当前位置 → 下一位置） |
+| GET | `/api/pallets/:palletId/info` | **WCS 托盘业务信息**（托盘码 / 目标位 / 订单 / 任务） |
+| GET | `/api/pallets/:palletId/location` | **WCS 托盘所在库位信息**（库位编码 / 事务状态 / 任务） |
+| GET | `/api/visu/status` | WCS 数据接入状态（轮询统计 / 货位快照 / 详情缓存） |
 | GET | `/api/stream` | SSE 兜底推送 |
 | WS | `/ws`（可配 `push.wsPath`） | WebSocket 主推送通道 |
 | GET | `/`、`/index.html`、`/assets/*`、深路径 SPA | 生产静态资源（`dist/`） |
@@ -278,6 +285,81 @@ curl -s -X POST http://127.0.0.1:8787/api/alarms/<id>/clear \
 ```
 
 `action` 取值：`ack`、`clear`、`demo.trigger`、`demo.clear`、`demo.burst`、`demo.reset`、`demo.pause-link`、`demo.resume-link`、`demo.replay`、`demo.duplicate`、`demo.out-of-order`。`detail` 已解析为对象（解析失败时为原始字符串）。
+
+---
+
+## 3A. 库位 / 托盘查询（WCS 只读接入）
+
+> 数据源：既有 WCS 后端（`hengan_cq_wcs_backend`）的 `/visu/visual3d/*` 只读接口，**不修改 WCS 任何代码、不提供任何写回接口**（`PUT /visu/visual3d/pallets/{id}/location` 未接）。
+> 全部 WCS 细节（baseUrl、端点、字段映射、坐标范围、状态字典、坐标↔排位映射、轮询/缓存周期）在独立配置文件 [`config/visu.yaml`](../config/visu.yaml)，适配器 `server/sources/visu-source.ts` 不含硬编码的 URL/字段/范围。
+> `visu.yaml` 的 `enabled: true` 时，**即使 `source.mode=simulator`（演练告警）也会拉真实 WCS 货位**——告警数据源与库位数据源解耦。
+
+### 3A.1 货位占用快照 `SiteInventory`
+
+`GET /api/bootstrap` 的 `inventory`、WS `snapshot.inventory`、WS/SSE `inventory` 消息都是同一结构（`/api/state` 不含 inventory，用 `/api/bootstrap` 或 WS snapshot）：
+
+```json
+{ "racks": [ { "id":"R-R01-1", "aisle":1, "total":882, "occupied":58, "bits":"<base64 位图>" }, … 48 条 ],
+  "positionsTotal":42336, "palletsStored":22732, "occupancyPct":53.7,
+  "updatedAt":"2026-12-25T…Z", "stale":false }
+```
+
+- 数据源：`getLocView`（`v_le_with_location`，**托盘驱动**，只含有托盘的 BIN 库位）。按 `loc_id` 去重后聚合成 48 排位图。
+- 只统计 `loc_type='BIN'` 且坐标在 `visu.yaml inventory.ranges` 内（`gang 1..12, rowno 1..24, depth 1..2, xpos 1..98, ypos 1..9`）、`le_type ∈ countTypes` 的行；真实库 `xpos=99/100` 的 125 行、`le_type=DEFAULT` 会被丢弃。
+- 位图位序：`idx = level * baysPerRow + bay`，`bay=xpos-1`，`level=ypos-1`，`idx 0 → byte0 bit0`；与 `src/three/buildRacks.ts` 的 `decodeInventory/isBitSet` 严格对称。`total = baysPerRow * levels = 882`。
+- 坐标→排位（`visu.yaml rackMap`）：`rowno` 全局 1..24，每巷 2 个业务排（奇=南，偶=北）；`depth 1`=靠巷道 inner，`depth 2`=外侧 outer；南 inner→slot 2、南 outer→slot 1、北 inner→slot 3、北 outer→slot 4。即 `rackId = R-R{gang:02}-{slot}`。
+- **实测（hengan_cq）**：`v_le_with_location` 22,858 行 / 22,857 loc；过滤后 **22,732 占用 / 42,336 = 53.7%**（每巷占用：1:2932 2:1431 3:2777 4:1614 5:2325 6:2384 7:1754 8:1996 9:1552 10:1518 11:1237 12:1212）。
+- `stale=true` 且 `racks=[]`：WCS 不可达/未加载完成；前端 `decodeInventory` 回退演示填充率。已有旧快照时刷新失败仍保留旧快照（不置 stale）。
+- WS `inventory` 消息：`{type:'inventory', seq, ts, inventory}`，每次成功刷新后广播（可丢、不进重放缓冲）；前端 `applyInventory` 更新，`WarehouseScene` 仅当位图内容变化才重建 racks/loads。
+
+### 3A.2 `GET /api/locations/detail`（按坐标）
+
+查询参数（全部必填、整数、范围来自 `visu.yaml`）：`gang` 1..12、`rowNo` 1..24、`xPos` 1..98、`yPos` 1..9、`depth` 1..2。**请求参数名是驼峰 `rowNo/xPos/yPos`**（WCS `LocCoordinateQuery` 的字段名）。**响应里坐标的 JSON 键名以真实 WCS 为准**：实测 `getLocViewDetailByLocId` 返回 `rowNo` + 小写 `xpos/ypos`（Lombok `getXPos()/getYPos()` 被 Jackson 默认命名成 `xpos/ypos`，没有 `@JsonProperty`）；本服务 `LocationDetail` 统一输出 `rowNo/xPos/yPos` 三个驼峰字段（兼容两种输入大小写）。`getLocView` 行则是 `rowno/xpos/ypos` 全小写。。
+
+`data`（`LocationDetail`，WCS `LocViewDetailVo` 原值 + 字典翻译）：
+
+```json
+{ "locId":"1023604", "locCode":"R0110010101", "locType":"BIN",
+  "locStatus":"AVAILABLE", "locBusinessStatus":"IN_AND_OUT", "objectState":null,
+  "gang":1, "rowNo":1, "xPos":1, "yPos":1, "depth":1,
+  "occupied":true,
+  "pallets":[ { "leId":"2125743905697091584", "palletCode":"6115015519", "leType":"PRODUCT_PALLET",
+                "storageTime":null,
+                "materials":[ { "materialId":"1022308", "materialCode":"ADA01030", "materialName":"ADA01030",
+                                "specifications":null, "uom":null, "qty":80, "receiveTime":"2026-11-26 10:39:54" } ] } ],
+  "locStatusLabel":"可用", "locBusinessStatusLabel":"可入可出", "fetchedAt":"…" }
+```
+
+- 一个库位可挂多个托盘（真实库 `loc_id=1030193` 同时有 EMPTY_PALLET + PRODUCT_PALLET），`pallets[]` 原样返回全部；`occupied = pallets.length>0`。
+- **空库位也能查**（`v_loc_stock_summary` 覆盖全部 43,201 BIN）：`occupied:false, pallets:[]`，`locStatus` 仍为 `AVAILABLE` 或 `LOCKED`（真实库：LOCKED 有 786 个库位）。
+- `storage_time` 在真实库 `v_loc_stock_summary` 全部为 NULL（WCS 视图本身如此），所以 `storageTime:null` 是真实值，不是解析丢失；`receiveTime` 有值。
+- WCS `R.fail`（msg 含“库位不存在/不是 BIN”）→ 本服务 **404**；WCS 不可达/HTTP 错误 → **502**；`visu.yaml enabled=false` → **503**；参数非法 → **400**。
+- 其他坐标查询：`GET /api/locations/slot?rackId=R-R01-2&bay=0&level=0`（由后端按 `rackMap` 换算坐标，前端点击货箱用这个）；`GET /api/locations/:locId` 按主键查。两者返回同结构。
+- 5s 短 TTL 缓存（`visu.yaml schedule.detailCacheMs`）；`/api/locations/slot` 与 `/api/locations/detail` 支持 `?fresh=1` 跳过缓存（面板「刷新」按钮用）。
+
+### 3A.3 托盘接口
+
+- `GET /api/pallets/conveyor` → `ConveyorPallet[]`：`{id, leType, leLocationCode, leLocation, leNextCode, leNext}`（`getPalletDetail`，只返回**不在 BIN 库位**的输送线托盘；真实库 1,924 条，旧接口曾返回 2.4 万条）。
+- `GET /api/pallets/:palletId/info` → `PalletInfo`：`{id, palletCode, currentLocation, desLocation, orderNo, orderLine, businessType, currentRelatedTask, relatedTaskStatus}`。
+- `GET /api/pallets/:palletId/location` → `PalletLocationInfo`：`{id, palletCode, leNumber, stockStatus, desLocation, orderNo, orderLine, currentRelatedTask, relatedTaskStatus}`。
+- `palletId` 为 WCS 数字主键（字符串，避免 JS 精度丢失）；不存在 → 404。
+
+### 3A.4 `GET /api/visu/status`
+
+`{ mode, active, stats: { connected, lastPollAtMs, lastPollOk, lastError, pollCount, failureCount, raisedCount, clearedCount, activeAlarms, inventoryLoadedAtMs, inventoryStale, inventoryPallets, detailOkCount, detailErrorCount, detailNotFoundCount, detailCacheHits } | null }`。
+
+### 3A.5 配置（`config/visu.yaml`）
+
+| 段 | 说明 |
+|---|---|
+| `enabled` | 库位/托盘接入独立开关（与 `source.mode` 解耦） |
+| `baseUrl` / `timeoutMs` / `authorization` | WCS 根地址（默认 `http://127.0.0.1:8080`）、超时、可选鉴权头 |
+| `schedule` | `alarmPollMs`、`inventoryRefreshMs`、`detailCacheMs`、`inventoryTimeoutMs`（全量 getLocView 独立长超时，默认 120000；真实 WCS 实测约 37–39s / 5.7MB，不能沿用 timeoutMs=5s） |
+| `endpoints` | 7 个只读接口路径（alarmCurrent、locView、locDetailById、locDetailByCoord、palletDetail、palletInfo、palletLocationInfo） |
+| `inventory.countTypes` / `ranges` / `fields` / `dictionary` | 计入占用的托盘类型、坐标范围、WCS 字段名→内部字段、状态字典（中文字段） |
+| `rackMap` | `rowsPerAisle/baysPerRow/levels` 与 `sideSlots`（南/北 × inner/outer → slot 号） |
+
+环境变量覆盖：`VISU_ENABLED`、`VISU_BASE_URL`、`VISU_POLL_MS`、`VISU_TIMEOUT_MS`、`VISU_INVENTORY_REFRESH_MS`、`VISU_INVENTORY_TIMEOUT_MS`、`VISU_AUTHORIZATION`。修改 `visu.yaml` 后 `POST /api/admin/reload` 返回 `restartRequired: ["visu"]`（需重启生效）。
 
 ---
 

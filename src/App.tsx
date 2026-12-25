@@ -3,6 +3,7 @@ import { TopBar } from '@/components/TopBar';
 import { LeftRail } from '@/components/LeftRail';
 import { AlarmPanel } from '@/components/AlarmPanel';
 import { DevicePanel } from '@/components/DevicePanel';
+import { LocationPanel } from '@/components/LocationPanel';
 import { BottomDock } from '@/components/BottomDock';
 import { RailToggle } from '@/components/RailToggle';
 import { HoverTip, LoadingScreen, Toasts, BottomStats, CornerHint } from '@/components/Overlays';
@@ -18,6 +19,7 @@ export default function App() {
   const error = useAppStore((s) => s.error);
   const sceneReady = useAppStore((s) => s.sceneReady);
   const selectedDeviceId = useAppStore((s) => s.selectedDeviceId);
+  const selectedSlot = useAppStore((s) => s.selectedSlot);
   const overlay = useAppStore((s) => s.overlay);
   const leftRailCollapsed = useAppStore((s) => s.leftRailCollapsed);
   const rightRailCollapsed = useAppStore((s) => s.rightRailCollapsed);
@@ -146,7 +148,7 @@ export default function App() {
           <RailToggle side="left" collapsed={leftRailCollapsed} onToggle={toggleRail} />
           <RailToggle side="right" collapsed={rightRailCollapsed} onToggle={toggleRail} badge={rightRailCollapsed ? activeAlarmCount : 0} />
         </div>
-        {!rightRailCollapsed && (selectedDeviceId ? <DevicePanel /> : <AlarmPanel />)}
+        {!rightRailCollapsed && (selectedDeviceId ? <DevicePanel /> : selectedSlot ? <LocationPanel /> : <AlarmPanel />)}
         <BottomDock left={<CornerHint />} right={<BottomStats />} />
       </div>
 

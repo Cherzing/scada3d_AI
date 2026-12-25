@@ -78,7 +78,7 @@ export interface AlarmMetrics {
 
 export interface LinkMetrics {
   connected: boolean;
-  mode: 'simulator' | 'mqtt' | 'redis-streams' | 'http';
+  mode: 'simulator' | 'mqtt' | 'redis-streams' | 'http' | 'visu';
   transportLabel: string;
   edgeLatencyMs: number;
   eventsPerMinute: number;
@@ -111,6 +111,135 @@ export interface SiteMetrics {
   conveyorRunning: number;
   conveyorTotal: number;
   alarmFreeMinutes: number;
+}
+
+/* --------------------------- 货位占用快照（WCS） --------------------------- */
+
+/**
+ * 单排货位占用位图。
+ *
+ * 位序约定（与 src/three/buildRacks.ts 的 slots 生成顺序严格一致）：
+ *   idx = level * bayCount + bay
+ *   bay   = 0..bayCount-1，由西向东（DB xpos 1..98 → bay 0..97）
+ *   level = 0..levels-1，由低到高（DB ypos 1..9 → level 0..8）
+ * 位为 1 表示该货位有货，0 表示空。
+ */
+export interface RackOccupancy {
+  /** 排 id，与 site-layout.json 的 racks[].id 一致，例如 "R-R01-1" */
+  id: string;
+  /** 巷道号 1..12（便于前端按巷道聚合，避免再解析 id） */
+  aisle: number;
+  /** 该排货位总数 = bayCount × levels */
+  total: number;
+  /** 已占用数（位图中 1 的个数） */
+  occupied: number;
+  /** 位图 base64；解码后长度 = ceil(total / 8) 字节 */
+  bits: string;
+}
+
+/**
+ * 货位占用快照（来自 WCS 后端 /visu/visual3d/getLocView）。
+ *
+ * 设计要点：22.7k 条托盘记录逐条下发约 300 KB，聚合成 48 排位图后约 7 KB（base64）。
+ * 前端在首帧建场景时一次消费，不做运行时重建。
+ */
+export interface SiteInventory {
+  /** 每排占用位图（48 条，按 aisle 升序、巷内按 outer-S→inner-S→inner-N→outer-N） */
+  racks: RackOccupancy[];
+  /** 货位总数（与三维布局一致：42,336） */
+  positionsTotal: number;
+  /** 已占用货位数（按库位去重后） */
+  palletsStored: number;
+  /** 占用率（0..100，1 位小数） */
+  occupancyPct: number;
+  /** 快照生成时间（ISO 8601） */
+  updatedAt: string;
+  /** true = 后端不可达或解析失败，本快照为兜底值，前端应回退到演示填充率 */
+  stale: boolean;
+  /** 兜底原因（仅 stale=true 时有值，便于排查） */
+  staleReason?: string;
+}
+
+/* ------------------------- 库位详情 / 托盘（WCS） ------------------------- */
+
+/** 库位上的物料明细（来自 WCS getLocViewDetailByLocId / getDetailByCoordinate）。 */
+export interface LocationMaterial {
+  materialId: string | null;
+  materialCode: string | null;
+  materialName: string | null;
+  specifications: string | null;
+  uom: string | null;
+  qty: number;
+  receiveTime: string | null;
+}
+
+/** 库位上的托盘（一个库位可能挂多个托盘）。 */
+export interface LocationPallet {
+  leId: string;
+  palletCode: string;
+  leType: string;
+  storageTime: string | null;
+  materials: LocationMaterial[];
+}
+
+/** 库位详情（字段与 WCS LocViewDetailVo 对齐，原值透传 + 可选字典翻译）。 */
+export interface LocationDetail {
+  locId: string;
+  locCode: string;
+  locType: string;
+  /** 设备可用状态原值：AVAILABLE / LOCKED / FAULT… */
+  locStatus: string | null;
+  /** 出入库业务状态原值：IN_AND_OUT / IN_ONLY / OUT_ONLY… */
+  locBusinessStatus: string | null;
+  objectState: string | null;
+  gang: number;
+  rowNo: number;
+  xPos: number;
+  yPos: number;
+  depth: number;
+  occupied: boolean;
+  pallets: LocationPallet[];
+  /** 中文展示（来自 visu.yaml inventory.dictionary；未命中时回退原值） */
+  locStatusLabel?: string;
+  locBusinessStatusLabel?: string;
+  /** 数据来源与查询时间（本系统附加，便于排障） */
+  fetchedAt?: string;
+}
+
+/** 输送线上托盘（getPalletDetail）。 */
+export interface ConveyorPallet {
+  id: string;
+  leType: string | null;
+  leLocationCode: string | null;
+  leLocation: string | null;
+  leNextCode: string | null;
+  leNext: string | null;
+}
+
+/** 托盘业务信息（getPalletInfoByPalletId，输送线上的托盘）。 */
+export interface PalletInfo {
+  id: string;
+  palletCode: string | null;
+  currentLocation: string | null;
+  desLocation: string | null;
+  orderNo: string | null;
+  orderLine: string | null;
+  businessType: string | null;
+  currentRelatedTask: string | null;
+  relatedTaskStatus: string | null;
+}
+
+/** 托盘所在库位信息（getPalletLocationInfoByPalletId）。 */
+export interface PalletLocationInfo {
+  id: string;
+  palletCode: string | null;
+  leNumber: string | null;
+  stockStatus: string | null;
+  desLocation: string | null;
+  orderNo: string | null;
+  orderLine: string | null;
+  currentRelatedTask: string | null;
+  relatedTaskStatus: string | null;
 }
 
 export interface CraneTelemetry {
@@ -191,6 +320,8 @@ export type ServerMessage =
       telemetry: TelemetrySnapshot;
       /** 当前配置版本摘要，用于提示配置热更新 */
       configVersion: string;
+      /** 当前货位占用快照（WCS 库位接入启用时才有值；null 表示未启用/未加载） */
+      inventory?: SiteInventory | null;
     }
   | AlarmEventMessage
   | {
@@ -206,6 +337,13 @@ export type ServerMessage =
       alarms: AlarmMetrics;
       site: SiteMetrics;
       link: LinkMetrics;
+    }
+  | {
+      /** 货位占用快照刷新（WCS getLocView 聚合结果；低频、可丢，下次刷新会重发） */
+      type: 'inventory';
+      seq: number;
+      ts: string;
+      inventory: SiteInventory;
     }
   | {
       type: 'config.reloaded';
@@ -325,7 +463,7 @@ export interface PipelineConfig {
     metricsHz: number;
   };
   source: {
-    mode: 'simulator' | 'http' | 'mqtt' | 'redis-streams';
+    mode: 'simulator' | 'http' | 'mqtt' | 'redis-streams' | 'visu';
     edgeToken: string;
     mqtt?: {
       url: string;

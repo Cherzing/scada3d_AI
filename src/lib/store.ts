@@ -9,6 +9,7 @@ import type {
   LinkMetrics,
   ServerMessage,
   SiteConfig,
+  SiteInventory,
   SiteMetrics,
   TelemetrySnapshot,
 } from '@shared/protocol';
@@ -81,6 +82,8 @@ export interface BootstrapData {
   activeIds: string[];
   metrics: { alarms: AlarmMetrics; site: SiteMetrics; link: LinkMetrics };
   telemetry: TelemetrySnapshot;
+  /** 货位占用快照（config/visu.yaml enabled 时由 WCS 真实数据聚合）；未启用为 null，前端回退演示填充率。 */
+  inventory?: SiteInventory | null;
   configVersion: string;
   serverTime: string;
 }
@@ -94,12 +97,16 @@ interface AppState {
   activeIds: string[];
   metrics: { alarms: AlarmMetrics; site: SiteMetrics; link: LinkMetrics } | null;
   telemetry: TelemetrySnapshot | null;
+  /** 货位占用快照（config/visu.yaml enabled 时由 WCS 真实数据聚合）；null 表示未接入，三维场景用演示填充率。 */
+  inventory: SiteInventory | null;
   wsStatus: WsStatus;
   configVersion: string;
   selectedDeviceId: string | null;
   /** 从 3D 场景选中时记录的模型类别（agv/crane/arm…），用于未登记设备的详情面板类型回退 */
   selectedDeviceKind: string | null;
   selectedAlarmId: string | null;
+  /** 当前选中的库位（点击货箱/托盘后展示详情面板）；null = 未选中 */
+  selectedSlot: { rackId: string; bay: number; level: number; depth: number } | null;
   cameraIntent: CameraIntent | null;
   overlay: OverlayKind;
   floorFilter: FloorFilter;
@@ -119,6 +126,8 @@ interface AppState {
   applySnapshot: (msg: Extract<ServerMessage, { type: 'snapshot' }>) => void;
   applyAlarm: (msg: AlarmEventMessage) => void;
   applyMetrics: (msg: Extract<ServerMessage, { type: 'metrics' }>) => void;
+  /** 货位占用快照刷新（WCS getLocView 聚合结果，低频推送） */
+  applyInventory: (msg: Extract<ServerMessage, { type: 'inventory' }>) => void;
   applyTelemetry: (msg: Extract<ServerMessage, { type: 'telemetry' }>) => void;
   setWsStatus: (s: WsStatus) => void;
   setError: (e: string) => void;
@@ -131,6 +140,13 @@ interface AppState {
    * key 为货位唯一键（排:列:层:深），point 为点击命中的货箱表面世界坐标。
    */
   focusSlot: (key: string, point: [number, number, number]) => void;
+  /**
+   * 选中库位（点击货箱 / 列表选择）：发出 slot 聚焦指令，并写入库位详情面板状态。
+   * key = `${rackId}:${bay}:${level}:${depth}`，与 racks.slots 的 row/bay/level/depth 对应。
+   */
+  selectSlot: (slot: { rackId: string; bay: number; level: number; depth: number }, point?: [number, number, number] | null) => void;
+  /** 关闭库位详情面板 */
+  clearSlot: () => void;
   setOverlay: (o: OverlayKind) => void;
   setFloorFilter: (f: FloorFilter) => void;
   setPreset: (p: string) => void;
@@ -172,11 +188,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeIds: [],
   metrics: null,
   telemetry: null,
+  inventory: null,
   wsStatus: 'connecting',
   configVersion: '',
   selectedDeviceId: null,
   selectedDeviceKind: null,
   selectedAlarmId: null,
+  selectedSlot: null,
   cameraIntent: null,
   overlay: null,
   floorFilter: 'all',
@@ -200,6 +218,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       activeIds: data.activeIds ?? [],
       metrics: data.metrics,
       telemetry: data.telemetry,
+      inventory: data.inventory ?? null,
       configVersion: data.configVersion,
       wsStatus: 'live',
     });
@@ -213,6 +232,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       activeIds: msg.activeIds,
       metrics: msg.metrics,
       telemetry: msg.telemetry,
+      inventory: msg.inventory !== undefined ? msg.inventory : s.inventory,
       configVersion: msg.configVersion || s.configVersion,
       wsStatus: 'live',
     }));
@@ -279,6 +299,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ telemetry: msg.delta });
   },
 
+  applyInventory: (msg) => {
+    set({ inventory: msg.inventory });
+  },
+
   setWsStatus: (wsStatus) => set({ wsStatus }),
   setError: (error) => set({ status: 'error', error }),
   setSceneReady: () => set({ sceneReady: true }),
@@ -306,6 +330,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedDeviceId: id,
       selectedDeviceKind: opts.kind ?? null,
       selectedAlarmId: alarmId,
+      selectedSlot: null,
       overlay: null,
       hover: null,
       // 选中设备时右侧详情必须可见：之前收起的右栏自动展开
@@ -332,6 +357,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedAlarmId: id,
       selectedDeviceId: rec.deviceId,
       selectedDeviceKind: null,
+      selectedSlot: null,
       overlay: null,
       // 选中告警后右侧切换为设备详情，同样自动展开
       rightRailCollapsed: false,
@@ -342,13 +368,30 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  clearSelection: () => set({ selectedDeviceId: null, selectedAlarmId: null, selectedDeviceKind: null }),
+  clearSelection: () => set({ selectedDeviceId: null, selectedAlarmId: null, selectedDeviceKind: null, selectedSlot: null }),
 
   focusSlot: (key, point) =>
     set((s) => ({
       // 只推相机意图：不碰 selectedDeviceId / rightRailCollapsed（避免画布宽度变化导致双击错位）/ floorFilter
       cameraIntent: { kind: 'slot', id: key, nonce: (s.cameraIntent?.nonce ?? 0) + 1, focus: point },
     })),
+
+  selectSlot: (slot, point) =>
+    set((s) => ({
+      selectedSlot: slot,
+      // 选中库位后右侧切换为库位详情（与设备详情共用右栏）；收起时自动展开
+      selectedDeviceId: null,
+      selectedAlarmId: null,
+      selectedDeviceKind: null,
+      overlay: null,
+      hover: null,
+      rightRailCollapsed: false,
+      cameraIntent: point
+        ? { kind: 'slot', id: `${slot.rackId}:${slot.bay}:${slot.level}:${slot.depth}`, nonce: (s.cameraIntent?.nonce ?? 0) + 1, focus: point }
+        : s.cameraIntent,
+    })),
+
+  clearSlot: () => set({ selectedSlot: null }),
 
   setOverlay: (overlay) => set((s) => ({ overlay: s.overlay === overlay ? null : overlay })),
   setFloorFilter: (floorFilter) => set({ floorFilter }),
@@ -361,6 +404,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedDeviceId: null,
       selectedDeviceKind: null,
       selectedAlarmId: null,
+      selectedSlot: null,
       overlay: null,
       cameraIntent: { kind: 'preset', id: p, nonce: (s.cameraIntent?.nonce ?? 0) + 1 },
     }));
@@ -373,6 +417,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedDeviceId: null,
       selectedDeviceKind: null,
       selectedAlarmId: null,
+      selectedSlot: null,
       overlay: null,
       cameraIntent: { kind: 'floor', id: f, nonce: (s.cameraIntent?.nonce ?? 0) + 1 },
     }));

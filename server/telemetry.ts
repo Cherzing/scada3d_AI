@@ -20,6 +20,7 @@ import type {
   ConveyorTelemetry,
   CraneTelemetry,
   FloorId,
+  SiteInventory,
   SiteMetrics,
   TelemetrySnapshot,
 } from '../shared/protocol.js';
@@ -298,7 +299,7 @@ function generateConveyors(catalog: AlarmCatalog, nowMs: number, active: Set<str
 
 export interface TelemetryServiceOptions {
   catalog: AlarmCatalog;
-  mode: 'simulator' | 'http' | 'mqtt' | 'redis-streams';
+  mode: 'simulator' | 'http' | 'mqtt' | 'redis-streams' | 'visu';
   startedAtMs?: number;
   /** 演示模式（无真实库存）在库托盘数：由 site-layout.json 的货架按 shared/demo-occupancy 计算，与三维画面一致。 */
   demoPallets?: number;
@@ -406,7 +407,8 @@ export class TelemetryService {
    *  - 总量与三维布局一致：货位 42336、堆垛机 12、机械臂 8、AGV 146、输送机 740（devices.yaml 只列已接入子集）；
    *  - 演示模式：running/active 由遥测状态驱动并约束在合理区间（crane 8~11、arm 6~8、AGV 12~24、输送机 580~660 轻微波动）；
    *  - 真实模式：running 数直接来自 ingest 的真实遥测（未接入时为 0）；
-   *  - 库存/出入库/吞吐为演示估算（未接 WMS），告警相关计数来自事实库。
+   *  - 库存：inventory 非空且非 stale 时用 WCS 真实值；否则回退到演示估算。
+   *  - 出入库/吞吐为演示估算（未接 WMS），告警相关计数来自事实库。
    */
   getSiteMetrics(args: {
     nowMs: number;
@@ -415,8 +417,10 @@ export class TelemetryService {
     lastClearedMs: number | null;
     startedAtMs: number;
     timezone: string;
+    /** 货位占用快照（config/visu.yaml enabled 时由 VisuSource 提供）。 */
+    inventory?: SiteInventory | null;
   }): SiteMetrics {
-    const { nowMs, snapshot, activeCount, lastClearedMs, startedAtMs, timezone } = args;
+    const { nowMs, snapshot, activeCount, lastClearedMs, startedAtMs, timezone, inventory } = args;
     const isSimulator = this.mode === 'simulator';
     const devices = this.catalog.enabledDevices;
     const craneTotal = LAYOUT_DEVICE_TOTALS.crane;
@@ -434,11 +438,14 @@ export class TelemetryService {
     const runningArms = snapshot.arms.filter((a) => a.state === 'running').length;
     const secondsToday = secondsSinceStartOfDay(timezone, nowMs);
     const u = nowMs / 1000;
-    // 库存：优先用与前端画面同源的演示占用数（site-layout 货架 + shared/demo-occupancy），
-    // 保证 KPI「在库托盘」与三维场景里的托盘实例数完全一致；未提供时退回旧的演示估算。
+    // 库存：优先用 WCS 真实货位快照；缺失或 stale 时回退到演示占用（与三维画面同源）。
     // occupancyPct 始终按 stored/total 动态计算。
-    const palletsStored =
-      this.demoPallets != null
+    const hasRealInventory = !!inventory && !inventory.stale && inventory.positionsTotal > 0;
+    // 无真实库存：优先用与前端画面同源的演示占用数（site-layout 货架 + shared/demo-occupancy），
+    // 保证 KPI「在库托盘」与三维场景里的托盘实例数完全一致；未提供时退回旧的演示估算。
+    const palletsStored = hasRealInventory
+      ? clamp(Math.round(inventory!.palletsStored), 0, TOTAL_POSITIONS)
+      : this.demoPallets != null
         ? clamp(Math.round(this.demoPallets), 0, TOTAL_POSITIONS)
         : clamp(
             Math.round(13_784 + 70 * Math.sin((u * TWO_PI) / 7200) + 22 * Math.sin(u / 173) + 8 * Math.sin(u / 29)),
@@ -470,8 +477,7 @@ export class TelemetryService {
     return {
       positionsTotal: TOTAL_POSITIONS,
       palletsStored,
-      occupancyPct: round((palletsStored / TOTAL_POSITIONS) * 100, 1),
-      inboundToday,
+      occupancyPct: round((palletsStored / TOTAL_POSITIONS) * 100, 1),      inboundToday,
       outboundToday,
       throughputPerHour,
       craneRunning,

@@ -3,6 +3,7 @@ import type { SceneMaterials } from './materials';
 import type { SceneTextures } from './textures';
 import { makeSignTexture } from './textures';
 import type { SiteLayout } from './types';
+import type { SiteInventory } from '@shared/protocol';
 import { addInstancedBoxes, type BoxSpec } from './buildHall';
 import { demoRowOccupancy } from '@shared/demo-occupancy';
 
@@ -46,7 +47,59 @@ function hashStr(s: string) {
   return h >>> 0;
 }
 
-export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: SceneTextures): RackBuild {
+/**
+ * 把后端下发的 base64 位图解码成 rackId → Uint8Array。
+ *
+ * 位序必须与 server/sources/visu-source.ts 的 packBits 严格对称：
+ *   idx = level * bayCount + bay，idx 0 → byte0 的 bit0（低位在前）。
+ *
+ * 返回 null 表示"没有可用的真实数据"（未接入 / stale / 无 racks），
+ * 调用方据此回退到演示填充率。
+ *
+ * 注意：只要 inventory 有效，**占用为 0 的排也要返回全 0 位图**——
+ * 之前用 occupied>0 过滤掉空排，会让该排回退到演示占用（真实空排被画成有货，数据错误）。
+ * 真实库位由 WCS 位图逐位决定；整库为空是合法状态，不再用演示值掩盖。
+ */
+function decodeInventory(
+  inventory: SiteInventory | null | undefined,
+): Map<string, Uint8Array> | null {
+  if (!inventory || inventory.stale) return null;
+  if (!Array.isArray(inventory.racks) || inventory.racks.length === 0) return null;
+  if (!(inventory.positionsTotal > 0)) return null;
+  const out = new Map<string, Uint8Array>();
+  for (const rack of inventory.racks) {
+    if (!rack || typeof rack.bits !== 'string') continue;
+    const bytes = base64ToBytes(rack.bits);
+    if (bytes.length === 0) continue;
+    out.set(rack.id, bytes);
+  }
+  return out.size > 0 ? out : null;
+}
+
+function base64ToBytes(text: string): Uint8Array {
+  try {
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  } catch {
+    return new Uint8Array(0);
+  }
+}
+
+function isBitSet(bytes: Uint8Array, idx: number, totalBits: number): boolean {
+  if (idx < 0 || idx >= totalBits) return false;
+  const byte = bytes[idx >> 3];
+  if (byte === undefined) return false;
+  return (byte >> (idx & 7)) % 2 === 1;
+}
+
+export function buildRacks(
+  layout: SiteLayout,
+  mats: SceneMaterials,
+  _tex: SceneTextures,
+  inventory?: SiteInventory | null,
+): RackBuild {
   const group = new THREE.Group();
   group.name = 'racks';
   const signs: THREE.Mesh[] = [];
@@ -202,19 +255,23 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
 
   /* ---------------- 货位占用与装载 ---------------- */
   const slots: PalletSlot[] = [];
+  // 真实占用位图：rackId → 解码后的 Uint8Array；null 表示本排没有真实数据。
+  const occupancy = decodeInventory(inventory);
   for (const row of layout.racks) {
     const B = row.bayCount;
     const positionsDeep = row.positionsDeep ?? layout.site.rack.positionsDeep ?? 1;
     const bayW = (row.x1 - row.x0) / B;
-    // 演示占用：用 shared/demo-occupancy 的确定性占用（与后端 KPI 的 palletsStored 同源）。
-    const demoBits = demoRowOccupancy({ ...row, positionsDeep });
+    const rowBits = occupancy?.get(row.id) ?? null;
+    // 无真实位图：用 shared/demo-occupancy 的确定性演示占用（与后端 KPI 的 palletsStored 同源）。
+    const demoBits = rowBits ? null : demoRowOccupancy({ ...row, positionsDeep });
     const rnd = mulberry32(hashStr(row.id) ^ 0x9e3779b9); // 仅用于摆放微扰
     let k = 0;
     for (let bay = 0; bay < B; bay++) {
       for (let l = 0; l < L; l++) {
         for (let depth = 0; depth < positionsDeep; depth++) {
-          // 按演示占用位图决定（索引与 demoRowOccupancy 的遍历顺序一致）。
-          const occupied = demoBits![k] === 1;
+          // 有真实位图：逐货位按库存决定（idx 与后端 VisuSource.packBits 对称）；
+          // 无真实位图：按演示占用位图决定（索引与 demoRowOccupancy 的遍历顺序一致）。
+          const occupied = rowBits ? isBitSet(rowBits, l * B + bay, B * L) : demoBits![k] === 1;
           k++;
           if (!occupied) continue;
           // 成品库只存一种货：恒安抽纸成品箱托盘。逐托只保留亮度/色温微扰，

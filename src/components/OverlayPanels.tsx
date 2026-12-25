@@ -458,6 +458,7 @@ export function LinkPanel() {
     http: 'S7 边缘网关',
     mqtt: 'MQTT 事件流',
     'redis-streams': 'Redis Streams',
+    visu: 'WCS 后端轮询',
   };
   const flow = [
     { no: '01', title: '现场设备', en: 'EDGE', desc: 'S7-1500 · AGV 调度 · 机械臂', icon: <Server size={16} />, metric: '120 ms 轮询', tone: 'blue' },

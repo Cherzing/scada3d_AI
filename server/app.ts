@@ -56,6 +56,7 @@ import type {
   DemoEventMessage,
   DurableMessage,
   HelloMessage,
+  InventoryMessage,
   MetricsMessage,
   SnapshotMessage,
   TelemetryMessage,
@@ -64,6 +65,7 @@ import { SseHub, WsHub } from './push.js';
 import { Simulator } from './simulator.js';
 import { MqttSource } from './sources/mqtt-source.js';
 import { RedisStreamsSource } from './sources/redis-source.js';
+import { VisuSource } from './sources/visu-source.js';
 import {
   TelemetryService,
   extractTelemetryInput,
@@ -75,6 +77,7 @@ import type {
   AlarmRecord,
   LinkMetrics,
   ServerMessage,
+  SiteInventory,
   SiteMetrics,
   TelemetrySnapshot,
 } from '../shared/protocol.js';
@@ -122,6 +125,10 @@ export interface Runtime {
   readonly startedAtMs: number;
   getConfig(): LoadedConfig;
   getLinkMetrics(nowMs?: number): LinkMetrics;
+  /** 当前货位快照；非 visu 模式恒为 null（前端回退演示填充率）。 */
+  getInventory(): SiteInventory | null;
+  /** WCS 数据接入排障状态（visu 模式下有值）。 */
+  getVisuStats(): Record<string, unknown> | null;
   reloadConfig(): ReloadResult;
   start(): Promise<{ port: number; host: string; baseUrl: string }>;
   stop(): Promise<void>;
@@ -289,13 +296,18 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
   const httpServer: Server = createServer(app);
 
   const sourceStatus: { connected: boolean; detail: string } = {
-    connected: config.pipeline.source.mode === 'simulator' || config.pipeline.source.mode === 'http',
+    connected:
+      config.pipeline.source.mode === 'simulator' ||
+      config.pipeline.source.mode === 'http' ||
+      config.pipeline.source.mode === 'visu',
     detail:
       config.pipeline.source.mode === 'simulator'
         ? '内置模拟器'
         : config.pipeline.source.mode === 'http'
           ? 'HTTP 接入（等待边缘网关推送）'
-          : '未连接',
+          : config.pipeline.source.mode === 'visu'
+            ? 'WCS 接入（等待首轮轮询）'
+            : '未连接',
   };
 
   let sse: SseHub;
@@ -311,9 +323,26 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
         return 'MQTT 订阅（QoS 1）';
       case 'redis-streams':
         return 'Redis Streams 消费组';
+      case 'visu':
+        return 'WCS 后端轮询（/visu/*）';
       default:
         return String(mode);
     }
+  };
+
+  // ---- 数据源适配器（mqtt / redis-streams / visu）----
+  // 这三个引用在 buildMetricsPayload / getInventory 之前声明，保证闭包初始化顺序无歧义。
+  let mqttSource: MqttSource | null = null;
+  let redisSource: RedisStreamsSource | null = null;
+  let visuSource: VisuSource | null = null;
+
+  /**
+   * 当前货位快照：只要 WCS 库位适配器在运行（visu.yaml enabled=true 或 source.mode=visu）就有值；
+   * 未启用或首轮尚未完成时返回 null 或 stale=true 的空快照（前端回退到演示填充率）。
+   */
+  const getInventory = (): SiteInventory | null => {
+    if (!visuSource) return null;
+    return visuSource.buildInventoryOrFallback();
   };
 
   const getLinkMetrics = (nowMs: number = Date.now()): LinkMetrics => {
@@ -353,6 +382,7 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
         lastClearedMs: service.getLastClearedMs(),
         startedAtMs,
         timezone: cfg.site.site.timezone,
+        inventory: getInventory(),
       }),
       link: getLinkMetrics(nowMs),
     };
@@ -378,11 +408,13 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
           lastClearedMs: service.getLastClearedMs(),
           startedAtMs,
           timezone: cfg.site.site.timezone,
+          inventory: getInventory(),
         }),
         link: getLinkMetrics(now),
       },
       telemetry: snapshotTelemetry,
       configVersion: cfg.configVersion,
+      inventory: getInventory(),
     };
   };
 
@@ -450,6 +482,18 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
     hub.publishMetrics(message);
     sse.publish(message);
     return message;
+  };
+
+  /** 货位快照刷新后广播（可丢；客户端下次 snapshot/刷新会拿到最新值）。 */
+  const broadcastInventory = (inventory: SiteInventory): void => {
+    const message: InventoryMessage = {
+      type: 'inventory',
+      seq: service.allocateSeq(),
+      ts: iso(Date.now()),
+      inventory,
+    };
+    hub.publishInventory(message);
+    sse.publish(message);
   };
 
   const emitDemoEvent = (kind: DemoEventMessage['kind'], detail?: string): void => {
@@ -531,10 +575,8 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
     metricsTimer.unref?.();
   };
 
-  // ---- 数据源适配器（mqtt / redis-streams）----
-  let mqttSource: MqttSource | null = null;
-  let redisSource: RedisStreamsSource | null = null;
-
+  // ---- 数据源适配器（mqtt / redis-streams / visu）----
+  // 引用声明见上方（getLinkMetrics 之前），这里只负责生命周期。
   const startSourceAdapter = (): void => {
     const source = config.pipeline.source;
     if (source.mode === 'mqtt') {
@@ -565,9 +607,45 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
         },
       });
       redisSource.start();
+    } else if (source.mode === 'visu') {
+      visuSource = new VisuSource({
+        config: config.visu,
+        service,
+        logger: logger.child('visu'),
+        onStatusChange: (connected, detail) => {
+          sourceStatus.connected = connected;
+          sourceStatus.detail = detail ?? (connected ? 'WCS ready' : 'WCS disconnected');
+        },
+        onInventory: (inventory) => {
+          try {
+            broadcastInventory(inventory);
+          } catch (error) {
+            logger.warn('广播货位快照失败', describeError(error));
+          }
+        },
+      });
+      visuSource.start();
     } else {
       sourceStatus.connected = true;
       sourceStatus.detail = source.mode === 'simulator' ? '内置模拟器' : 'HTTP 接入（等待边缘网关推送）';
+    }
+    // 库位/托盘接入独立于告警数据源：config/visu.yaml 的 enabled=true 时，
+    // 即使 source.mode=simulator（演练告警）也会按 visu.yaml 拉 WCS 货位占用与详情。
+    if (config.visu.enabled && !visuSource) {
+      visuSource = new VisuSource({
+        config: config.visu,
+        service,
+        logger: logger.child('visu-inventory'),
+        // 该实例只做库位/托盘，不改告警链路连接状态（sourceStatus 归告警数据源所有）。
+        onInventory: (inventory) => {
+          try {
+            broadcastInventory(inventory);
+          } catch (error) {
+            logger.warn('广播货位快照失败', describeError(error));
+          }
+        },
+      });
+      visuSource.startInventoryOnly();
     }
   };
 
@@ -580,6 +658,10 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
     if (redisSource) {
       tasks.push(redisSource.stop().catch((error) => logger.warn('停止 Redis 适配器异常', describeError(error))));
       redisSource = null;
+    }
+    if (visuSource) {
+      tasks.push(visuSource.stop().catch((error) => logger.warn('停止 WCS 适配器异常', describeError(error))));
+      visuSource = null;
     }
     await Promise.all(tasks);
   };
@@ -602,6 +684,7 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
       ['source.mode', next.pipeline.source.mode !== current.pipeline.source.mode],
       ['source.mqtt', JSON.stringify(next.pipeline.source.mqtt ?? null) !== JSON.stringify(current.pipeline.source.mqtt ?? null)],
       ['source.redis', JSON.stringify(next.pipeline.source.redis ?? null) !== JSON.stringify(current.pipeline.source.redis ?? null)],
+      ['visu', JSON.stringify(next.visu) !== JSON.stringify(current.visu)],
       ['server.port', next.pipeline.server.port !== current.pipeline.server.port],
       ['server.host', next.pipeline.server.host !== current.pipeline.server.host],
       ['server.publicUrl', next.pipeline.server.publicUrl !== current.pipeline.server.publicUrl],
@@ -621,7 +704,7 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
     effectivePipeline.push.wsPath = current.pipeline.push.wsPath;
 
     const nextCatalog = new AlarmCatalog(next.site, next.devices, next.site.scenarios);
-    const effective: LoadedConfig = { ...next, pipeline: effectivePipeline };
+    const effective: LoadedConfig = { ...next, pipeline: effectivePipeline, visu: current.visu };
     config = effective;
 
     service.updateConfig({
@@ -767,6 +850,7 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
     const now = Date.now();
     const alarms = service.getActiveRecords();
     const telemetrySnapshot = telemetry.getSnapshot(now, service.activeDeviceIds());
+    const inventory = getInventory();
     const siteMetrics = telemetry.getSiteMetrics({
       nowMs: now,
       snapshot: telemetrySnapshot,
@@ -774,6 +858,7 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
       lastClearedMs: service.getLastClearedMs(),
       startedAtMs,
       timezone: cfg.site.site.timezone,
+      inventory,
     });
     const data = {
       site: cfg.site,
@@ -786,6 +871,8 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
         link: getLinkMetrics(now),
       },
       telemetry: telemetrySnapshot,
+      /** 货位占用快照（visu.yaml enabled 时由 WCS 真实数据聚合；未启用为 null，前端回退演示填充率）。 */
+      inventory,
       configVersion: cfg.configVersion,
       serverTime: iso(now),
       seq: service.currentSeq(),
@@ -822,6 +909,7 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
           lastClearedMs: service.getLastClearedMs(),
           startedAtMs,
           timezone: cfg.site.site.timezone,
+          inventory: getInventory(),
         }),
         link: getLinkMetrics(now),
       },
@@ -944,6 +1032,110 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
         conveyors: snapshot.conveyors.length,
       },
       ts: snapshot.ts,
+    });
+  });
+
+  /* ------------------------------- 库位 / 托盘查询 ------------------------- */
+  // 只读代理到 WCS（数据接入配置见 config/visu.yaml）；不提供任何写回 WCS 的接口。
+  // 非 visu 模式时返回 503 并提示当前模式，避免误以为库位数据已接入。
+
+  const requireVisu = (): VisuSource => {
+    if (!visuSource) {
+      throw serviceUnavailable(
+        `WCS 库位/托盘接入未启用：请检查 config/visu.yaml 的 enabled（当前 ${config.visu.enabled}）与 baseUrl，或把 source.mode 改为 visu`,
+      );
+    }
+    return visuSource;
+  };
+
+  /** WCS 侧不可用（网络/HTTP/业务错误）统一映射为 502，并保留原因。 */
+  const visuCall = async <T>(fn: (v: VisuSource) => Promise<T>): Promise<T> => {
+    const v = requireVisu();
+    try {
+      return await fn(v);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn(`库位/托盘查询失败: ${message}`);
+      throw new HttpError(502, `WCS 数据源不可用：${message}`, 'WCS_UNAVAILABLE');
+    }
+  };
+
+  // 注意：静态路径 /api/locations/detail 必须注册在 /api/locations/:locId 之前，
+  // 否则 "detail" 会被当作 locId 命中并因非数字而 400。
+  const wantFresh = (req: Request): boolean => firstQuery(req.query.fresh) === '1' || firstQuery(req.query.fresh) === 'true';
+
+  app.get('/api/locations/slot', async (req: Request, res: Response) => {
+    const rackId = String(req.query.rackId ?? '').trim();
+    const bay = Number(req.query.bay);
+    const level = Number(req.query.level);
+    if (!/^R-R\d{2}-\d$/.test(rackId)) throw badRequest('rackId 形如 R-R04-2');
+    if (!Number.isInteger(bay) || !Number.isInteger(level)) throw badRequest('bay / level 必须为整数（0 起）');
+    const fresh = wantFresh(req);
+    const coord = await visuCall(async (v) => {
+      const c = v.coordFromSlot(rackId, bay, level);
+      if (!c) throw badRequest(`货位坐标超出配置范围：rackId=${rackId} bay=${bay} level=${level}`);
+      return v.getLocationDetailByCoord(c, { fresh });
+    });
+    if (!coord) throw notFound(`库位不存在：rackId=${rackId} bay=${bay} level=${level}`);
+    ok(res, coord);
+  });
+
+  app.get('/api/locations/detail', async (req: Request, res: Response) => {
+    const int = (name: string, min: number, max: number): number => {
+      const raw = req.query[name];
+      const num = Number(Array.isArray(raw) ? raw[0] : raw);
+      if (!Number.isFinite(num) || !Number.isInteger(num) || num < min || num > max) {
+        throw badRequest(`查询参数 ${name} 必须为 ${min}..${max} 的整数`);
+      }
+      return num;
+    };
+    const ranges = config.visu.inventory.ranges;
+    const q = {
+      gang: int('gang', ranges.gang[0], ranges.gang[1]),
+      rowNo: int('rowNo', ranges.rowno[0], ranges.rowno[1]),
+      xPos: int('xPos', ranges.xpos[0], ranges.xpos[1]),
+      yPos: int('yPos', ranges.ypos[0], ranges.ypos[1]),
+      depth: int('depth', ranges.depth[0], ranges.depth[1]),
+    };
+    const detail = await visuCall((v) => v.getLocationDetailByCoord(q, { fresh: wantFresh(req) }));
+    if (!detail) throw notFound(`库位不存在或不是 BIN 库位：gang=${q.gang} rowNo=${q.rowNo} xPos=${q.xPos} yPos=${q.yPos} depth=${q.depth}`);
+    ok(res, detail);
+  });
+
+  app.get('/api/locations/:locId', async (req: Request, res: Response) => {
+    const locId = String(req.params.locId ?? '').trim();
+    if (!/^\d+$/.test(locId)) throw badRequest('locId 必须为数字字符串（WCS 库位主键）');
+    const detail = await visuCall((v) => v.getLocationDetailById(locId));
+    if (!detail) throw notFound(`库位不存在：${locId}`);
+    ok(res, detail);
+  });
+
+  app.get('/api/pallets/conveyor', async (_req: Request, res: Response) => {
+    ok(res, await visuCall((v) => v.getConveyorPallets()));
+  });
+
+  app.get('/api/pallets/:palletId/info', async (req: Request, res: Response) => {
+    const palletId = String(req.params.palletId ?? '').trim();
+    if (!/^\d+$/.test(palletId)) throw badRequest('palletId 必须为数字字符串（WCS 托盘主键）');
+    const info = await visuCall((v) => v.getPalletInfo(palletId));
+    if (!info) throw notFound(`托盘不存在：${palletId}`);
+    ok(res, info);
+  });
+
+  app.get('/api/pallets/:palletId/location', async (req: Request, res: Response) => {
+    const palletId = String(req.params.palletId ?? '').trim();
+    if (!/^\d+$/.test(palletId)) throw badRequest('palletId 必须为数字字符串（WCS 托盘主键）');
+    const info = await visuCall((v) => v.getPalletLocationInfo(palletId));
+    if (!info) throw notFound(`托盘库位信息不存在：${palletId}`);
+    ok(res, info);
+  });
+
+  /** 数据接入排障：WCS 适配器统计（轮询次数、货位快照、详情缓存命中）。 */
+  app.get('/api/visu/status', (_req: Request, res: Response) => {
+    ok(res, {
+      mode: config.pipeline.source.mode,
+      active: !!visuSource,
+      stats: visuSource ? visuSource.getStats() : null,
     });
   });
 
@@ -1248,6 +1440,8 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
     startedAtMs,
     getConfig: () => config,
     getLinkMetrics,
+    getInventory,
+    getVisuStats: () => (visuSource ? { ...visuSource.getStats() } : null),
     reloadConfig,
     start,
     stop,

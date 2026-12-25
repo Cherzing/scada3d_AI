@@ -58,7 +58,72 @@ export interface SourceRedisConfig {
   batch: number;
 }
 
-export type FileKey = 'site' | 'devices' | 'pipeline' | 'plcs';
+/**
+ * WCS（hengan_cq_wcs_backend）数据接入配置：整份来自 config/visu.yaml。
+ * 端点、字段名、状态字典、坐标映射、轮询周期都在 yaml 里，适配器不写死任何 WCS 细节。
+ */
+export interface SourceVisuConfig {
+  version: number;
+  /** 独立开关：是否接入 WCS 的库位/托盘数据（与 source.mode 解耦，true 时 simulator 模式也会拉 WCS 库位）。 */
+  enabled: boolean;
+  baseUrl: string;
+  timeoutMs: number;
+  authorization?: string;
+  schedule: {
+    alarmPollMs: number;
+    inventoryRefreshMs: number;
+    detailCacheMs: number;
+    /** 全量货位 getLocView 单次超时（真实库约 37–39s / 5.7MB，不能沿用 timeoutMs=5s） */
+    inventoryTimeoutMs: number;
+  };
+  endpoints: {
+    alarmCurrent: string;
+    locView: string;
+    locDetailById: string;
+    locDetailByCoord: string;
+    palletDetail: string;
+    palletInfo: string;
+    palletLocationInfo: string;
+  };
+  inventory: {
+    countTypes: string[];
+    ranges: {
+      gang: [number, number];
+      rowno: [number, number];
+      depth: [number, number];
+      xpos: [number, number];
+      ypos: [number, number];
+    };
+    fields: {
+      locId: string;
+      locCode: string;
+      locType: string;
+      palletCode: string;
+      leType: string;
+      gang: string;
+      rowno: string;
+      xpos: string;
+      ypos: string;
+      depth: string;
+    };
+    dictionary: {
+      locStatus: Record<string, string>;
+      locBusinessStatus: Record<string, string>;
+      leType: Record<string, string>;
+    };
+  };
+  rackMap: {
+    rowsPerAisle: number;
+    baysPerRow: number;
+    levels: number;
+    sideSlots: {
+      south: { inner: number; outer: number };
+      north: { inner: number; outer: number };
+    };
+  };
+}
+
+export type FileKey = 'site' | 'devices' | 'pipeline' | 'plcs' | 'visu';
 
 export interface ConfigFileInfo {
   path: string;
@@ -74,6 +139,8 @@ export interface LoadedConfig {
   pipeline: PipelineConfig;
   /** server 不直接使用 PLC 配置，但纳入校验与 configVersion（改 plcs.yaml 也会提示重载）。 */
   plcs: PlcsFile;
+  /** WCS 数据接入配置（config/visu.yaml）；与业务配置分离，改它只需重启数据源。 */
+  visu: SourceVisuConfig;
   configVersion: string;
   loadedAtMs: number;
   files: Record<FileKey, ConfigFileInfo>;
@@ -89,6 +156,8 @@ export interface PipelineOverrides {
     mqtt?: Partial<SourceMqttConfig>;
     redis?: Partial<SourceRedisConfig>;
   };
+  /** WCS 接入配置覆盖（等价于改 config/visu.yaml，测试隔离用）。 */
+  visu?: Partial<SourceVisuConfig>;
 }
 
 export interface LoadConfigOptions {
@@ -165,7 +234,7 @@ const floorSchema = z.enum(['1F', '2F', '3F']);
 const deviceTypeSchema = z.enum(['stacker', 'conveyor', 'agv', 'arm', 'lift', 'wrapper']);
 const severitySchema = z.enum(['critical', 'warning', 'info']);
 const eventSourceSchema = z.enum(['simulator', 's7', 'lothar', 'http', 'mqtt', 'replay']);
-const sourceModeSchema = z.enum(['simulator', 'http', 'mqtt', 'redis-streams']);
+const sourceModeSchema = z.enum(['simulator', 'http', 'mqtt', 'redis-streams', 'visu']);
 
 const codeLike = z.union([z.string(), z.number()]).transform((v) => String(v));
 
@@ -387,6 +456,92 @@ const pipelineSchema = z
   })
   .passthrough();
 
+/** config/visu.yaml：WCS 数据接入配置（与业务配置分离）。 */
+const visuFileSchema = z
+  .object({
+    version: z.number().int().min(1).default(1),
+    enabled: z.boolean().default(true),
+    baseUrl: z.string().url(),
+    timeoutMs: z.number().int().min(500).max(60_000).default(5000),
+    authorization: z.string().optional().default(''),
+    schedule: z
+      .object({
+        alarmPollMs: z.number().int().min(1_000).max(600_000).default(10_000),
+        inventoryRefreshMs: z.number().int().min(0).max(86_400_000).default(300_000),
+        detailCacheMs: z.number().int().min(0).max(600_000).default(5_000),
+        inventoryTimeoutMs: z.number().int().min(1_000).max(600_000).default(120_000),
+      })
+      .optional()
+      .transform((v) => ({
+        alarmPollMs: v?.alarmPollMs ?? 10_000,
+        inventoryRefreshMs: v?.inventoryRefreshMs ?? 300_000,
+        detailCacheMs: v?.detailCacheMs ?? 5_000,
+        inventoryTimeoutMs: v?.inventoryTimeoutMs ?? 120_000,
+      })),
+    endpoints: z.object({
+      alarmCurrent: z.string().min(1),
+      locView: z.string().min(1),
+      locDetailById: z.string().min(1),
+      locDetailByCoord: z.string().min(1),
+      palletDetail: z.string().min(1),
+      palletInfo: z.string().min(1),
+      palletLocationInfo: z.string().min(1),
+    }),
+    inventory: z
+      .object({
+        countTypes: z.array(z.string().min(1)).min(1),
+        ranges: z.object({
+          gang: z.tuple([z.number().int(), z.number().int()]),
+          rowno: z.tuple([z.number().int(), z.number().int()]),
+          depth: z.tuple([z.number().int(), z.number().int()]),
+          xpos: z.tuple([z.number().int(), z.number().int()]),
+          ypos: z.tuple([z.number().int(), z.number().int()]),
+        }),
+        fields: z.object({
+          locId: z.string().min(1),
+          locCode: z.string().min(1),
+          locType: z.string().min(1),
+          palletCode: z.string().min(1),
+          leType: z.string().min(1),
+          gang: z.string().min(1),
+          rowno: z.string().min(1),
+          xpos: z.string().min(1),
+          ypos: z.string().min(1),
+          depth: z.string().min(1),
+        }),
+        dictionary: z.object({
+          locStatus: z.record(z.string(), z.string()),
+          locBusinessStatus: z.record(z.string(), z.string()),
+          leType: z.record(z.string(), z.string()),
+        }),
+      })
+      .passthrough(),
+    rackMap: z
+      .object({
+        rowsPerAisle: z.number().int().min(1).max(64),
+        baysPerRow: z.number().int().min(1).max(1024),
+        levels: z.number().int().min(1).max(128),
+        sideSlots: z.object({
+          south: z.object({ inner: z.number().int().min(1), outer: z.number().int().min(1) }),
+          north: z.object({ inner: z.number().int().min(1), outer: z.number().int().min(1) }),
+        }),
+      })
+      .passthrough(),
+  })
+  .passthrough()
+  .superRefine((value, ctx) => {
+    const { ranges, countTypes } = value.inventory;
+    if (ranges.gang[0] > ranges.gang[1] || ranges.rowno[0] > ranges.rowno[1] || ranges.xpos[0] > ranges.xpos[1]) {
+      ctx.addIssue({ code: 'custom', path: ['inventory', 'ranges'], message: 'inventory.ranges 的最小值不能大于最大值' });
+    }
+    if (value.rackMap.rowsPerAisle !== 4) {
+      ctx.addIssue({ code: 'custom', path: ['rackMap', 'rowsPerAisle'], message: 'rackMap.rowsPerAisle 目前只支持 4（每巷 2 业务排 × 2 深度位）' });
+    }
+    if (countTypes.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['inventory', 'countTypes'], message: 'countTypes 至少要有一种托盘类型' });
+    }
+  });
+
 const tagSetSchema = z
   .object({
     alarmFlag: z.string().optional(),
@@ -473,6 +628,7 @@ const FILE_NAMES: Record<FileKey, string> = {
   devices: 'devices.yaml',
   pipeline: 'pipeline.yaml',
   plcs: 'plcs.yaml',
+  visu: 'visu.yaml',
 };
 
 function readYamlFile(filePath: string): { raw: string; value: unknown; mtimeMs: number; bytes: number } {
@@ -561,6 +717,26 @@ function applyEnvOverrides(pipeline: PipelineConfig, env: EnvMap): PipelineConfi
   return next;
 }
 
+/** 环境变量对 visu.yaml（WCS 接入配置）的覆盖：只改连接与周期，端点/映射仍以 yaml 为准。 */
+function applyVisuEnvOverrides(visu: SourceVisuConfig, env: EnvMap): SourceVisuConfig {
+  const next: SourceVisuConfig = JSON.parse(JSON.stringify(visu)) as SourceVisuConfig;
+  const enabled = envBool(env.VISU_ENABLED);
+  if (enabled !== undefined) next.enabled = enabled;
+  const base = env.VISU_BASE_URL?.trim();
+  if (base) next.baseUrl = base;
+  const timeout = envNumber(env.VISU_TIMEOUT_MS);
+  if (timeout !== undefined && timeout >= 500) next.timeoutMs = Math.round(timeout);
+  const poll = envNumber(env.VISU_POLL_MS);
+  if (poll !== undefined && poll >= 1000) next.schedule.alarmPollMs = Math.round(poll);
+  const inv = envNumber(env.VISU_INVENTORY_REFRESH_MS);
+  if (inv !== undefined && inv >= 0) next.schedule.inventoryRefreshMs = Math.round(inv);
+  const invTimeout = envNumber(env.VISU_INVENTORY_TIMEOUT_MS);
+  if (invTimeout !== undefined && invTimeout >= 1000) next.schedule.inventoryTimeoutMs = Math.round(invTimeout);
+  const auth = env.VISU_AUTHORIZATION?.trim();
+  if (auth) next.authorization = auth;
+  return next;
+}
+
 function applyPipelineOverrides(pipeline: PipelineConfig, overrides: PipelineOverrides | undefined): PipelineConfig {
   if (!overrides) return pipeline;
   const next: PipelineConfig = JSON.parse(JSON.stringify(pipeline)) as PipelineConfig;
@@ -579,6 +755,20 @@ function applyPipelineOverrides(pipeline: PipelineConfig, overrides: PipelineOve
       };
     }
   }
+  return next;
+}
+
+function applyVisuOverrides(visu: SourceVisuConfig, overrides: Partial<SourceVisuConfig> | undefined): SourceVisuConfig {
+  if (!overrides) return visu;
+  const next: SourceVisuConfig = JSON.parse(JSON.stringify(visu)) as SourceVisuConfig;
+  if (overrides.enabled !== undefined) next.enabled = overrides.enabled;
+  if (overrides.baseUrl !== undefined) next.baseUrl = overrides.baseUrl;
+  if (overrides.timeoutMs !== undefined) next.timeoutMs = overrides.timeoutMs;
+  if (overrides.authorization !== undefined) next.authorization = overrides.authorization;
+  if (overrides.schedule) next.schedule = { ...next.schedule, ...overrides.schedule };
+  if (overrides.endpoints) next.endpoints = { ...next.endpoints, ...overrides.endpoints };
+  if (overrides.inventory) next.inventory = { ...next.inventory, ...overrides.inventory };
+  if (overrides.rackMap) next.rackMap = { ...next.rackMap, ...overrides.rackMap };
   return next;
 }
 
@@ -607,18 +797,23 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
     devices: readYamlFile(path.join(configDir, FILE_NAMES.devices)),
     pipeline: readYamlFile(path.join(configDir, FILE_NAMES.pipeline)),
     plcs: readYamlFile(path.join(configDir, FILE_NAMES.plcs)),
+    visu: readYamlFile(path.join(configDir, FILE_NAMES.visu)),
   };
 
   const site = parseWithSchema(siteFileSchema, read.site.value, FILE_NAMES.site);
   const devices = parseWithSchema(devicesFileSchema, read.devices.value, FILE_NAMES.devices);
   const pipelineRaw = parseWithSchema(pipelineSchema, read.pipeline.value, FILE_NAMES.pipeline);
   const plcs = parseWithSchema(plcsFileSchema, read.plcs.value, FILE_NAMES.plcs);
+  const visuRaw = parseWithSchema(visuFileSchema, read.visu.value, FILE_NAMES.visu);
 
   // 策略：先对 yaml 出来的结构做 env 覆盖，再做测试/调用方 overrides。
   let pipeline = applyEnvOverrides(pipelineRaw as unknown as PipelineConfig, env);
   pipeline = applyPipelineOverrides(pipeline, options.overrides);
   // overrides 可能破坏约束（例如 autoClearMin > max、空 edgeToken），统一再校验一次。
   const pipelineChecked = parseWithSchema(pipelineSchema, pipeline, 'pipeline.yaml(+overrides)');
+  let visu = applyVisuEnvOverrides(visuRaw as unknown as SourceVisuConfig, env);
+  visu = applyVisuOverrides(visu, options.overrides?.visu);
+  const visuChecked = parseWithSchema(visuFileSchema, visu, 'visu.yaml(+overrides)');
 
   // 环境变量对 sqliteFile 的安全约束与 yaml 相同，避免路径注入。
   if (!/^[A-Za-z0-9._-]+$/.test(pipelineChecked.storage.sqliteFile) || pipelineChecked.storage.sqliteFile.includes('..')) {
@@ -626,7 +821,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
   }
 
   const hash = createHash('sha256');
-  for (const key of ['site', 'devices', 'pipeline', 'plcs'] as const) {
+  for (const key of ['site', 'devices', 'pipeline', 'plcs', 'visu'] as const) {
     hash.update(`${key}\0`);
     hash.update(read[key].raw, 'utf8');
     hash.update('\0');
@@ -634,7 +829,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
   const configVersion = hash.digest('hex').slice(0, 16);
 
   const files = {} as Record<FileKey, ConfigFileInfo>;
-  for (const key of ['site', 'devices', 'pipeline', 'plcs'] as const) {
+  for (const key of ['site', 'devices', 'pipeline', 'plcs', 'visu'] as const) {
     files[key] = {
       path: path.join(configDir, FILE_NAMES[key]),
       mtimeMs: read[key].mtimeMs,
@@ -649,6 +844,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
     devices: devices as unknown as DevicesFile,
     pipeline: pipelineChecked as unknown as PipelineConfig,
     plcs: plcs as unknown as PlcsFile,
+    visu: visuChecked as unknown as SourceVisuConfig,
     configVersion,
     loadedAtMs: Date.now(),
     files,

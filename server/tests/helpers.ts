@@ -59,6 +59,9 @@ export async function startTestRuntime(options: StartTestOptions = {}): Promise<
   const overrides: PipelineOverrides = {
     ...(options.overrides ?? {}),
     push: { ...BASE_PUSH_OVERRIDES, ...(options.overrides?.push ?? {}) },
+    // 测试默认关闭 WCS 库位接入，避免依赖本机 8080 上是否恰好跑着 WCS；
+    // 需要测库位接口的用例显式传 visu: { enabled: true, baseUrl: ... }。
+    visu: { enabled: false, ...(options.overrides?.visu ?? {}) },
   };
   if (!options.noAlarmOverrides) {
     overrides.alarm = { ...BASE_ALARM_OVERRIDES, ...(options.overrides?.alarm ?? {}) };

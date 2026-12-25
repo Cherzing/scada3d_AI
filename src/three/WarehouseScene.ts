@@ -21,7 +21,7 @@ import { buildEquipment, type EquipmentBuild } from './buildEquipment';
 import { buildLoads } from './buildLoads';
 import { loadAllModels, type ModelMap } from './models';
 import { useAppStore, type SiteWithScenarios, type CameraIntent } from '@/lib/store';
-import type { AlarmRecord, DeviceConfig, FloorId, TelemetrySnapshot } from '@shared/protocol';
+import type { AlarmRecord, DeviceConfig, FloorId, SiteInventory, TelemetrySnapshot } from '@shared/protocol';
 
 export const SITE_LAYOUT = layoutJson as unknown as SiteLayout;
 
@@ -383,7 +383,9 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   const hall: HallBuild = buildHall(layout, mats, tex);
   scene.add(hall.group);
 
-  const racks: RackBuild = buildRacks(layout, mats, tex);
+  // 货位占用：config/visu.yaml enabled 时用 WCS 真实位图逐货位建托盘；否则回退演示填充率。
+  // racks / loads 用 let：WCS 首轮快照晚于场景初始化到达时（或刷新后占用变化时）整体重建。
+  let racks: RackBuild = buildRacks(layout, mats, tex, store.inventory);
   scene.add(racks.group);
 
   // 设备到逻辑输送线的映射（用于 3D 点击）
@@ -429,7 +431,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   // 让 AGV / 机械臂等在 floorGroups 中，堆垛机在全局组中
   // buildEquipment 已把 cranes 放在 group 中，AGV/机械臂在 floorGroups 中
 
-  const loads = buildLoads(
+  let loads = buildLoads(
     {
       arms: layout.arms.map((a) => ({ id: a.id, x: a.x, y: a.y, z: a.z })),
     },
@@ -438,6 +440,61 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     models,
   );
   scene.add(loads.group);
+
+  /**
+   * 当前场景实际采用的占用签名（只看内容，不含 updatedAt）：仅当占用发生变化时才重建，
+   * 避免每次 5 分钟定时刷新都重建 2 万多个托盘实例。
+   */
+  const inventorySignature = (inv: SiteInventory | null): string => {
+    if (!inv || inv.stale || !inv.racks?.length) return '';
+    let h = 2166136261;
+    for (const r of inv.racks) {
+      const text = `${r.id}:${r.occupied}:${r.bits}`;
+      for (let i = 0; i < text.length; i += 1) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+    }
+    return `${inv.positionsTotal}:${inv.palletsStored}:${h >>> 0}`;
+  };
+  let occupancySig = inventorySignature(store.inventory);
+
+  /**
+   * 用最新 WCS 货位快照重建 racks / loads。
+   * 说明：货架结构本身（立柱/横梁/层板）与占用无关，但 buildRacks 把结构和占用位一起生成，
+   * 因此这里整体重建；旧实例释放时只释放独占的几何/材质（标牌），实例化网格复用共享 unitBox 与 mats。
+   */
+  function rebuildRacks(inv: SiteInventory | null): void {
+    const oldRacks = racks;
+    const oldLoads = loads;
+    const nextRacks = buildRacks(layout, mats, tex, inv);
+    const nextLoads = buildLoads(
+      { arms: layout.arms.map((a) => ({ id: a.id, x: a.x, y: a.y, z: a.z })) },
+      mats,
+      nextRacks,
+      models,
+    );
+    scene.remove(oldRacks.group);
+    scene.remove(oldLoads.group);
+    scene.add(nextRacks.group);
+    scene.add(nextLoads.group);
+    racks = nextRacks;
+    loads = nextLoads;
+    // 释放旧标牌（独占几何+材质+canvas 贴图）与旧货箱（独占几何+材质）；共享实例化资源不释放。
+    for (const sign of oldRacks.signs) {
+      sign.geometry.dispose();
+      const m = sign.material as THREE.MeshBasicMaterial;
+      m.map?.dispose();
+      m.dispose();
+    }
+    for (const mesh of oldLoads.meshes) {
+      mesh.geometry.dispose();
+      const mat = mesh.material;
+      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+      else mat.dispose();
+    }
+    // 选中的库位仍按坐标存在；但货箱实例已换，旧的拾取引用作废（下次点击重新生成）。
+  }
 
   // 为射线拾取补充 userData
   const pickables: THREE.Object3D[] = [];
@@ -1040,13 +1097,15 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     const now = performance.now();
     const inDoubleWindow = now - lastClick.at <= 360 && Math.hypot(ev.clientX - lastClick.x, ev.clientY - lastClick.y) <= 8;
     if (pick?.type === 'slot') {
-      const { key, point } = pick.hit;
+      const { key, point, slot } = pick.hit;
       if (lastClick.slotKey === key && inDoubleWindow) {
         lastClick = emptyLastClick();
         // 双击库位：只发库位聚焦指令。不调用 selectDevice —— 不选设备、不自动展开右栏（避免画布重排导致双击错位）、不切楼层过滤
         st.focusSlot(key, point);
       } else {
         lastClick = { deviceId: '', slotKey: key, kind: null, point, at: now, x: ev.clientX, y: ev.clientY };
+        // 单击库位：右侧展开「库位详情」面板（WCS 按坐标查询），不移动镜头；双击再聚焦拉近。
+        st.selectSlot({ rackId: slot.row, bay: slot.bay, level: slot.level, depth: slot.depth });
       }
       selectionPoint = null;
       return;
@@ -1132,6 +1191,15 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     }
     if (state.alarms !== prev.alarms) {
       rebuildAlarmVisuals();
+    }
+    if (state.inventory !== prev.inventory) {
+      const nextSig = inventorySignature(state.inventory);
+      if (nextSig !== occupancySig) {
+        occupancySig = nextSig;
+        rebuildRacks(state.inventory);
+        // 货位重建后旧选中槽位可能已无货；保留选中面板但清掉旧拾取环。
+        selectionPoint = null;
+      }
     }
   });
 

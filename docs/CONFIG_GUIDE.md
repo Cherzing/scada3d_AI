@@ -201,6 +201,47 @@ $env:EDGE_TOKEN = "<与 pipeline.edgeToken 相同>"; npm run gateway
 
 ---
 
+## 4A. WCS 库位/托盘接入：`visu.yaml`
+
+库位/托盘数据接入独立于告警数据源，整份配置在 **[`config/visu.yaml`](../config/visu.yaml)**（`source.mode=simulator` 时也会按它拉真实货位；`enabled: false` 完全不访问 WCS）。详见 `docs/API.md` §3A。
+
+```yaml
+version: 1
+enabled: true                 # 库位/托盘接入独立开关
+baseUrl: http://127.0.0.1:8080
+timeoutMs: 5000
+authorization: ''
+schedule: { alarmPollMs: 10000, inventoryRefreshMs: 300000, detailCacheMs: 5000, inventoryTimeoutMs: 120000 }
+endpoints:
+  alarmCurrent: /visu/alarm/current
+  locView: /visu/visual3d/getLocView
+  locDetailById: /visu/visual3d/getLocViewDetailByLocId
+  locDetailByCoord: /visu/visual3d/getDetailByCoordinate
+  palletDetail: /visu/visual3d/getPalletDetail
+  palletInfo: /visu/visual3d/getPalletInfoByPalletId
+  palletLocationInfo: /visu/visual3d/getPalletLocationInfoByPalletId
+inventory:
+  countTypes: [PRODUCT_PALLET, EMPTY_PALLET]
+  ranges: { gang: [1,12], rowno: [1,24], depth: [1,2], xpos: [1,98], ypos: [1,9] }
+  fields: { locId: loc_id, locCode: loc_code, locType: loc_type, palletCode: le_nummer, leType: le_type, gang: gang, rowno: rowno, xpos: xpos, ypos: ypos, depth: depth }
+  dictionary: { locStatus: {...}, locBusinessStatus: {...}, leType: {...} }
+rackMap:
+  rowsPerAisle: 4
+  baysPerRow: 98
+  levels: 9
+  sideSlots: { south: { inner: 2, outer: 1 }, north: { inner: 3, outer: 4 } }
+```
+
+- **改地址/换现场**：改 `baseUrl`（或 `VISU_BASE_URL`），重启；`visu.yaml` 其它字段改动热重载会返回 `restartRequired: ["visu"]`。
+- **换 WCS 版本/字段名**：只改 `endpoints` 或 `inventory.fields`，不用动 `server/sources/visu-source.ts`。
+- **字段口径**：`getLocView` 行是小写 `rowno/xpos/ypos`（由 `inventory.fields` 映射）；详情接口是驼峰 `rowNo/xPos/yPos`（固定按 WCS `LocViewDetailVo` 契约解析，不在 fields 里）。
+- **状态字典**：`dictionary.locStatus` / `locBusinessStatus` / `leType` 用于中文标签；未命中的原值仍透传。
+- **坐标↔排位**：`rackMap` 决定 `(gang,rowno,depth)` → `R-R{gang:02}-{slot}`；`sideSlots` 南/北 × inner(depth1)/outer(depth2) 的 slot 号。修改前请与 `src/data/site-layout.json` 的 48 排 id 对齐。
+- 环境变量：`VISU_ENABLED`、`VISU_BASE_URL`、`VISU_POLL_MS`、`VISU_TIMEOUT_MS`、`VISU_INVENTORY_REFRESH_MS`、`VISU_INVENTORY_TIMEOUT_MS`、`VISU_AUTHORIZATION`。
+- `inventoryTimeoutMs`（默认 120000）只用于全量 `getLocView`：真实 WCS 实测 22,858 行 / 5.7MB、单次 37–39s，不能沿用 `timeoutMs: 5000`（否则快照必然超时）。首次加载约 40s，期间 `inventory.stale=true` 前端用演示占用，加载完 WS 推 `inventory` 自动切真实位图。
+
+---
+
 ## 5. 站点 / 机位 / 演示剧本：`site.yaml`
 
 - `site`: `name/shortName/subtitle/phase/brand/timezone/demo/contact`。`site.demo:false` 会禁用演练接口（`POST /api/demo/scenario` 返回 403）并隐藏/禁用演练面板；生产务必设为 `false`。

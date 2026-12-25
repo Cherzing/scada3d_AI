@@ -8,7 +8,11 @@
 #    http          接收 gateway 通过 POST /api/ingest/events 提交的事件（S7 边缘网关）
 #    mqtt          订阅 MQTT 主题（Sparkplug-like JSON，默认 QoS 1）
 #    redis-streams 通过 Redis Streams 消费组读取边缘事件（幂等、ACK、Pending 重试）
+#    visu          轮询既有 WCS 后端 hengan_cq_wcs_backend 的 /visu/* 接口（告警走事件流）
+#                  WCS 的地址 / 端点 / 字段映射 / 货位范围 / 坐标映射在独立文件 config/visu.yaml
 #  切换为现场模式：把 source.mode 改为 http，并同步填写 plcs.yaml
+#  接入既有 WCS 数据：把 source.mode 改为 visu（只接告警）；库位/托盘数据由 config/visu.yaml 的
+#                    enabled 独立控制（enabled=true 时即使 simulator 也会拉真实货位）
 # =============================================================================
 server:
   port: 8787
@@ -62,3 +66,6 @@ source:
     consumer: twin-01
     blockMs: 5000
     batch: 200
+  # 说明：WCS（hengan_cq_wcs_backend）库位/托盘接入配置在独立文件 config/visu.yaml，
+  #       包含 baseUrl / 端点 / 字段映射 / 坐标范围 / 状态字典 / 轮询周期（与业务代码分离）。
+  #       本文件只保留「选哪种数据源」：mode 改为 visu 即启用 WCS 接入（需重启）。

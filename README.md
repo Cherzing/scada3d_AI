@@ -34,7 +34,7 @@ npm start             # http://127.0.0.1:8787
 | `npm start` | 生产启动：REST + WebSocket + SSE + 静态站点，同一端口 8787 |
 | `npm run dev` | 开发模式（server + vite） |
 | `npm run typecheck` | 前端 + 服务端/网关/测试全量 TS 类型检查 |
-| `npm run test:server` | 服务端 / 状态机 / API / WS / 网关 **49 项**单元与集成测试 |
+| `npm run test:server` | 服务端 / 状态机 / API / WS / 网关 / WCS 库位 **57 项**单元与集成测试（含 server/tests/visu-source.test.ts 8 项） |
 | `npm run test:e2e` | Playwright + Edge 浏览器端到端（20 项断言，含断线续传，自动截图到 `deliverables/qa/e2e/`） |
 | `npm run shots` | 重新生成 `deliverables/renders/` 的 2400×1500 成图（约 4 分钟） |
 | `npm run gateway -- --dry-run` | 校验 `plcs.yaml` 与 `devices.yaml`（12 PLC / 176 点位） |
@@ -55,6 +55,7 @@ npm start             # http://127.0.0.1:8787
 | **填写设备配置** | [`config/devices.yaml`](config/devices.yaml) + [`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md) |
 | 填写 PLC / S7 地址 | [`config/plcs.yaml`](config/plcs.yaml) + [`docs/GATEWAY_S7.md`](docs/GATEWAY_S7.md) |
 | 切换数据源 / 端口 / 演练频率 | [`config/pipeline.yaml`](config/pipeline.yaml) |
+| 配置 WCS 库位/托盘接入（地址、端点、字段映射、坐标、字典） | [`config/visu.yaml`](config/visu.yaml) + `docs/API.md` §3A |
 | 改站点名称、机位、演练剧本 | [`config/site.yaml`](config/site.yaml) |
 | 看告警方案对比、落选方案、S7/OPC UA 差异、迁移路线 | [`docs/ALARM_ARCHITECTURE.md`](docs/ALARM_ARCHITECTURE.md) |
 | 看接口与 WebSocket 协议口径 | [`docs/API.md`](docs/API.md) |
@@ -79,20 +80,20 @@ npm start             # http://127.0.0.1:8787
 | 堆垛机告警定位：设备面板 + 实时遥测 + 巷道视角 | ![](deliverables/renders/05-stacker-focus.png) |
 | 机械臂设备面板：码垛循环 / 今日循环 / 节拍 | ![](deliverables/renders/05b-arm-focus.png) |
 
-- **3D 交互**：左键拖拽旋转、滚轮缩放、右键平移；点击任意设备（堆垛机 / AGV / 输送线 / 离线缠膜机 / 占位块）打开右侧设备遥测面板；**双击**库位货箱拉近聚焦；点击告警列表、3D 告警针或“定位设备”自动飞行到对应设备并切换楼层。
+- **3D 交互**：左键拖拽旋转、滚轮缩放、右键平移；点击任意设备（堆垛机 / AGV / 输送线 / 离线缠膜机 / 占位块）打开右侧设备遥测面板；**单击库位货箱打开右侧「库位详情」面板**（WCS 按坐标查：库位状态/业务状态/托盘/物料；空库位也能查），**双击**货箱拉近聚焦；点击告警列表、3D 告警针或“定位设备”自动飞行到对应设备并切换楼层。
 - **楼层**：`ALL` 全楼剖视 / 1F 出库与缓存 / 2F 入库输送 / 3F 入库与 AGV。切换时隐藏其它楼层的设备与夹层，并飞到对应机位。
 - **机位**：全景总览 / 立体库区 / 2F 输送 / 3F 入库 / 1F 接驳 / 俯视；支持自动巡航与重置。
 - **告警处置**：告警中心（全部记录、筛选、搜索、CSV 导出、定位、确认、人工复位）；右侧实时告警面板（最高优先级 spotlight + 队列 + 最近恢复）；设备面板可确认/复位单台设备告警。
 - **演练**：注入 5 种典型场景、突发注入、重复投递、乱序事件、暂停/恢复消费、全部复位；所有操作都走真实后端事件链路，不是只改前端状态。
 - **数据链路**：实时查看模式、seq、吞吐、边缘延迟、去重、乱序、续传、缓冲水位、WS 客户端，以及「旧方案 vs 新方案」与七段链路图。
 - **设备台账**：34 台已接入设备（12 堆垛机 / 16 AGV / 3 逻辑输送线 / 3 离线缠膜机，全部 sceneNode 可在场景中解析，无孤儿节点），按类型/楼层筛选，搜索并跳转定位。
-- **标注与提示**：3D 告警针（紧急/警告/提示）、告警时 3D 红色/琥珀色光柱与地面呼吸环、选中设备地面环、悬停设备提示、单击设备选中 / 双击设备拉近聚焦放大（输送线按 7 个逻辑设备归属，镜头与选中环落在被点中的那一段，不飞回整线固定锚点）、库位货箱双击对准点击命中点拉近 7 m（不选中设备、不切楼层过滤，货架结构会遮挡后方设备/货位不穿透）、操作 Toast、链路状态。
+- **标注与提示**：3D 告警针（紧急/警告/提示）、告警时 3D 红色/琥珀色光柱与地面呼吸环、选中设备地面环、悬停设备提示、单击设备选中 / 双击设备拉近聚焦放大（输送线按 7 个逻辑设备归属，镜头与选中环落在被点中的那一段，不飞回整线固定锚点）、**单击库位货箱查看 WCS 库位详情**、库位货箱双击对准点击命中点拉近 7 m（不选中设备、不切楼层过滤，货架结构会遮挡后方设备/货位不穿透）、操作 Toast、链路状态。
 
 ### 图形与性能
 
 - Three.js r183 + ACES tone mapping + PCF 阴影 + HDRI 环境光（Poly Haven `empty_warehouse_01` 2K，CC0）；所有金属、混凝土、木托、纸箱、缠绕膜等 PBR 贴图由 [`scripts/gen-textures.py`](scripts/gen-textures.py) 程序化生成。
 - **LOD / 实例化**：
-  - 42,336 个货位 → 按 `buildRacks.ts` 逐货位生成在库托盘实例：用 `shared/demo-occupancy.ts` 的确定性演示占用（**27,833 / 42,336 = 65.7%**），服务端 KPI「在库托盘」同源取值（画面与 KPI 完全一致）；**货架内只存一种货——恒安抽纸成品箱托盘**，立体库模式为纯色长方体占位（`rack-load-box` 单 InstancedMesh）。
+  - 42,336 个货位 → 按 `buildRacks.ts` 逐货位生成在库托盘实例：接 WCS 真实位图时逐位渲染，未接入时用 `shared/demo-occupancy.ts` 的确定性演示占用（**27,833 / 42,336 = 65.7%**），服务端 KPI「在库托盘」同源取值（画面与 KPI 完全一致）；**货架内只存一种货——恒安抽纸成品箱托盘**，立体库模式为纯色长方体占位（`rack-load-box` 单 InstancedMesh）。
   - 77 台 AGV（1F 西翼 56 + 3F 21）：拉近时使用高模，远景使用轻量代理；隐藏楼层、未选中的 LOD、静止的车不再重写实例矩阵。
   - 12 台堆垛机：同型号共享一套实例化骨架（每 GLB 节点一个 `InstancedMesh`，12 台 = 41 个 DC，8 台 = 81 个 DC，原来是 528 / 648 个），关节与载货台/货叉逐帧写实例矩阵；高模不参与 shadow pass，阴影用低面数代理投射；拾取改用不可见代理盒 + `instanceIds`，不再对 5.7 万三角形高模做射线检测。堆垛机 GLB 内的 `FloorRail` 随车移动会变成“移动的轨道”，实例化时用 `skipNodes: ['FloorRail']` 跳过，通长地轨由场景统一铺设。
   - 建筑/道具静态合批：`mergeStaticMeshes` 把同材质静态散件（窗框、天窗框、外墙竖梃、地面标线、围栏、安全锥、控制柜、提升机/缠膜机机身、机械臂围栏）合成单个 Mesh；堆垛机端头支架/天轨改为实例化。
@@ -157,9 +158,23 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 
 为了不让你再改 WCS 的 Java 代码，本次已经实现一个独立桥接：**[`scripts/wcs-rmq-bridge.mjs`](scripts/wcs-rmq-bridge.mjs)** + [`config/wcs-bridge.yaml`](config/wcs-bridge.yaml) + [`docs/WCS_INTEGRATION.md`](docs/WCS_INTEGRATION.md)。它默认新建 `WEB_SCADA_ALARM_TWIN_Q` 并绑定到 `koms`/`WEB_SCADA_ALARM_SINGLE_KEY`，**不跟 WCS 自己的消费者抢同一条队列**；按可配置字段映射转成 `/api/ingest/events` 的 `events[]`，手动 ack、失败重试、毒消息丢弃。已通过 **5/5 映射单测**与 `--self-test`；**但尚未连接真实 RabbitMQ，也未见过该队列的真实消息 body**——字段映射是保守候选，首次联调只需按真实样例改 `mapping`，不用改代码。给我一条样例或一个测试 broker，我可以在 30 分钟内完成真实联调。
 
+#### WCS 库位 / 托盘数据接入（`config/visu.yaml`，已实现）
+
+WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何代码、不提供写回**（托盘位置修改 `PUT` 未接）。所有 WCS 细节都放在独立配置 **[`config/visu.yaml`](config/visu.yaml)**：`baseUrl`、7 个接口路径、字段映射、坐标范围、状态字典、`rackMap`、轮询/缓存周期；适配器 `server/sources/visu-source.ts` 不再硬编码任何 URL/字段/范围。
+
+- **独立开关**：`visu.yaml` 的 `enabled: true` 时，即使 `source.mode=simulator`（演练告警），也会拉取真实 WCS 货位占用与详情——告警数据源与库位数据源解耦；`enabled: false` 时完全不访问 WCS。
+- **货位占用**：`getLocView`（`v_le_with_location`）按 `loc_id` 去重 → 48 排位图 → `bootstrap.inventory` / WS `snapshot.inventory`；刷新后通过 WS/SSE `inventory` 消息推送，三维场景仅在位图内容变化时重建 `racks/loads`。真实库 `hengan_cq` 实测 **22,732 占用 / 42,336 = 53.7%**（过滤 `xpos 99/100` 125 行、`le_type=DEFAULT`；每巷占用 1:2932 2:1431 3:2777 4:1614 5:2325 6:2384 7:1754 8:1996 9:1552 10:1518 11:1237 12:1212）。
+- **库位详情**：点击三维货箱 → 右栏「库位详情」面板 → `GET /api/locations/slot?rackId&bay&level` → WCS `getDetailByCoordinate`（空库位也能查）→ 展示 locCode / locStatus / locBusinessStatus / occupied / 托盘 / 物料（qty、receiveTime、materialCode…）。也支持 `GET /api/locations/:locId` 与 `GET /api/locations/detail?gang&rowNo&xPos&yPos&depth`。`locStatus`/`locBusinessStatus` 原值透传 + `visu.yaml dictionary` 中文翻译。
+- **托盘接口**：`GET /api/pallets/conveyor`（输送线托盘 1,924 条）、`/api/pallets/:palletId/info`、`/api/pallets/:palletId/location`、`/api/visu/status`（排障统计）。
+- **实测数据**：`hengan_cq`（本机 SQL Server 127.0.0.1:1433，与 WCS `application-dev.yml` 一致）`t_bas_loc type='BIN'` 43,201 个；`v_le_with_location` 22,858 行 / 22,857 loc（loc_id=1030193 挂 2 个托盘）；`v_loc_stock_summary` 43,202 行 / 43,201 loc（含空库位；LOCKED 786 个）；`storage_time` 全为 NULL 是 WCS 视图真实值。
+- **验证方式**：`server/tests/visu-source.test.ts` 8 项（配置加载/校验/env/哈希、聚合/去重/位序、42336 货位双射、详情归一化/缓存、HTTP 代理、WS inventory 推送、enabled=false 503）。另外把 `hengan_cq` 的真实视图导出（`_diag/db/wcs_real/*.tsv`）做了本地 mock WCS，端到端核对 twin 输出与 SQL 完全一致：**22,732 / 42,336 = 53.7%**，48 排；坐标/槽位/空库位/托盘接口均通过。**已连接真实 WCS 8080 联调通过**（`mvn install` + `spring-boot:run` 启动真实 WCS）：真实 `getLocView` 返回 22,858 行 / 5.7MB，单次约 37–39s → 新增 `schedule.inventoryTimeoutMs: 120000` 独立长超时（默认 5s 必超时）；真实详情 JSON 坐标是小写 `xpos/ypos`（Lombok getter 经 Jackson 命名），适配器已兼容两种大小写并补单测。联调结果：bootstrap inventory 22,732/42,336=53.7%、48 排、stale=false；按坐标/按 locId/按槽位详情、输送线托盘 1,924 条、托盘信息接口、404 均正确；浏览器点击货箱右栏显示真实库位详情（R0110010902，物料 ADA00839 qty 25）。
+- 文档：[`docs/API.md` §3A](docs/API.md)（接口与字段完整说明）。
+
+---
+
 ## 5. 配置化：你只需要改 `config/`
 
-详细字段与示例见 **[`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md)**。四个文件职责：
+详细字段与示例见 **[`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md)**。五个文件职责：
 
 | 文件 | 你改什么 |
 | --- | --- |
@@ -167,6 +182,7 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 | [`config/plcs.yaml`](config/plcs.yaml) | S7 PLC 连接（host/rack/slot/pollMs）与每台设备的 DB 地址（alarmFlag/alarmCode/heartbeat/posX/liftY/forkZ…） |
 | [`config/pipeline.yaml`](config/pipeline.yaml) | 数据源模式（simulator/http/mqtt/redis-streams）、端口、去抖、自动演练频率、WS/缓冲参数 |
 | [`config/site.yaml`](config/site.yaml) | 站点品牌、楼层、机位、演练剧本（`scenarios`） |
+| [`config/visu.yaml`](config/visu.yaml) | **WCS 库位/托盘数据接入**（独立于业务代码）：`enabled`、baseUrl、7 个只读端点、字段映射、坐标范围、状态字典、坐标↔排位 `rackMap`、轮询/缓存周期 |
 
 **只加一台设备的最小示例**（追加到 `devices.yaml` 的 `devices:` 下）：
 
@@ -234,7 +250,7 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 
 1. **真实 S7 采集**：`gateway` 按 `nodes7` 真实 API 实现并通过 `--dry-run`/`--simulate` + 断网 outbox 续传测试，但**没有连接过真实 S7-1500/1200 PLC**；DB 块地址、`alarmCode` 的 `s7Value` 映射、心跳标签、轮询周期都需按现场 TIA 项目/点表核对。真实采集建议先小范围灰度、对照 PLC 在线监视验证。
 2. **真实 AGV / Lothar 接入**：AGV 遥测目前由模拟器生成；Lothar 接口坐标/状态/告警码尚未接入实时适配器。需要现场 `robot/status`、映射表与频率限制确认；现场 AGV 告警键已改为 Excel 的 `Axxxx / Cxxxx / Gxxxx` 等 312 条真实码（旧数字码 129–132 已不再使用）。
-3. **真实 KPI**：在库托盘、今日入库/出库、吞吐、MTTR 等是演示估算（占用率/库存随模拟器平滑变化），没有接 WMS / 库存表；现场接入时应替换为真实汇总 SQL（架构已留 `metrics` 层）。
+3. **真实 KPI**：**在库托盘 / 占用率已接 WCS 真实货位**（`config/visu.yaml`，见 §4；hengan_cq 实测 22,732 / 42,336 = 53.7%，`positionsTotal`、`palletsStored`、`occupancyPct` 与三维位图同源）；今日入库/出库、吞吐、MTTR 仍是演示估算，没有接 WMS 单据。
 4. **MQTT / Redis Streams 适配器**：有单测与配置，未连真实 broker 联调。
 5. **目标机性能**：在 Intel Iris Xe 核显 + Edge headless 上，总览独立 rAF 实测约 **5–7 FPS**（1600×1000 DPR1；DC≈3.3k、TRI≈13.9M；DWG 尺寸修正后 42,336 货位），成图 2400×1500 需要更强 GPU 或更长等待；未在 4K 大屏、多屏或低配工控机上压测。`?quality=low`（关阴影/DPR0.8）和 `?post=on` 需要按现场硬件验收。上一版 HUD 的 17–22 FPS 是 dt 钳位造成的虚高，已撤回。
 6. **真实设备外观**：无现场视频/照片，模型为原创通用设计；如要“像现场那台”，请提供 AGV、堆垛机、机械臂、输送机/夹具/缠膜机/纸箱规格的视频或照片，可据此重塑（`blender/build_assets.py` 可重建、`manifest.json` 管约定）。
