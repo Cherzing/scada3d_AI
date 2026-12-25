@@ -3,7 +3,10 @@ import { AlertTriangle, Check, CheckCircle2, Info, RotateCcw, X } from 'lucide-r
 import { BrandMark } from './Logo';
 import { useAppStore } from '@/lib/store';
 import { fmtInt, typeLabel } from '@/lib/format';
+import { SITE_LAYOUT } from '@/three/WarehouseScene';
 import type { DeviceType } from '@shared/protocol';
+
+const sceneStats = SITE_LAYOUT.stats as { agvs?: number; cranes?: number; conveyors?: number };
 
 /* ---------------------------------- 启动加载 ---------------------------------- */
 
@@ -107,7 +110,7 @@ export function LoadingScreen({ ready, sceneReady, error, onRetry }: { ready: bo
 
       <div className="boot-foot">
         <span>12 巷道 · 42,336 货位</span>
-        <span>146 AGV · 12 堆垛机 · 8 码垛设备 · 740 输送段</span>
+        <span>{sceneStats.agvs} AGV · {sceneStats.cranes} 堆垛机 · {sceneStats.conveyors} 输送段</span>
         <span>实时事件 · WebSocket 推送 · 前端零轮询</span>
       </div>
     </div>

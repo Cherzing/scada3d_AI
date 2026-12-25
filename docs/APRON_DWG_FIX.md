@@ -1,6 +1,6 @@
 # 1F 靠货架 Murata 双链输送机带：DWG 还原与对齐修复
 
-> 问题：旧 `site-layout.json` 中 1F `ASRS-APRON` 48 段来自 `cad_1f_floorplan.html` 的旧派生数据，被压成 `1/2 m × 1/1.2 m` 的通用链条机/滚筒机，各排东端出现在 x=5.8 / 7.05 / 7.8 三个位置，部分直接伸入货架；`buildConveyors.ts` 又把它画成单张皮带 + 稀疏电机盒，与现场照片的双链、蓝梁、黄护边、每单元电机不一致。
+> 问题：旧 `site-layout.json` 中 1F `ASRS-APRON` 48 段来自 `cad_1f_floorplan.html` 的旧派生数据，被压成 `1/2 m × 1/1.2 m` 的通用链条机/滚筒机，各排东端出现在 x=5.8 / 7.05 / 7.8 三个位置，部分直接伸入货架；`buildConveyors.ts` 又把它画成单张皮带 + 细高支腿 + 两侧悬浮黄护栏 + 稀疏电机盒，与现场照片对不上（现场是花纹钢板台面、沟槽里两条滚子链、深腹蓝槽梁 + 短腿、凹槽里的卧式减速机，**没有护栏**）。
 
 ## 1. DWG 权威源（逐图元）
 
@@ -25,25 +25,29 @@
 | `scripts/build-layout.mjs` | 1F 不再抄 HTML 的 48 个旧链/辊段，改读 DWG 数据逐排重建；保留旧 `P01001…P01092` 逻辑 ID 并顺序重绑（`P01004` 仍为靠货架大单元）；`deckHeight=0.72 m` 为照片装配值（DWG 平面无高度标注）。**后续更新（货架 4 排闭环后）**：已废弃“东端统一 x=5.85 m、北端排 z=62.56”的临时锚点，改为与货架同一刚体映射 `x_west = ax0_mm/1000 - 93.4455`、`z = 54.0 - A_y/1000`（吸附至货架排精确 Z）。 |
 | `src/three/types.ts` | `Conveyor` 新增 `template/unitType/chainCount/palletFrame/dwgHandle/dwgBlock/dwgRowY` 等溯源字段。 |
 | `src/three/materials.ts` | 新增现场钢蓝 `convBlue`、深蓝台面 `convBlueDark`。 |
-| `src/three/buildConveyors.ts` | `template="murata"` 独立建模：蓝色长纵梁/端座/横撑、中央深蓝台面、**左/右两条链道 + 逐节链板（每单元约 32–44 节）+ 两端链轮**、每单元一套减速电机/齿轮箱/风扇、双黄护边、蓝支腿/调平脚、端部光电；不再使用 `idx%5` 随机电机或整张皮带。其它楼层/带外输送机保留通用模型。 |
+| `src/three/buildConveyors.ts` | `template="murata"` 独立建模（按现场 5 图 + 2 视频重做）：**满宽蓝色花纹钢板台面**（贴图）+ 每 ~0.42 m 一道浅横向折弯筋 + **沟槽里两条 2.5″ 滚子链**（逐节链板/滚子/销轴头，顶面略高出台面）+ 两端外露 13 齿链轮与轴承夹板 + **深腹蓝色槽梁（~0.30 m）/端座/横撑 + 贴地短腿 + 可调地脚** + **几乎满宽的凹槽**（槽底低 ~0.19 m，槽内卧式蜗轮蜗杆减速机：散热筋电机筒/风扇罩/方形蜗轮箱/接线盒/电缆半环）+ 凹槽**沿输送方向两端各一块芥末黄聚氨酯护垫**（横跨幅宽、顶面高出台面 ~60 mm，兼作端壁）+ 凹槽两端台面接缝上的**镀锌压板与朝上螺栓** + 端部光电（不锈钢立杆 + 灰色光电头）；**删除两侧黄护栏与整张皮带**。其它楼层/带外输送机保留通用模型。 |
+| `src/three/materials.ts`（补） | 按照片取样调基色：`motorGray #48525A`（灰绿铸铁漆）、`padYellow #A2690C`（芥末琥珀聚氨酯）、`convBlue #0C3456`、`convBlueDark #08243A`、`convDeck`（rough .72 / metal .06，贴图 + 法线 + 粗糙度）、`chainSteel #333130`、`sprocketSteel #8A877F`、`convPaint #0D3352`。 |
+| `scripts/gen-conveyor-textures.py` + `public/textures/conv_deck{,_normal,_rough}.jpg` | 程序生成 1024² 可平铺花纹钢板贴图（1 m²）：菱形防滑纹反照率 + 法线 + 粗糙度。 |
+| `scripts/render-apron-qa.mjs` | 新增 QA 出图脚本：机位不写死坐标，从 `site-layout.json` 的 `murata` 单元反推排/取样排/驱动站并输出 `report.json`。 |
 | `server/tests/layout-apron.test.ts` | 3 条 DWG 回归测试：22 排/48 单元/外廓/20 mm 间隙/逐单元 DWG `ax0_mm` 西端对齐与全局最小西端 0.515 m/货架共线/规格数量/货架 12 巷道×4 排=48 排、117.6 m·9层·2.25 m·1.2 m 深不回退。 |
 | `docs/SITE_RECONSTRUCTION.md`、`README.md` | 更新来源、尺寸口径与限制说明。 |
 
 ## 3. 验证
 
-- `node scripts/build-layout.mjs`：`conveyors=740`（1F 282 / 2F 273 / 3F 185）不变；`murata` 48 单元，19 中 + 22 大 + 7 短。
-- `npm run build`：前后端 TypeScript typecheck 通过，Vite build 1732 modules 通过，esbuild server bundle 通过。
-- `npm run test:server`：**48 / 48 通过**。
-- Playwright/Edge 实机渲染：`deliverables/qa/apron/`（无 console error）：
-  - `01-murata-closeup.png`：双链、链轮、蓝梁、黄护边、电机特写；
-  - `02-apron-alignment.png`：多排靠货架带，端面统一贴齐货架西端；
-  - `03-apron-bank.png`：三单元排（1800 + 2500 + 1120 mm）近景；`03-apron-top.png`：带区俯视；
-  - `04-overview.png`：默认总览可正常加载；
-  - `report.json`：15 组 Murata 实例化部件计数：纵梁96、端座96、横撑144、台面48、链床96、链板1620、链轮192、护边96、电机96、齿轮箱48、风扇48、支腿192、地脚192、传感器杆48、传感器48。
-- 实例化后渲染统计：DC=3280、三角形≈13.79 M（与修复前≈13.79 M 同一量级）。
+- `node scripts/build-layout.mjs`（2026-12-25 asrs-only 重建后）：`conveyors=114`（1F 48 / 2F 3 / 3F 63，全部 `template="murata"`）；其中 1F 靠货架带 22 排 / 48 单元，19 中 + 22 大 + 7 短。
+- `npx tsc -p tsconfig.json --noEmit`：通过；`npx vite build`：通过。
+- 服务端回归 `npx tsx --test server/tests/*.test.ts`：**49 / 49 通过**（`layout-apron.test.ts` 的断言已随 asrs-only 重建由并发工作同步更新）。
+- Playwright/Edge 实机渲染 `deliverables/qa/apron/`（`errors=[]`，机位与复现见该目录 README）：
+  - `01-murata-closeup.png`：花纹钢板台面、两条 2.5″ 滚子链（链板/滚子/销轴头）、深腹蓝槽梁、短腿地脚、端部光电，**无黄护栏**；
+  - `02-drive-station.png`：几乎满宽的凹槽 + 槽内卧式蜗轮蜗杆减速机（电机筒/风扇罩/蜗轮箱/接线盒/电缆）+ 芥末黄聚氨酯护垫 + 镀锌压板与朝上螺栓；
+  - `03-apron-bank.png`：多排与货架柱脚的关系（无穿模、排内 20 mm 间隙）；
+  - `04-apron-alignment.png`：整片带区，19 条排西端面齐于 x=17.054 m（13 双 + 6 三单元；`site-layout.json` 目前形状为 12×1.26×2.52 + 10×1.261×2.521 + 12×1.06×1.82 + 7×1.061×1.82 + 4×1.22×1.26 + 3×1.141×1.261，48 单元 / 22 排）、2 条单单元排（z=50.00 / 107.86）西端 x=18.873 m、1 条 `2500+1120` 排在 z=85.75 西端 x=18.843 m；各排正对各自货架排（只显示 1F 的取证图）；
+  - `05-overview.png`：默认「全景总览」+ 完整 HUD（当前亮色/冷青 UI 排版）；
+  - `report.json`：**38 组** `murata-*` InstancedMesh 计数（台面 7 组共 212 片、侧梁 96、链板/滚子/销轴/绕端 15,092、13 齿链轮 192、电机 89、蜗轮箱 171、风扇罩/接线盒各 48、黄护垫 164、压板 82、螺栓 410、光电 48 等）。
+- 实例化后渲染统计：DC=377、三角形≈5.57 M、instances=367,377、meshes=452（较上一轮 8.28 M 的差异来自其它场景部件并发精简）。
 
 ## 4. 口径与未闭环项（不要当作 DWG 实测）
 
 - **已确定**：单元外廓/托盘框/链线/黄边来自 DWG 匿名块图元；48 插入、22 排、20 mm 间隙、4320/5460/3640/2500 排外廓、117.6 m 货架、21.3–21.4 m 货架高/2.25 m 层距来自 DWG。
 - **装配锚点（已更新）**：早期版本因货架平面未闭环，临时以“每排东端=5.85 m、北端排 z=62.56”为装配约束；在解出 `A$C13AE4415` 内全部 12 组（8 个 `xhs` + 4 个 `RACK 双工位`）的真实 4 排平面后，该临时约束已废弃。现在靠货架输送带与货架共用同一刚体映射（`SCENE_X_FROM_DWG=-93.4455 m`、`SCENE_Z_FROM_DWG=54.0 m`），单元 `ax0_mm`、排 `A_y` 均为 DWG 局部实测值，仅整体平移到场景坐标系。
-- **未证/需现场复核**：`deckHeight=0.72 m`、电机/链轮/支腿具体外观按现场照片建模，DWG 平面不给这些高度/外观；DWG 托盘位文字 `42864` 与按实测几何计算的 48 排 × 98 位 × 9 层 = 42336 存在差异（以实测几何为准）；2F/3F 输送机仍为旧派生通用模型，未宣称 Murata 实测规格。
+- **未证/需现场复核**：`deckHeight=0.72 m`、台面花纹板 / 双链规格 2.5″ / 凹槽深 0.19 m / 护垫高出 60 mm / 电机与支腿外观均按现场照片与视频逐帧目测建模，DWG 平面不给这些高度/外观尺寸；DWG 托盘位文字 `42864` 与按实测几何计算的 48 排 × 98 位 × 9 层 = 42336 存在差异（以实测几何为准）；2F/3F 输送机仍为旧派生通用模型，未宣称 Murata 实测规格。

@@ -104,7 +104,7 @@ link resumed · WS reconnect restores live status · WS reconnect continues even
 | `05b-arm-focus.png` | 机械臂设备面板（码垛循环 90%、节拍、底座标高） |
 | `06-alarm-center.png` | 告警中心全量列表/筛选/处置 |
 | `07-link-pipeline.png` | 数据链路七段图、新旧方案对比、KPI/时钟 |
-| `08-device-registry.png` | 54 台已接入设备台账/筛选/搜索 |
+| `08-device-registry.png` | 设备台账/筛选/搜索（旧版 54 台；完整立库版已对齐为 34 台） |
 | `09-demo-console.png` | 演练控制台（7 场景、突发、重复、乱序、暂停/恢复） |
 | `beauty-*.png` | 无 UI 干净版（overview/picking/robots/AGV/stacker/arm） |
 | `frames/robot-*.png` | 连续帧检查样本 |

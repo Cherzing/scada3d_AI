@@ -1,0 +1,100 @@
+# =============================================================================
+#  恒安纸业 · 重庆三期 | WCS（hengan_cq_wcs_backend）库位/托盘数据接入配置
+# -----------------------------------------------------------------------------
+#  · 本文件是「数据接入」与「业务代码」的隔离层：
+#      - 厂商接口路径、字段名、类型字典、坐标映射规则、轮询周期都在这里；
+#      - server/sources/visu-source.ts 只保留通用的轮询/缓存/映射机制，不再写死 WCS 细节。
+#  · 现场库：hengan_cq（application-dev.yml → jdbc:sqlserver://127.0.0.1:1433;databaseName=hengan_cq）
+#  · 修改本文件后调用 POST /api/admin/reload；visu.* 变更属于 restartRequired，需重启进程。
+#  · 环境变量覆盖：VISU_BASE_URL / VISU_POLL_MS / VISU_TIMEOUT_MS / VISU_INVENTORY_REFRESH_MS / VISU_INVENTORY_TIMEOUT_MS / VISU_AUTHORIZATION
+# =============================================================================
+version: 1
+
+# ---- 开关 ----
+# WCS 库位/托盘接入独立开关：与告警数据源 source.mode 解耦。
+#   true  = 即使 source.mode=simulator，也按本文件去拉 WCS 的货位占用与库位/托盘详情；
+#   false = 完全不访问 WCS。
+# 告警是否从 WCS 拉取仍由 config/pipeline.yaml 的 source.mode=visu 决定（不会重复接告警）。
+enabled: true
+
+# ---- 连接 ----
+baseUrl: http://127.0.0.1:8080
+timeoutMs: 5000
+# 可选：WCS 若要求登录态，填 Authorization 头（如 "Bearer xxx" 或 Cookie）
+authorization: ''
+
+# ---- 轮询节奏（毫秒）----
+schedule:
+  # 告警轮询周期（后端自身 10s 扫一次 PLC，轮询更快没有收益）
+  alarmPollMs: 10000
+  # 货位占用快照刷新周期；0 = 只在启动时拉一次
+  inventoryRefreshMs: 300000
+  # 库位/托盘详情查询缓存（同一 locId/palletId 在缓存期内不重复打 WCS）
+  detailCacheMs: 5000
+  # 全量货位 getLocView 的单次超时：现场实测 22,858 行约 5.7MB、耗时 37–39s
+  # （SQL Server 全表 join + 序列化），不能用普通请求的 timeoutMs(5s)。
+  inventoryTimeoutMs: 120000
+
+# ---- WCS 只读接口路径（按现场 WCS 版本可改）----
+endpoints:
+  alarmCurrent: /visu/alarm/current
+  locView: /visu/visual3d/getLocView
+  locDetailById: /visu/visual3d/getLocViewDetailByLocId
+  locDetailByCoord: /visu/visual3d/getDetailByCoordinate
+  palletDetail: /visu/visual3d/getPalletDetail
+  palletInfo: /visu/visual3d/getPalletInfoByPalletId
+  palletLocationInfo: /visu/visual3d/getPalletLocationInfoByPalletId
+
+# ---- 货位占用聚合（getLocView 行 → 48 排位图）----
+inventory:
+  # 计入「占用」的托盘类型（空托盘也占库位，默认都算）
+  countTypes: [PRODUCT_PALLET, EMPTY_PALLET]
+  # 物理库位坐标范围（xpos 99/100 是 WMS 多配的空列，不在范围内会被丢弃）
+  ranges:
+    gang: [1, 12]
+    rowno: [1, 24]
+    depth: [1, 2]
+    xpos: [1, 98]
+    ypos: [1, 9]
+  # WCS getLocView 返回的字段名 → 适配器内部字段名
+  fields:
+    locId: loc_id
+    locCode: loc_code
+    locType: loc_type
+    palletCode: le_nummer
+    leType: le_type
+    gang: gang
+    rowno: rowno
+    xpos: xpos
+    ypos: ypos
+    depth: depth
+  # 状态字典（展示用；原值仍原样透传，前端按此翻译）
+  dictionary:
+    locStatus:
+      AVAILABLE: 可用
+      LOCKED: 锁定
+      FAULT: 故障
+    locBusinessStatus:
+      IN: 仅可入库
+      IN_ONLY: 仅可入库
+      OUT: 仅可出库
+      OUT_ONLY: 仅可出库
+      IN_AND_OUT: 可入可出
+      NOT_IN_OUT: 不可入不可出
+    leType:
+      PRODUCT_PALLET: 成品托盘
+      EMPTY_PALLET: 空托盘
+      DEFAULT: 未知类型
+
+# ---- 库位坐标 → 三维排位映射（替代代码里写死的 depth/side → slot）----
+#  数据库 (gang, rowno, depth) → 排 id `R-R{gang:02}-{slot}`
+#  rowno 为全局 1..24：每巷 2 个业务排（奇=南侧，偶=北侧），每排 2 个深度位
+#  depth 1=浅库位（靠堆垛机巷道的 inner 排），depth 2=深库位（背离巷道的 outer 排）
+rackMap:
+  rowsPerAisle: 4
+  baysPerRow: 98
+  levels: 9
+  # 业务排（rowno 奇偶）→ 排位编号偏移：南侧占 slot 1/2，北侧占 slot 3/4
+  sideSlots:
+    south: { inner: 2, outer: 1 }
+    north: { inner: 3, outer: 4 }

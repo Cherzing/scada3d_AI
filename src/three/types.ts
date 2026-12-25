@@ -97,6 +97,41 @@ export interface Wrapper {
   z: number;
   y: number;
   yaw: number;
+  /** DWG 实测外廓（米）：沿 X / 沿 Z */
+  w?: number;
+  d?: number;
+}
+
+/** 立体库详图里的配套设备（西翼库前/库后区、2F/3F 端头占位块与配套） */
+export type AuxKind =
+  | 'station'
+  | 'chain'
+  | 'palletLine'
+  | 'shaper'
+  | 'transfer'
+  | 'roller'
+  | 'camera'
+  | 'palletStack'
+  | 'fixture'
+  | 'guard'
+  | 'charger'
+  | 'placeholder'
+  | 'forklift';
+
+export interface AuxItem {
+  id: string;
+  floor: FloorId;
+  kind: AuxKind;
+  /** 外廓中心（场景米） */
+  x: number;
+  z: number;
+  /** DWG bbox 世界轴向尺寸（米）：沿 X / 沿 Z */
+  w: number;
+  d: number;
+  yaw?: number;
+  /** 溯源：DWG 块名 / 图层 */
+  block?: string;
+  layer?: string;
 }
 
 export interface Lift {
@@ -136,6 +171,26 @@ export interface Deck {
   z1: number;
 }
 
+/** 楼层平面（由 DWG 墙体/结构柱逐段实测）。场景坐标（米）。 */
+export interface FloorPlan {
+  elevation: number;
+  /** [x0, z0, x1, z1] */
+  bbox: [number, number, number, number];
+  areaM2: number;
+  /** 楼板轮廓矩形 [x0, z0, x1, z1] */
+  rects: [number, number, number, number][];
+  columns: { x: number; z: number; w: number; d: number }[];
+  /** 墙线 [x1, z1, x2, z2] */
+  walls: [number, number, number, number][];
+}
+
+export interface RouteLine {
+  floor: FloorId;
+  y: number;
+  /** 扁平坐标数组 [x0, z0, x1, z1, ...] */
+  pts: number[];
+}
+
 export interface FloorLabel {
   id: string;
   text: string;
@@ -164,15 +219,37 @@ export interface SiteLayout {
   agvs: Agv[];
   arms: Arm[];
   wrappers: Wrapper[];
+  /** 立体库详图配套设备（西翼库前/库后区 + 2F/3F 端头占位块/配套） */
+  aux?: AuxItem[];
   fences: Fence[];
   controlCases: ControlCase[];
   structure: {
+    /** 三层真实平面（DWG 实测） */
+    floors: Record<string, FloorPlan>;
+    /** 整厂 bbox { x0, x1, z0, z1 } */
+    bbox: { x0: number; x1: number; z0: number; z1: number };
     westHall: { x0: number; x1: number; z0: number; z1: number; ground: number; roof: number };
     eastHall: { x0: number; x1: number; z0: number; z1: number; ground: number; roof: number };
     slabs: { level: string; y: number; x0: number; x1: number; z0: number; z1: number }[];
     decks: Deck[];
     columnGrid: { x: number[]; z: number[] };
+    /** 立体库模式地面：DWG 1F 墙线栅格化轮廓（scene 米） */
+    ground?: { y: number; source?: string; rects: [number, number, number, number][] };
+    /** 立体库模式 2F/3F 设备承托平台（只铺设备所在区域，不铺整层楼板） */
+    workDecks?: { floor: FloorId; y: number; rects: [number, number, number, number][] }[];
+    /** 立体库模式保留的 DWG 贯通防火墙（洞口已剔除） */
+    fireWalls?: {
+      id: string;
+      axis: 'x' | 'z';
+      x?: number;
+      z?: number;
+      segments: [number, number][];
+      height: number;
+      thickness: number;
+      note?: string;
+    }[];
   };
+  routeLines?: RouteLine[];
   floorLabels: FloorLabel[];
   zones: { id: string; label: string; floor: string; x0: number; x1: number; z0: number; z1: number; tone: string }[];
   stats: Record<string, unknown>;

@@ -232,6 +232,30 @@ code {
   background: var(--shell);
 }
 
+/* 栏折叠：列宽交给同一个变量，网格、toast、演练弹层的定位全部跟着它走。
+   变量必须挂在 .app-shell（而不是 .app-frame）上——.toast-stack 是 .app-frame 的兄弟节点，
+   它的 right: calc(var(--rail-r-w) + …) 也要跟着右栏收窄。
+   栏本身由 App 条件渲染卸载，这里只负责把列宽归零。 */
+.app-shell[data-rail-left='collapsed'] {
+  --rail-l-w: 0px;
+}
+.app-shell[data-rail-right='collapsed'] {
+  --rail-r-w: 0px;
+}
+
+/* 画布外壳：包住 .scene-stage 与两枚栏折叠把手。
+   three.js 会往 .scene-stage 里 appendChild(canvas / .scene-markers)，所以把手必须是它的兄弟。 */
+.stage-shell {
+  grid-area: stage;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.stage-shell > .scene-stage {
+  flex: 1 1 auto;
+}
+
 .scene-stage {
   grid-area: stage;
   position: relative;
@@ -242,7 +266,62 @@ code {
   border-radius: var(--radius);
   border: 1px solid var(--line-2);
   box-shadow: var(--shadow-2);
-  background: #0b0f13;
+  /* 画布兜底底色 = 3D 场景 day 预设的虚空色 #F7F9FC（与 --surface-2 同值）。
+     只在 canvas 首帧前 / 场景未就绪时露出；?look=dusk 时 canvas 会立刻覆盖它。 */
+  background: var(--surface-2);
+}
+
+/* 画布边缘的栏折叠把手：压在画布上方（z-index 高于 .scene-markers 的 6），
+   不用 backdrop-filter，避免每帧重新取样。 */
+.rail-toggle {
+  position: absolute;
+  top: calc(var(--canvas-pad) + 10px);
+  z-index: 20;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--on-canvas-line);
+  background: var(--on-canvas-bg);
+  color: var(--on-canvas-ink);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+  transition: background-color 0.18s var(--ease-out), border-color 0.18s var(--ease-out), color 0.18s var(--ease-out);
+}
+.rail-toggle--left {
+  left: calc(var(--canvas-pad) + 10px);
+}
+.rail-toggle--right {
+  right: calc(var(--canvas-pad) + 10px);
+}
+.rail-toggle:hover {
+  background: var(--on-canvas-bg-hover);
+  border-color: rgb(255 255 255 / 0.34);
+  color: #fff;
+}
+.rail-toggle:focus-visible {
+  outline-offset: 2px;
+}
+.rail-toggle__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--on-canvas-bg);
 }
 .twin-canvas {
   position: absolute;
@@ -2509,8 +2588,9 @@ code {
 
 .toast-stack {
   position: absolute;
-  /* 跟随框架尺寸，不再写死 424：原先这个值与右栏宽度是两处独立常量，改栏宽就会错位。 */
-  top: calc(var(--top-h) + 10px);
+  /* 固定在画布右下角：bottom 避开底栏，right 让开右栏（收起时 --rail-r-w=0，自然贴画布右下角）。
+     不再用 top 定位——右上角是右栏折叠把手，Toast 会把它整个盖住。 */
+  bottom: calc(var(--bot-h) + var(--canvas-pad) + 10px);
   right: calc(var(--rail-r-w) + var(--frame-pad) + 4px);
   z-index: 85;
   display: flex;
@@ -3497,10 +3577,14 @@ code {
 }
 .demo-pop {
   position: absolute;
-  top: calc(var(--top-h) + 8px);
+  /* 与 Toast 同在画布右下角，避开顶栏与右上角的折叠把手。
+     max-height 必须按底部锚定重算：旧值 calc(100vh - 100px) 是给 top 锚定用的，会顶进顶栏；
+     末尾的 72px 额外让出画布右上角把手（顶栏下 18px 起、高 28px）的高度，
+     矮屏 / 窄屏菜单增高到上限时也不会盖住它。 */
+  bottom: calc(var(--bot-h) + var(--canvas-pad) + 8px);
   right: calc(var(--rail-r-w) + var(--frame-pad) + 4px);
   width: 366px;
-  max-height: calc(100vh - 100px);
+  max-height: calc(100vh - var(--top-h) - var(--bot-h) - var(--canvas-pad) - 72px);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--elev-rgb) / 0.18) transparent;
@@ -4025,7 +4109,7 @@ code {
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes toastIn {
-  from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes toastLife {
@@ -4038,7 +4122,7 @@ code {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes demoIn {
-  from { opacity: 0; transform: translateY(-8px) scale(0.985); }
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes flowDot {
@@ -4060,7 +4144,6 @@ code {
   .corner-hint { font-size: 11px; gap: 5px; }
   .bottom-stats__item--dim,
   .bottom-stats__sep:has(+ .bottom-stats__item--dim) { display: none; }
-  .toast-stack { right: calc(var(--rail-r-w) + 16px); top: calc(var(--top-h) + 10px); }
   .boot-top, .boot-foot { left: 24px; right: 24px; }
   .boot-foot { right: 24px; }
   .boot-steps { left: 24px; bottom: 86px; }
@@ -4081,28 +4164,27 @@ code {
   .dock-item { padding: 0 8px; }
   .dock-label { display: none; }
   .link-kpis { width: 290px; }
-  /* 轻提示始终落在画布上方，不盖右栏；只有窄到右栏也收起时才贴右边 */
-  .toast-stack { right: calc(var(--rail-r-w) + var(--frame-pad) + 4px); }
 }
 
-/* 窄屏：左栏整体收起（改为顶栏入口），右栏降宽 */
+/* 窄屏：左栏整体收起，右栏保持宽度。
+   只改变量、不改 grid-template-columns——否则手动折叠的列宽会被媒体查询写死覆盖。 */
 @media (max-width: 1180px) {
-  .app-frame {
-    grid-template-columns: 0 minmax(0, 1fr) var(--rail-r-w);
+  .app-shell {
+    --rail-l-w: 0px;
   }
   .left-rail { display: none; }
-  .toast-stack { right: calc(var(--rail-r-w) + var(--frame-pad) + 4px); }
+  /* 这个宽度下左栏永远不可见，把手也隐藏，避免出现点了没反应的按钮 */
+  .rail-toggle--left { display: none; }
 }
 
 @media (max-width: 900px) {
-  .app-frame {
-    grid-template-columns: 0 minmax(0, 1fr) 300px;
+  .app-shell {
+    --rail-r-w: 300px;
   }
   .topnav { display: none; }
   .corner-hint { display: none; }
   .bottom-stats { display: none; }
   .bottom-dock { overflow-x: auto; }
-  .toast-stack { right: 12px; top: calc(var(--top-h) + 8px); }
   .overlay-panel { padding: 14px; width: calc(100vw - 24px); max-height: calc(100vh - 24px); }
   .alarm-stats { grid-template-columns: repeat(2, 1fr); }
   .link-hero { flex-direction: column; }
@@ -4174,3 +4256,174 @@ code {
     animation: none !important;
   }
 }
+
+/* ---------------------------------- 右栏 · 库位详情（WCS） ---------------------------------- */
+
+.location-panel .device-hero__icon {
+  background: linear-gradient(160deg, rgb(var(--cyan-rgb) / 0.22), rgb(var(--cyan-rgb) / 0.05));
+  border-color: rgb(var(--cyan-rgb) / 0.28);
+  color: var(--cyan);
+}
+.loc-coord {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgb(var(--elev-rgb) / 0.03);
+  border: 1px solid rgb(var(--elev-rgb) / 0.06);
+}
+.loc-coord__label {
+  font-size: 11px;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.loc-coord code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  word-break: normal;
+  flex: 1;
+  min-width: 0;
+}
+.loc-pallet {
+  margin-bottom: 8px;
+  padding: 9px 10px 8px;
+  border-radius: 10px;
+  background: rgb(var(--elev-rgb) / 0.03);
+  border: 1px solid rgb(var(--elev-rgb) / 0.07);
+}
+.loc-pallet__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.loc-pallet__head b {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.loc-pallet__idx {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  flex: none;
+}
+.loc-chip {
+  margin-left: auto;
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.loc-chip.is-product {
+  color: var(--cyan);
+  background: rgb(var(--cyan-rgb) / 0.1);
+  border: 1px solid rgb(var(--cyan-rgb) / 0.2);
+}
+.loc-chip.is-empty {
+  color: var(--ink-3);
+  background: rgb(var(--elev-rgb) / 0.05);
+  border: 1px solid rgb(var(--elev-rgb) / 0.1);
+}
+.loc-pallet__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.loc-pallet__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.loc-pallet__leid {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.75;
+}
+.loc-pallet__empty {
+  margin-top: 7px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.loc-materials {
+  width: 100%;
+  margin-top: 7px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.loc-materials th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 10px;
+  color: var(--ink-3);
+  padding: 3px 4px;
+  border-bottom: 1px solid rgb(var(--elev-rgb) / 0.08);
+  white-space: nowrap;
+}
+.loc-materials td {
+  padding: 5px 4px;
+  vertical-align: top;
+  color: var(--ink-2);
+  border-bottom: 1px dashed rgb(var(--elev-rgb) / 0.06);
+  word-break: break-word;
+}
+.loc-materials tr:last-child td { border-bottom: none; }
+.loc-materials td b {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+.loc-materials td small {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+}
+.loc-materials .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.loc-raw {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 10px;
+  font-size: 11px;
+}
+.loc-raw > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgb(var(--elev-rgb) / 0.06);
+}
+.loc-raw span { color: var(--ink-3); font-family: var(--font-mono); font-size: 10px; }
+.loc-raw b { color: var(--ink-2); font-weight: 500; font-family: var(--font-mono); font-size: 11px; word-break: break-all; text-align: right; }
+.loc-error {
+  margin-top: 12px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgb(var(--red-rgb) / 0.07);
+  border: 1px solid rgb(var(--red-rgb) / 0.2);
+  font-size: 12px;
+}
+.loc-error b { display: block; color: var(--red); font-size: 12px; margin-bottom: 3px; }
+.loc-error p { margin: 0 0 5px; color: var(--ink-2); word-break: break-word; line-height: 1.5; }
+.loc-error__hint { font-size: 11px; color: var(--ink-3); line-height: 1.5; margin-bottom: 7px; }

@@ -5,6 +5,7 @@ export type SnapshotMessage = Extract<ServerMessage, { type: 'snapshot' }>;
 export type AlarmEventMessage = Extract<ServerMessage, { type: 'alarm' }>;
 export type TelemetryMessage = Extract<ServerMessage, { type: 'telemetry' }>;
 export type MetricsMessage = Extract<ServerMessage, { type: 'metrics' }>;
+export type InventoryMessage = Extract<ServerMessage, { type: 'inventory' }>;
 export type ConfigReloadedMessage = Extract<ServerMessage, { type: 'config.reloaded' }>;
 export type DemoEventMessage = Extract<ServerMessage, { type: 'demo.event' }>;
 export type ResyncRequiredMessage = Extract<ServerMessage, { type: 'resync.required' }>;

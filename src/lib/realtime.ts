@@ -181,6 +181,11 @@ export class RealtimeClient {
       store.applyTelemetry(msg);
       return;
     }
+    if (msg.type === 'inventory') {
+      this.lastSeq = Math.max(this.lastSeq, msg.seq ?? 0);
+      store.applyInventory(msg);
+      return;
+    }
     if (msg.type === 'config.reloaded') {
       this.lastSeq = Math.max(this.lastSeq, msg.seq ?? 0);
       store.pushToast({ kind: 'info', title: '配置已热重载', message: `设备 ${msg.devices} 台 · 版本 ${msg.configVersion}` });

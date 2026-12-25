@@ -11,7 +11,21 @@ const FLOOR_SHORT: Record<FloorId, string> = {
   '2F': '拣选与缠膜层',
   '3F': '入库与码垛层',
 };
-const layoutStats = SITE_LAYOUT.stats as { agvsByFloor?: Record<string, number>; conveyorsByFloor?: Record<string, number> };
+const layoutStats = SITE_LAYOUT.stats as {
+  cranes?: number;
+  agvs?: number;
+  arms?: number;
+  conveyors?: number;
+  agvsByFloor?: Record<string, number>;
+  conveyorsByFloor?: Record<string, number>;
+};
+// 立体库模式（asrs-only，完整立库）下场景：12 台堆垛机、77 台 AGV（1F 56 + 3F 21）、114 段 Murata 输送机（无码垛设备）。
+const SCENE_TOTALS = {
+  crane: layoutStats.cranes ?? 12,
+  agv: layoutStats.agvs ?? 0,
+  arm: layoutStats.arms ?? 0,
+  conveyor: layoutStats.conveyors ?? 0,
+};
 
 export function LeftRail() {
   const now = useNow(1000);
@@ -35,33 +49,42 @@ export function LeftRail() {
   const R = 26;
   const C = 2 * Math.PI * R;
 
+  // 立体库模式（asrs-only）：设备编队按「场景内实际建出的数量」统计（来自 site-layout.stats），
+  // 活跃数由服务端台账口径按同比例折算到场景规模；整厂台账（146 AGV / 740 段）不再直接展示。
+  const scaleActive = (active: number | undefined, ledgerTotal: number | undefined, sceneTotal: number) => {
+    if (active == null || !ledgerTotal) return undefined;
+    return Math.min(sceneTotal, Math.round((active / ledgerTotal) * sceneTotal));
+  };
   const fleet = [
     {
       key: 'stacker', label: '堆垛机', en: 'STACKERS', icon: <Boxes size={15} />,
-      total: 12, active: s?.craneRunning, unit: '台',
+      total: SCENE_TOTALS.crane, active: scaleActive(s?.craneRunning, s?.craneTotal, SCENE_TOTALS.crane), unit: '台',
       note: '双立柱 4 · 单立柱 8',
     },
     {
       key: 'agv', label: 'AGV 编队', en: 'FLEET', icon: <Truck size={15} />,
-      total: 146, active: s?.agvActive, unit: '台',
-      note: '顶升 97 · 搬运 49',
+      total: SCENE_TOTALS.agv, active: scaleActive(s?.agvActive, s?.agvTotal, SCENE_TOTALS.agv), unit: '台',
+      note: '1F 56 · 3F 21',
     },
-    {
-      key: 'arm', label: '码垛设备', en: 'PALLETIZING', icon: <Bot size={15} />,
-      total: 8, active: s?.armWorking, unit: '台',
-      note: '3F 后道码垛工段',
-    },
+    // 立体库模式未建码垛设备 → total=0 的行不显示（避免 0/0）
+    ...(SCENE_TOTALS.arm > 0
+      ? [{
+          key: 'arm', label: '码垛设备', en: 'PALLETIZING', icon: <Bot size={15} />,
+          total: SCENE_TOTALS.arm, active: scaleActive(s?.armWorking, s?.armTotal, SCENE_TOTALS.arm), unit: '台',
+          note: '3F 后道码垛工段',
+        }]
+      : []),
     {
       key: 'conveyor', label: '输送线', en: 'CONVEYORS', icon: <Waypoints size={15} />,
-      total: 740, active: s?.conveyorRunning, unit: '段',
-      note: '1F / 2F / 3F 三层贯通',
+      total: SCENE_TOTALS.conveyor, active: scaleActive(s?.conveyorRunning, s?.conveyorTotal, SCENE_TOTALS.conveyor), unit: '段',
+      note: '1F 48 库端 · 2F 3 · 3F 63',
     },
   ];
 
   const floorsMeta: Record<FloorId, string> = {
-    '1F': `${layoutStats.agvsByFloor?.['1F'] ?? 56} AGV · ${layoutStats.conveyorsByFloor?.['1F'] ?? 282} 输送段`,
-    '2F': `${layoutStats.agvsByFloor?.['2F'] ?? 33} AGV · ${layoutStats.conveyorsByFloor?.['2F'] ?? 273} 输送段`,
-    '3F': `${layoutStats.agvsByFloor?.['3F'] ?? 57} AGV · ${layoutStats.conveyorsByFloor?.['3F'] ?? 185} 输送段 · 8 码垛设备`,
+    '1F': `${layoutStats.agvsByFloor?.['1F'] ?? 0} AGV · ${layoutStats.conveyorsByFloor?.['1F'] ?? 0} 输送段`,
+    '2F': `${layoutStats.agvsByFloor?.['2F'] ?? 0} AGV · ${layoutStats.conveyorsByFloor?.['2F'] ?? 0} 输送段`,
+    '3F': `${layoutStats.agvsByFloor?.['3F'] ?? 0} AGV · ${layoutStats.conveyorsByFloor?.['3F'] ?? 0} 输送段`,
   };
 
   return (
@@ -100,8 +123,8 @@ export function LeftRail() {
             );
           })}
         </div>
-        <div className="fleet-note" title={`运行/活跃数为已接入 ${devices.length} 台样本统计；场景共 146 AGV、12 堆垛机、8 码垛设备（6 台六轴机械手 + 2 台传统码垛机）、740 输送段；其余为 CAD 布局中未接入告警/遥测的 AGV 与输送段。`}>
-          统计基于已接入 {devices.length} 台样本 · 场景 146 AGV / 740 段
+        <div className="fleet-note" title={`运行/活跃数为已接入 ${devices.length} 台样本统计；立体库场景共 ${SCENE_TOTALS.crane} 台堆垛机、${SCENE_TOTALS.agv} 台 AGV、${SCENE_TOTALS.conveyor} 段输送机（${SCENE_TOTALS.arm} 台码垛设备，立体库模式下未建）。`}>
+          统计基于已接入 {devices.length} 台样本 · 场景 {SCENE_TOTALS.agv} AGV / {SCENE_TOTALS.conveyor} 段
         </div>
       </section>
 

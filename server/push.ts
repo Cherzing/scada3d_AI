@@ -25,6 +25,7 @@ import { WebSocketServer, WebSocket, type RawData } from 'ws';
 import { PROTOCOL_VERSION } from '../shared/protocol.js';
 import type {
   HelloMessage,
+  InventoryMessage,
   MetricsMessage,
   PongMessage,
   SnapshotMessage,
@@ -439,6 +440,17 @@ export class WsHub {
     }
   }
 
+  /** 货位占用快照刷新（低频、可丢）：只发给已发首包的 OPEN 客户端。 */
+  publishInventory(message: InventoryMessage): void {
+    for (const client of this.clients) {
+      if (!client.initialSent) continue;
+      if (client.ws.readyState !== WebSocket.OPEN) continue;
+      if (client.ws.bufferedAmount > METRICS_BACKPRESSURE_BYTES) continue;
+      this.send(client, message);
+      if (message.seq > client.lastSeqSent) client.lastSeqSent = message.seq;
+    }
+  }
+
   async stop(): Promise<void> {
     if (!this.started) {
       this.clients.clear();
@@ -570,9 +582,17 @@ export class SseHub {
     }
   }
 
-  /** 事实消息 + metrics 通过 SSE 广播；telemetry 不推（降低窄带/代理缓冲压力）。 */
-  publish(message: SnapshotMessage | DurableMessage | MetricsMessage | { type: 'config.reloaded' } | { type: 'demo.event' }): void {
-    const isEphemeral = message.type === 'metrics';
+  /** 事实消息 + metrics / inventory 通过 SSE 广播；telemetry 不推（降低窄带/代理缓冲压力）。 */
+  publish(
+    message:
+      | SnapshotMessage
+      | DurableMessage
+      | MetricsMessage
+      | InventoryMessage
+      | { type: 'config.reloaded' }
+      | { type: 'demo.event' },
+  ): void {
+    const isEphemeral = message.type === 'metrics' || message.type === 'inventory';
     for (const client of this.clients) {
       if (isEphemeral && client.res.writableLength > SSE_METRICS_BACKPRESSURE_BYTES) continue;
       this.write(client, message as { type: string; seq?: number });

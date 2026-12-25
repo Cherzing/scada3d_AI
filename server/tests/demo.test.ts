@@ -60,9 +60,9 @@ test('demo：trigger/clear/burst/reset、场景解析、未知设备兜底、重
   assert.equal(agv.record.severity, 'critical');
   assert.equal(agv.record.deviceType, 'agv');
   assert.equal(agv.record.floor, '3F');
-  assert.equal(agv.record.zone, 'C 区 · 成品入库');
+  assert.equal(agv.record.zone, '东端 · 3F 入库 / AGV 区');
   assert.equal(agv.record.deviceName, '12112');
-  assert.equal(agv.record.location, '三层 · C 区 · 成品入库');
+  assert.equal(agv.record.location, '三层 · 东端 · 3F 入库 / AGV 区');
   assert.match(agv.record.advice, /急停按钮/);
 
   // 显式 deviceId + code：UL05 / 1037
@@ -206,7 +206,7 @@ test('demo：duplicate/replay 幂等、out-of-order 乱序忽略、pause-link/re
   assert.equal(link.paused, true);
   assert.equal(link.connected, true);
 
-  const queued1 = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'arm-servo' } }));
+  const queued1 = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }));
   assert.equal(queued1.queued, true);
   assert.equal(queued1.record, null);
   assert.equal(queued1.alarm, null);
@@ -221,7 +221,7 @@ test('demo：duplicate/replay 幂等、out-of-order 乱序忽略、pause-link/re
   let active = unwrap(await api(ctx, 'GET', '/api/alarms?status=active'));
   assert.equal(active.length, 1);
   assert.equal(active[0].id, rec.id);
-  assert.equal(unwrap(await api(ctx, 'GET', '/api/alarms?deviceId=PL34')).length, 0);
+  assert.equal(unwrap(await api(ctx, 'GET', '/api/alarms?deviceId=F3-WRAP1')).length, 0);
 
   // 重复 pause 幂等
   const pausedAgain = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'pause-link' } }));
@@ -239,8 +239,8 @@ test('demo：duplicate/replay 幂等、out-of-order 乱序忽略、pause-link/re
   active = unwrap(await api(ctx, 'GET', '/api/alarms?status=active'));
   assert.equal(active.length, 3);
   const byDevice = new Map(active.map((a: any) => [a.deviceId, a]));
-  assert.equal((byDevice.get('PL34') as any).label, 'J2 轴伺服过流');
-  assert.equal((byDevice.get('CP33') as any).label, '输送机堵包');
+  assert.equal((byDevice.get('F3-WRAP1') as any).label, '膜卷断膜');
+  assert.equal((byDevice.get('CP32') as any).label, '输送机堵包');
   link = unwrap(await api(ctx, 'GET', '/api/state')).metrics.link;
   assert.equal(link.paused, false);
   assert.equal((await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'resume-link' } })).body.data.alreadyPaused, true);
@@ -276,7 +276,7 @@ test('自动演练节奏：约 4s 先 warning，autoClear 到点自动 cleared�
   assert.equal(firstAlarm.source, 'simulator');
   assert.equal(firstAlarm.status, 'active');
   assert.equal(firstState.metrics.alarms.critical, 0);
-  assert.ok(['conveyor-jam', 'wrapper-film', 'comm-loss'].includes(firstAlarm.deviceId === 'CP33' ? 'conveyor-jam' : firstAlarm.deviceId === 'F3-WRAP1' ? 'wrapper-film' : 'comm-loss'));
+  assert.ok(['conveyor-jam', 'wrapper-film', 'comm-loss'].includes(firstAlarm.deviceId === 'CP32' ? 'conveyor-jam' : firstAlarm.deviceId === 'F3-WRAP1' ? 'wrapper-film' : 'comm-loss'));
   // 首屏之后紧接着的窗口里最多 2 条 warning，不出现 critical（第三条在 ~10s）
   await sleep(400);
   const early = unwrap(await api(auto, 'GET', '/api/state'));
@@ -333,7 +333,7 @@ test('自动演练节奏：约 4s 先 warning，autoClear 到点自动 cleared�
   const manualTrigger = unwrap(await api(manual, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'comm-loss' } }));
   assert.equal(manualTrigger.record.code, 'LINK-001');
   assert.equal(manualTrigger.record.severity, 'warning');
-  assert.equal(manualTrigger.record.deviceName, '411');
+  assert.equal(manualTrigger.record.deviceName, '404');
 });
 
 test('ADMIN_TOKEN：/api/admin/reload 与 /api/demo/* 需管理令牌；ingest 仍用 edgeToken', async (t) => {
@@ -353,8 +353,8 @@ test('ADMIN_TOKEN：/api/admin/reload 与 /api/demo/* 需管理令牌；ingest �
   assert.equal(reload.status, 200);
   const rdata = reload.body.data;
   assert.equal(rdata.configVersionBefore, rdata.configVersion);
-  assert.equal(rdata.devices, 54);
-  assert.equal(rdata.scenarios, 8);
+  assert.equal(rdata.devices, 34);
+  assert.equal(rdata.scenarios, 5);
   assert.deepEqual(rdata.restartRequired, []);
   assert.deepEqual(rdata.applied, []);
 
@@ -365,20 +365,20 @@ test('ADMIN_TOKEN：/api/admin/reload 与 /api/demo/* 需管理令牌；ingest �
   });
   assert.equal(reloadBearer.status, 200);
 
-  const demo = await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'arm-servo' }, adminToken });
+  const demo = await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' }, adminToken });
   assert.equal(demo.status, 200);
-  assert.equal(demo.body.data.record.deviceId, 'PL34');
-  assert.equal(demo.body.data.record.label, 'J2 轴伺服过流');
+  assert.equal(demo.body.data.record.deviceId, 'F3-WRAP1');
+  assert.equal(demo.body.data.record.label, '膜卷断膜');
 
   // 管理令牌不能替代 edgeToken 写事件
   const ingestWithAdminOnly = await api(ctx, 'POST', '/api/ingest/events', {
     adminToken,
-    body: { eventId: 'admin-not-edge', deviceId: 'PL34', code: 'ARM-202', state: 'raised' },
+    body: { eventId: 'admin-not-edge', deviceId: 'F3-WRAP1', code: 'WRAP-201', state: 'raised' },
   });
   assert.equal(ingestWithAdminOnly.status, 401);
   const ingestWithEdge = await api(ctx, 'POST', '/api/ingest/events', {
     token: TEST_EDGE_TOKEN,
-    body: { eventId: 'admin-edge-ok', deviceId: 'PL31', code: 'ARM-301', state: 'raised', sourceTs: Date.now() - 1000 },
+    body: { eventId: 'admin-edge-ok', deviceId: 'F1-WRAP1', code: 'WRAP-301', state: 'raised', sourceTs: Date.now() - 1000 },
   });
   assert.equal(ingestWithEdge.status, 200);
   assert.equal(ingestWithEdge.body.data.accepted, 1);

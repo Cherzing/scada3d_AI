@@ -24,7 +24,7 @@ npm start             # http://127.0.0.1:8787
 - 默认 `source.mode = simulator`（演练数据源）：无需 PLC / Redis / MQTT 即可完整验收；启动约 4 秒后开始出现演练告警，右上角「演练」可手动注入场景、重复投递、乱序、暂停/恢复链路。
 - 开发模式：`npm run dev` 会同时启动 `server`（8787，tsx watch）与 Vite（5173，代理 `/api` 与 `/ws`）。生产展示建议使用 `npm run build && npm start`，不依赖 Vite。
 - 数据落在 `data/runtime/paperflow.sqlite`（WAL）。想回到干净演示状态：停止后端后删除 `data/runtime/` 再启动，或使用「演练 → 全部复位」。
-- 可选渲染参数：`?quality=low`（降低阴影分辨率与 DPR）、`?post=on`（开启 GTAO + Bloom 后期，默认关闭以获得更干净、明亮的写实观感）、`?adaptive=off`（关闭低帧率时的自适应分辨率，默认开启、最低 0.8×）。
+- 可选渲染参数：`?look=day|dusk`（观感预设，默认 `day` 亮色日光；`?look=dusk` 一键回退到原黄昏观感）、`?quality=low`（降低阴影分辨率与 DPR）、`?post=on`（开启 GTAO + Bloom 后期，默认关闭以获得更干净、明亮的写实观感）、`?adaptive=off`（关闭低帧率时的自适应分辨率，默认开启、最低 0.8×）。
 
 ### 常用命令
 
@@ -34,7 +34,7 @@ npm start             # http://127.0.0.1:8787
 | `npm start` | 生产启动：REST + WebSocket + SSE + 静态站点，同一端口 8787 |
 | `npm run dev` | 开发模式（server + vite） |
 | `npm run typecheck` | 前端 + 服务端/网关/测试全量 TS 类型检查 |
-| `npm run test:server` | 服务端 / 状态机 / API / WS / 网关 **45 项**单元与集成测试 |
+| `npm run test:server` | 服务端 / 状态机 / API / WS / 网关 / WCS 库位 **57 项**单元与集成测试（含 server/tests/visu-source.test.ts 8 项） |
 | `npm run test:e2e` | Playwright + Edge 浏览器端到端（20 项断言，含断线续传，自动截图到 `deliverables/qa/e2e/`） |
 | `npm run shots` | 重新生成 `deliverables/renders/` 的 2400×1500 成图（约 4 分钟） |
 | `npm run gateway -- --dry-run` | 校验 `plcs.yaml` 与 `devices.yaml`（12 PLC / 176 点位） |
@@ -55,6 +55,7 @@ npm start             # http://127.0.0.1:8787
 | **填写设备配置** | [`config/devices.yaml`](config/devices.yaml) + [`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md) |
 | 填写 PLC / S7 地址 | [`config/plcs.yaml`](config/plcs.yaml) + [`docs/GATEWAY_S7.md`](docs/GATEWAY_S7.md) |
 | 切换数据源 / 端口 / 演练频率 | [`config/pipeline.yaml`](config/pipeline.yaml) |
+| 配置 WCS 库位/托盘接入（地址、端点、字段映射、坐标、字典） | [`config/visu.yaml`](config/visu.yaml) + `docs/API.md` §3A |
 | 改站点名称、机位、演练剧本 | [`config/site.yaml`](config/site.yaml) |
 | 看告警方案对比、落选方案、S7/OPC UA 差异、迁移路线 | [`docs/ALARM_ARCHITECTURE.md`](docs/ALARM_ARCHITECTURE.md) |
 | 看接口与 WebSocket 协议口径 | [`docs/API.md`](docs/API.md) |
@@ -79,30 +80,30 @@ npm start             # http://127.0.0.1:8787
 | 堆垛机告警定位：设备面板 + 实时遥测 + 巷道视角 | ![](deliverables/renders/05-stacker-focus.png) |
 | 机械臂设备面板：码垛循环 / 今日循环 / 节拍 | ![](deliverables/renders/05b-arm-focus.png) |
 
-- **3D 交互**：左键拖拽旋转、滚轮缩放、右键平移；点击任意设备（堆垛机 / AGV / 机械臂 / 输送线 / 提升机 / 缠膜机）打开右侧设备遥测面板；点击告警列表、3D 告警针或“定位设备”自动飞行到对应设备并切换楼层。
-- **楼层**：`ALL` 全楼剖视 / 1F 出库与缓存 / 2F 拣选与缠膜 / 3F 入库与码垛。切换时隐藏其它楼层的设备与夹层，并飞到对应机位。
-- **机位**：全景总览 / 立体库区 / 2F 拣选 / 3F 码垛 / 1F 接驳 / 俯视；支持自动巡航与重置。
+- **3D 交互**：左键拖拽旋转、滚轮缩放、右键平移；点击任意设备（堆垛机 / AGV / 输送线 / 离线缠膜机 / 占位块）打开右侧设备遥测面板；**单击库位货箱打开右侧「库位详情」面板**（WCS 按坐标查：库位状态/业务状态/托盘/物料；空库位也能查），**双击**货箱拉近聚焦；点击告警列表、3D 告警针或“定位设备”自动飞行到对应设备并切换楼层。
+- **楼层**：`ALL` 全楼剖视 / 1F 出库与缓存 / 2F 入库输送 / 3F 入库与 AGV。切换时隐藏其它楼层的设备与夹层，并飞到对应机位。
+- **机位**：全景总览 / 立体库区 / 2F 输送 / 3F 入库 / 1F 接驳 / 俯视；支持自动巡航与重置。
 - **告警处置**：告警中心（全部记录、筛选、搜索、CSV 导出、定位、确认、人工复位）；右侧实时告警面板（最高优先级 spotlight + 队列 + 最近恢复）；设备面板可确认/复位单台设备告警。
-- **演练**：注入 7 种典型场景、突发注入、重复投递、乱序事件、暂停/恢复消费、全部复位；所有操作都走真实后端事件链路，不是只改前端状态。
+- **演练**：注入 5 种典型场景、突发注入、重复投递、乱序事件、暂停/恢复消费、全部复位；所有操作都走真实后端事件链路，不是只改前端状态。
 - **数据链路**：实时查看模式、seq、吞吐、边缘延迟、去重、乱序、续传、缓冲水位、WS 客户端，以及「旧方案 vs 新方案」与七段链路图。
-- **设备台账**：54 台已接入设备（12 堆垛机 / 22 AGV / 8 机械臂 / 7 输送线 / 2 提升机 / 3 缠膜机），按类型/楼层筛选，搜索并跳转定位。
-- **标注与提示**：3D 告警针（紧急/警告/提示）、告警时 3D 红色/琥珀色光柱与地面呼吸环、选中设备地面环、悬停设备提示、单击选中 / 双击模型拉近聚焦放大（输送线按 7 个逻辑设备归属，镜头与选中环落在被点中的那一段，不飞回整线固定锚点）、操作 Toast、链路状态。
+- **设备台账**：34 台已接入设备（12 堆垛机 / 16 AGV / 3 逻辑输送线 / 3 离线缠膜机，全部 sceneNode 可在场景中解析，无孤儿节点），按类型/楼层筛选，搜索并跳转定位。
+- **标注与提示**：3D 告警针（紧急/警告/提示）、告警时 3D 红色/琥珀色光柱与地面呼吸环、选中设备地面环、悬停设备提示、单击设备选中 / 双击设备拉近聚焦放大（输送线按 7 个逻辑设备归属，镜头与选中环落在被点中的那一段，不飞回整线固定锚点）、**单击库位货箱查看 WCS 库位详情**、库位货箱双击对准点击命中点拉近 7 m（不选中设备、不切楼层过滤，货架结构会遮挡后方设备/货位不穿透）、操作 Toast、链路状态。
 
 ### 图形与性能
 
 - Three.js r183 + ACES tone mapping + PCF 阴影 + HDRI 环境光（Poly Haven `empty_warehouse_01` 2K，CC0）；所有金属、混凝土、木托、纸箱、缠绕膜等 PBR 贴图由 [`scripts/gen-textures.py`](scripts/gen-textures.py) 程序化生成。
 - **LOD / 实例化**：
-  - 42,336 个货位 → 按 `buildRacks.ts` 的 `aisleFill` 逐排生成的在库托盘实例（内排占用率≈59%–83%、外排略低；HUD 的「在库托盘」KPI 来自演示模拟器，与场景实例数不是同一口径）；**货架内只存一种货——恒安抽纸成品箱托盘**（蓝/金印刷带三层码放 + 木托 + 缠绕膜，逐托仅做亮度/色温微扰），用 8 个实例化部件的轻量 LOD；8 个 3F 缓存托盘使用完整 GLB。
-  - 146 台 AGV：1F/2F 在总览使用高模；3F 仅在拉近到码垛区时切换高模；远景使用轻量代理，避免总览被 146×3.2 万三角形拖垮。隐藏楼层、未选中的 LOD、静止的车不再重写实例矩阵。
-  - 12 台堆垛机 / 8 台码垛机械臂：同型号共享一套实例化骨架（每 GLB 节点一个 `InstancedMesh`，12 台 = 44 个 DC，8 台 = 81 个 DC，原来是 528 / 648 个），关节与载货台/货叉逐帧写实例矩阵；高模不参与 shadow pass，阴影用低面数代理投射；拾取改用不可见代理盒 + `instanceIds`，不再对 82k 三角形高模做射线检测。
+  - 42,336 个货位 → 按 `buildRacks.ts` 逐货位生成在库托盘实例：接 WCS 真实位图时逐位渲染，未接入时用 `shared/demo-occupancy.ts` 的确定性演示占用（**27,833 / 42,336 = 65.7%**），服务端 KPI「在库托盘」同源取值（画面与 KPI 完全一致）；**货架内只存一种货——恒安抽纸成品箱托盘**，立体库模式为纯色长方体占位（`rack-load-box` 单 InstancedMesh）。
+  - 77 台 AGV（1F 西翼 56 + 3F 21）：拉近时使用高模，远景使用轻量代理；隐藏楼层、未选中的 LOD、静止的车不再重写实例矩阵。
+  - 12 台堆垛机：同型号共享一套实例化骨架（每 GLB 节点一个 `InstancedMesh`，12 台 = 41 个 DC，8 台 = 81 个 DC，原来是 528 / 648 个），关节与载货台/货叉逐帧写实例矩阵；高模不参与 shadow pass，阴影用低面数代理投射；拾取改用不可见代理盒 + `instanceIds`，不再对 5.7 万三角形高模做射线检测。堆垛机 GLB 内的 `FloorRail` 随车移动会变成“移动的轨道”，实例化时用 `skipNodes: ['FloorRail']` 跳过，通长地轨由场景统一铺设。
   - 建筑/道具静态合批：`mergeStaticMeshes` 把同材质静态散件（窗框、天窗框、外墙竖梃、地面标线、围栏、安全锥、控制柜、提升机/缠膜机机身、机械臂围栏）合成单个 Mesh；堆垛机端头支架/天轨改为实例化。
-  - 输送线 740 段全部按楼层实例化；其中 **1F 西端靠货架 22 排 / 48 个单元按 DWG Murata 实测外廓重建**（2500×1260 / 1800×1060 / 1120×1260 mm，20 mm 单元间隙、双链/双黄边/每单元电机，与货架排同一 DWG 刚体坐标映射、逐排共线）；其余为历史通用输送机模型。
+  - 114 段 Murata 输送（1F 48 / 2F 3 / 3F 63）全部按楼层实例化，**1F 靠货架 22 排 / 48 个单元按 DWG Murata 实测外廓重建**（2500×1260 / 1800×1060 / 1120×1260 mm，20 mm 单元间隙，逐排共线），并按**现场 5 图 + 2 视频**重做构造：满宽蓝色花纹钢板台面（程序贴图反照率+法线+粗糙度）、沟槽里两条 2.5″ 滚子链（链板/滚子/销轴头）+ 两端 13 齿链轮与轴承夹板、深腹蓝槽梁 ~0.30 m + 端座/横撑 + 贴地短腿可调地脚、几乎满宽的凹槽（槽底低 ~0.19 m，内置卧式蜗轮蜗杆减速机：散热筋电机筒/风扇罩/蜗轮箱/接线盒/电缆）、凹槽沿输送方向两端各一块芥末黄聚氨酯护垫（横跨幅宽、高出台面 ~60 mm）、凹槽两端台面接缝上的镀锌压板与朝上螺栓、端部光电（立杆+灰色光电头）；**两侧黄护栏与整张皮带已删除**。`murata-*` 共 38 组 InstancedMesh，按楼层合批；另有 `buildAux.ts` 199 个详图配套（19 接驳口 / 16 条横向线 / 离线整形 / 移栽 / 相机 / 空托盘垛 / 占位块 / 充电桩等）+ 3 台离线缠膜机，全部实例化合批并挂楼层分组。
 - **渲染管线优化**：
   - 玻璃/缠绕膜不再使用 `transmission`（此前 28,882 个缠绕膜实例会让 three 每帧把整场景不透明物再渲一遍到全分辨率 HalfFloat MSAA RT）；改为 clearcoat/低粗糙度标准透明材质，观感一致。
   - 删除 15 盏装饰性 `PointLight`（灯带本身是 emissive 自发光），保留 3 向光 + 3 工位聚光 + Hemi 共 7 盏；PBR 片元光照循环从 22 盏降到 7 盏。
   - 阴影贴图低频刷新（高帧率约 12Hz，低帧率每 2 帧一次），不再逐帧重绘 2048²。
   - 自适应分辨率：连续 2 个统计窗口 <32 FPS 才降一档（最低 0.8×），连续 4 个窗口 >52 FPS 抬回；`?dpr=` 显式指定或 `?adaptive=off` 关闭。
-- 实测（Intel Iris Xe / Edge headless / 1600×1000 / DPR1，独立 rAF 计数）：优化后总览约 **23–27 FPS**（`DC≈420 / TRI≈7.1M`），2F 拣选 ≈20 FPS（DC 293），3F 码垛 ≈22 FPS（DC 324），1F 接驳 ≈19–20 FPS（DC 257）；优化前同环境为 5–8 FPS（`DC≈3.3k / TRI≈13.9M`），主线程 `uniformMatrix4fv` 从 ~20ms/帧降到 ~0.1ms/帧。仍是核显 + headless 的真实值；要在工控机/大屏上流畅交互，建议独立显卡、降低窗口分辨率或使用 `?quality=low`（约 28 FPS）。成图是静态渲染，不受交互帧率影响。生产工控机请以目标机实测为准（见 §8）。
+- 实测（Intel Iris Xe / Edge headless / 1600×1000 / DPR1）：完整立库版总览约 **41 FPS**（`DC≈378 / TRI≈5.6M`，含 199 个 aux 与 77 台 AGV）；优化前同环境为 5–8 FPS（`DC≈3.3k / TRI≈13.9M`），主线程 `uniformMatrix4fv` 从 ~20ms/帧降到 ~0.1ms/帧。仍是核显 + headless 的真实值；要在工控机/大屏上流畅交互，建议独立显卡、降低窗口分辨率或使用 `?quality=low`（约 28 FPS）。成图是静态渲染，不受交互帧率影响。生产工控机请以目标机实测为准（见 §8）。
 - 画面风格：工业黄昏 + 写实材质 + 克制 UI；不是霓虹赛博风。UI 设计 token 在 [`src/styles/global.css`](src/styles/global.css)。
 
 ---
@@ -157,11 +158,23 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 
 为了不让你再改 WCS 的 Java 代码，本次已经实现一个独立桥接：**[`scripts/wcs-rmq-bridge.mjs`](scripts/wcs-rmq-bridge.mjs)** + [`config/wcs-bridge.yaml`](config/wcs-bridge.yaml) + [`docs/WCS_INTEGRATION.md`](docs/WCS_INTEGRATION.md)。它默认新建 `WEB_SCADA_ALARM_TWIN_Q` 并绑定到 `koms`/`WEB_SCADA_ALARM_SINGLE_KEY`，**不跟 WCS 自己的消费者抢同一条队列**；按可配置字段映射转成 `/api/ingest/events` 的 `events[]`，手动 ack、失败重试、毒消息丢弃。已通过 **5/5 映射单测**与 `--self-test`；**但尚未连接真实 RabbitMQ，也未见过该队列的真实消息 body**——字段映射是保守候选，首次联调只需按真实样例改 `mapping`，不用改代码。给我一条样例或一个测试 broker，我可以在 30 分钟内完成真实联调。
 
+#### WCS 库位 / 托盘数据接入（`config/visu.yaml`，已实现）
+
+WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何代码、不提供写回**（托盘位置修改 `PUT` 未接）。所有 WCS 细节都放在独立配置 **[`config/visu.yaml`](config/visu.yaml)**：`baseUrl`、7 个接口路径、字段映射、坐标范围、状态字典、`rackMap`、轮询/缓存周期；适配器 `server/sources/visu-source.ts` 不再硬编码任何 URL/字段/范围。
+
+- **独立开关**：`visu.yaml` 的 `enabled: true` 时，即使 `source.mode=simulator`（演练告警），也会拉取真实 WCS 货位占用与详情——告警数据源与库位数据源解耦；`enabled: false` 时完全不访问 WCS。
+- **货位占用**：`getLocView`（`v_le_with_location`）按 `loc_id` 去重 → 48 排位图 → `bootstrap.inventory` / WS `snapshot.inventory`；刷新后通过 WS/SSE `inventory` 消息推送，三维场景仅在位图内容变化时重建 `racks/loads`。真实库 `hengan_cq` 实测 **22,732 占用 / 42,336 = 53.7%**（过滤 `xpos 99/100` 125 行、`le_type=DEFAULT`；每巷占用 1:2932 2:1431 3:2777 4:1614 5:2325 6:2384 7:1754 8:1996 9:1552 10:1518 11:1237 12:1212）。
+- **库位详情**：点击三维货箱 → 右栏「库位详情」面板 → `GET /api/locations/slot?rackId&bay&level` → WCS `getDetailByCoordinate`（空库位也能查）→ 展示 locCode / locStatus / locBusinessStatus / occupied / 托盘 / 物料（qty、receiveTime、materialCode…）。也支持 `GET /api/locations/:locId` 与 `GET /api/locations/detail?gang&rowNo&xPos&yPos&depth`。`locStatus`/`locBusinessStatus` 原值透传 + `visu.yaml dictionary` 中文翻译。
+- **托盘接口**：`GET /api/pallets/conveyor`（输送线托盘 1,924 条）、`/api/pallets/:palletId/info`、`/api/pallets/:palletId/location`、`/api/visu/status`（排障统计）。
+- **实测数据**：`hengan_cq`（本机 SQL Server 127.0.0.1:1433，与 WCS `application-dev.yml` 一致）`t_bas_loc type='BIN'` 43,201 个；`v_le_with_location` 22,858 行 / 22,857 loc（loc_id=1030193 挂 2 个托盘）；`v_loc_stock_summary` 43,202 行 / 43,201 loc（含空库位；LOCKED 786 个）；`storage_time` 全为 NULL 是 WCS 视图真实值。
+- **验证方式**：`server/tests/visu-source.test.ts` 8 项（配置加载/校验/env/哈希、聚合/去重/位序、42336 货位双射、详情归一化/缓存、HTTP 代理、WS inventory 推送、enabled=false 503）。另外把 `hengan_cq` 的真实视图导出（`_diag/db/wcs_real/*.tsv`）做了本地 mock WCS，端到端核对 twin 输出与 SQL 完全一致：**22,732 / 42,336 = 53.7%**，48 排；坐标/槽位/空库位/托盘接口均通过。**已连接真实 WCS 8080 联调通过**（`mvn install` + `spring-boot:run` 启动真实 WCS）：真实 `getLocView` 返回 22,858 行 / 5.7MB，单次约 37–39s → 新增 `schedule.inventoryTimeoutMs: 120000` 独立长超时（默认 5s 必超时）；真实详情 JSON 坐标是小写 `xpos/ypos`（Lombok getter 经 Jackson 命名），适配器已兼容两种大小写并补单测。联调结果：bootstrap inventory 22,732/42,336=53.7%、48 排、stale=false；按坐标/按 locId/按槽位详情、输送线托盘 1,924 条、托盘信息接口、404 均正确；浏览器点击货箱右栏显示真实库位详情（R0110010902，物料 ADA00839 qty 25）。
+- 文档：[`docs/API.md` §3A](docs/API.md)（接口与字段完整说明）。
+
 ---
 
 ## 5. 配置化：你只需要改 `config/`
 
-详细字段与示例见 **[`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md)**。四个文件职责：
+详细字段与示例见 **[`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md)**。五个文件职责：
 
 | 文件 | 你改什么 |
 | --- | --- |
@@ -169,6 +182,7 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 | [`config/plcs.yaml`](config/plcs.yaml) | S7 PLC 连接（host/rack/slot/pollMs）与每台设备的 DB 地址（alarmFlag/alarmCode/heartbeat/posX/liftY/forkZ…） |
 | [`config/pipeline.yaml`](config/pipeline.yaml) | 数据源模式（simulator/http/mqtt/redis-streams）、端口、去抖、自动演练频率、WS/缓冲参数 |
 | [`config/site.yaml`](config/site.yaml) | 站点品牌、楼层、机位、演练剧本（`scenarios`） |
+| [`config/visu.yaml`](config/visu.yaml) | **WCS 库位/托盘数据接入**（独立于业务代码）：`enabled`、baseUrl、7 个只读端点、字段映射、坐标范围、状态字典、坐标↔排位 `rackMap`、轮询/缓存周期 |
 
 **只加一台设备的最小示例**（追加到 `devices.yaml` 的 `devices:` 下）：
 
@@ -197,12 +211,15 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 - **布局**（[`docs/SITE_RECONSTRUCTION.md`](docs/SITE_RECONSTRUCTION.md) 有完整口径与创作决策）：
   - 12 条巷道 / 48 排货架（每巷道 4 排 = 两侧各 2 排背靠背，排深 1.2 m、背靠背中心距 1.3 m、巷道内两内排中心距 2.7 m / 净巷宽约 1.5 m，相邻巷道组间 0.3 m 背隙带）：来自 DWG 平面块 `A$C13AE4415` 内的 8 个 `xhs` 与 4 个 `RACK 双工位` 条块（归档于 `data-source/dwg_asrs_racks.json`），每排 49 个 2.4 m 双工位 = 117.6 m，`RACK L` 高 21.4 m（9×2.25 m）；按 48 排 × 98 托盘位 × 9 层 × 单深 = **42,336 货位**（DWG 另有文字标注 `42864`，口径差异见 `docs/SITE_RECONSTRUCTION.md`）；12 台堆垛机（8 单立柱 UL01–04/09–12，4 双立柱 UL05–08 对应中部 4 个 `RACK 双工位` 巷道），轨道中心与巷道内两内排中线重合。
   - 1F 靠货架 Murata 双链机组：DWG 平面块 `A$C13AE4415` 内 22 排 / 48 单元（19 中 1800×1060、22 大 2500×1260、7 短 1120×1260 mm），各排按 2/3 单元串联为 4320/5460/3640/2500 mm 外廓；`data-source/dwg_apron_1f.json` + `scripts/build-layout.mjs` 重建，采用与货架完全一致的刚体映射 `x = ax0_mm/1000 - 93.4455`、`z = 54.0 - Ay/1000`（不再人为东端拉齐），20 mm 单元间隙保留且每条输送排与某排货架 Z 精确共线；20 条多单元排西端面在 x≈0.515 m，2 条单单元排西端面在 x≈2.335 m。
-  - 三层标高 +0 / +6 / +12 m：1F 56 AGV + 282 段输送线；2F 33 AGV + 273 段输送线 + 1 缠膜机；3F 57 AGV + 185 段输送线 + 8 机械臂 + 2 缠膜机；提升机 2 台；1F 围栏 81 片 + 控制柜 12 台；合计 740 段输送线。
+  - 立体库模式（asrs-only，2026-12-25 完整立库版）：1F+2F+3F 详图全套——48 排货架 / 12 巷 / 12 堆垛机 / 42,336 货位；A/B/C 两道分区防火墙（z=92.655 / 63.855）；1F 48 段库端 Murata + 西翼配套（19 接驳口、7 条 13.2m 链式线、9 条 14.2m 双排托盘线、离线整形 2、移栽 6、过渡滚筒 3、相机 18、空托盘垛 54、充电桩 16、AGV 56）；2F 3 段 + 占位块 9 + 离线缠膜 1 + 牙叉落地机 2 + 移栽 2；3F 63 段 + 占位块 22 + 充电桩 6 + AGV 21 + 牙叉落地机 2 + 移栽 2；离线缠膜共 3 台；1F 地坪按详图外轮廓 x -12.15..151.55 / z 34.25..122.25 + 西侧空托盘垛附区，2F/3F 只铺设备承托平台。
   - 货架长/高/层距/列数直接取 DWG 命名块尺寸；3F 机械臂区 Z 向避让输送线 4.35m、3F 西侧无配套的孤立输送段不建（不建整层夹层）、增加屋面/西墙与剖切等仍是展示决策。
-- **Blender 资产**：11 件 GLB（crane single/dual、robot_arm、现场 AGV `agv_c10` / `agv_e10tc` / `agv_e10th`、pallet_tissue/kraft/roll、control_cabinet、hmi_pedestal）。AGV 已按 `tutorial/AGV/AGV图块.dwg` 三视图与现场参考图/视频**第三轮高模重建**：C10 为直立高腰线放样白壳 + 四只外露胎纹大轮/黑轮眉 + 转盘 + 真实开孔（12 大孔/8 小孔/中心方孔）石墨顶板 + 激光雷达/侧控制面板；E10TC 为钴蓝超薄壳 + 石墨三叉梳状顶板（槽前端贯穿）+ 槽内铝承托板/导向条/停止块；E10TH 为同族三叉底盘 + 单根后置举升门架（双深灰导轨/铝直线导轨/拖链/HMI/蓝顶罩绿灯条/顶部传感器）。外廓严格按 C10 1147.5×1035×255.8、E10TC 1283.55×1069×169.5、E10TH 1394×1102×1880.4 mm 归一化，由 [`blender/build_agv_real.py`](blender/build_agv_real.py) + [`blender/agv_forge.py`](blender/agv_forge.py) 建模、[`blender/gen_agv_textures.py`](blender/gen_agv_textures.py) 生成 AGV 专用贴图；现场 5 个区域的车型/编号见 [`docs/AGV_FLEET_REAL.md`](docs/AGV_FLEET_REAL.md)。集成约定见 [`public/models/manifest.json`](public/models/manifest.json)。
+- **Blender 资产**：11 件 GLB（crane single/dual、robot_arm、现场 AGV `agv_c10` / `agv_e10tc` / `agv_e10th`、pallet_tissue/kraft/roll、control_cabinet、hmi_pedestal）。
+  - **堆垛机按 DWG 重建**：外形取 `tutorial/AGV/重庆恒安编号图纸.dwg` 块 `双工位堆垛机`（句柄 2593589）实测——包络 **5069 × 1353 mm**（沿轨 × 跨巷道）、两个 1050 × 1250 双工位符号间距 1100 mm、地轨为**居巷道中心线的单根 I 型轨**。模型跨巷道 **1.354 m**（与图纸 1353 mm 差 1 mm）、高 19.55 m，单/双立柱两版；旧版 2.60 m 跨巷道 + 2.57 m 常伸货叉是穿模根因，已废弃。由 [`blender/build_crane.py`](blender/build_crane.py) 建模。
+  - **AGV 第三轮高模重建**（按 `tutorial/AGV/AGV图块.dwg` 三视图与现场参考图/视频）：C10 为直立高腰线放样白壳 + 四只外露胎纹大轮/黑轮眉 + 转盘 + 真实开孔（12 大孔/8 小孔/中心方孔）石墨顶板 + 激光雷达/侧控制面板；E10TC 为钴蓝超薄壳 + 石墨三叉梳状顶板（槽前端贯穿）+ 槽内铝承托板/导向条/停止块；E10TH 为同族三叉底盘 + 单根后置举升门架（双深灰导轨/铝直线导轨/拖链/HMI/蓝顶罩绿灯条/顶部传感器）。外廓按 C10 1147.5×1035×255.8、E10TC 1283.55×1069×169.5、E10TH 1394×1102×1880.4 mm 归一化，由 [`blender/build_agv_real.py`](blender/build_agv_real.py) + [`blender/agv_forge.py`](blender/agv_forge.py) 建模、[`blender/gen_agv_textures.py`](blender/gen_agv_textures.py) 生成 AGV 专用贴图；现场 5 个区域的车型/编号见 [`docs/AGV_FLEET_REAL.md`](docs/AGV_FLEET_REAL.md)。
+  - 集成约定见 [`public/models/manifest.json`](public/models/manifest.json) 与 [`deliverables/asset-previews/README.md`](deliverables/asset-previews/README.md)。
 - **场景细节**：货架立柱/横梁/支撑/层板/斜撑/货位标签/端头防撞/巷道灯箱；滚筒/链条输送机（皮带流动贴图、护栏、驱动电机、纸箱）；AGV 高/低 LOD；安全围栏、控制柜 HMI、提升机、缠膜机、托盘堆、锥桶、消防管、屋面桁架、天窗、结构柱、排水沟分缝、地面标线与 CAD 标注字；高窗内置暮色天光。
-- **动画**：堆垛机行走/升降/货叉（遥测驱动 + 指数平滑）、四元数最短路径朝向；机械臂按 manifest 的 6.4s 码垛关键帧（J1..J6），各臂错相；AGV 安全走廊往返；缠膜机转盘旋转；链条纹理流动；告警光柱/呼吸环/标记。
-- **不自称的事情**：现场设备外观（AGV/堆垛机/机械臂的具体品牌型号、涂装、结构细节）暂无现场视频/照片，因此是**原创通用工业设计**，不是对某台实机的精确复刻；见 §8。
+- **动画**：堆垛机行走/升降/货叉（遥测驱动 + 指数平滑，货叉行程 ±1.3 m 由巷道净空反算）、四元数最短路径朝向；机械臂按 manifest 的 6.4s 码垛关键帧（J1..J6），各臂错相；AGV 安全走廊往返；缠膜机转盘旋转；链条纹理流动；告警光柱/呼吸环/标记。
+- **不自称的事情**：**堆垛机的几何包络与关键机构位置（跨巷道 1353 mm、双工位 1050×1250 间距 1100、居巷中单根地轨）已按 DWG 块实测**，但底盘焊件/立柱拼接/爬梯护笼/载货台等细节造型是按图比例与工业惯例的原创设计，不等于现场某台实机的结构复刻；AGV 外形/比例取自 DWG 与参考图视频；机械臂与国际品牌型号、涂装无关。见 §8。
 
 ---
 
@@ -214,12 +231,13 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 | --- | --- |
 | 前端 TS / 服务端 TS / 网关 / 测试 TS | `npm run typecheck` **通过** |
 | 构建 | `npm run build` 通过（前端 + 服务端 bundle） |
-| 服务端测试 | `npm run test:server` **45 / 45 通过** |
+| 服务端测试 | `npm run test:server` **49 / 49 通过** |
+| 布局审计 | `node scripts/audit-cad-consistency.mjs` **33 / 33 一致**（货架/防火墙/地坪/aux/AGV/缠膜机与 DWG 实测，devices.yaml 34 个 sceneNode 全部可解析） |
 | 网关 + 冒烟 | `npx tsx scripts/smoke.ts` 19/19；`scripts/edge-sim.ts` 10/10；`gateway --dry-run` 12 PLC/176 点通过；`gateway --simulate` + 停后端 outbox 续传实测 |
 | WCS 桥接 | `npm run test:wcs` **5/5 通过**；在本机 RabbitMQ（exchange `koms` / routingKey `WEB_SCADA_ALARM_SINGLE_KEY`，独立队列）上完成 raised→active→cleared 端到端；**未接现场 WCS broker/真实消息** |
 | 浏览器 E2E | `npm run test:e2e` **20 / 20 通过**，控制台 0 error（演练注入、定位、确认、复位、2F/3F 切换、拖拽缩放、告警中心、设备台账搜索选设备、数据链路、重复投递/暂停/恢复、强制断 WS 重连续传） |
 | 连续帧检查 | `deliverables/renders/frames/robot-{0,1,2}.png`（D0.85s）：相邻帧平均像素差 ≈ 1.98/255，变化像素 3.1%，仅限机械臂/AGV 等运动区；没有整帧闪烁/相机跳变（详见 `docs/VISUAL_QA.md`） |
-| 画面 | 17 张 2400×1500 成图 + 13 张 Cycles 资产渲染 + 1366×768 版式 QA 截图（见 `deliverables/renders/`、`deliverables/asset-previews/`、`deliverables/qa/`） |
+| 画面 | 17 张 2400×1500 成图 + 13 张 Cycles 资产渲染 + 1366×768 版式 QA 截图（见 `deliverables/renders/`、`deliverables/asset-previews/`、`deliverables/qa/`）；1F Murata 带区 5 张专项 QA 与 `report.json` 见 [`deliverables/qa/apron/README.md`](deliverables/qa/apron/README.md)（`node scripts/render-apron-qa.mjs` 重出，机位由 `site-layout.json` 反推） |
 | 专家评审 | 独立子代理评审报告与修复记录见 `docs/VISUAL_QA.md` |
 
 > 说明：本次“实时”验收运行在默认 **simulator** 模式；真实 PLC / MQTT / Redis 未连接现场（环境无这些服务），未做真实 broker 集成联调与目标机压测；见 §8。
@@ -232,7 +250,7 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 
 1. **真实 S7 采集**：`gateway` 按 `nodes7` 真实 API 实现并通过 `--dry-run`/`--simulate` + 断网 outbox 续传测试，但**没有连接过真实 S7-1500/1200 PLC**；DB 块地址、`alarmCode` 的 `s7Value` 映射、心跳标签、轮询周期都需按现场 TIA 项目/点表核对。真实采集建议先小范围灰度、对照 PLC 在线监视验证。
 2. **真实 AGV / Lothar 接入**：AGV 遥测目前由模拟器生成；Lothar 接口坐标/状态/告警码尚未接入实时适配器。需要现场 `robot/status`、映射表与频率限制确认；现场 AGV 告警键已改为 Excel 的 `Axxxx / Cxxxx / Gxxxx` 等 312 条真实码（旧数字码 129–132 已不再使用）。
-3. **真实 KPI**：在库托盘、今日入库/出库、吞吐、MTTR 等是演示估算（占用率/库存随模拟器平滑变化），没有接 WMS / 库存表；现场接入时应替换为真实汇总 SQL（架构已留 `metrics` 层）。
+3. **真实 KPI**：**在库托盘 / 占用率已接 WCS 真实货位**（`config/visu.yaml`，见 §4；hengan_cq 实测 22,732 / 42,336 = 53.7%，`positionsTotal`、`palletsStored`、`occupancyPct` 与三维位图同源）；今日入库/出库、吞吐、MTTR 仍是演示估算，没有接 WMS 单据。
 4. **MQTT / Redis Streams 适配器**：有单测与配置，未连真实 broker 联调。
 5. **目标机性能**：在 Intel Iris Xe 核显 + Edge headless 上，总览独立 rAF 实测约 **5–7 FPS**（1600×1000 DPR1；DC≈3.3k、TRI≈13.9M；DWG 尺寸修正后 42,336 货位），成图 2400×1500 需要更强 GPU 或更长等待；未在 4K 大屏、多屏或低配工控机上压测。`?quality=low`（关阴影/DPR0.8）和 `?post=on` 需要按现场硬件验收。上一版 HUD 的 17–22 FPS 是 dt 钳位造成的虚高，已撤回。
 6. **真实设备外观**：无现场视频/照片，模型为原创通用设计；如要“像现场那台”，请提供 AGV、堆垛机、机械臂、输送机/夹具/缠膜机/纸箱规格的视频或照片，可据此重塑（`blender/build_assets.py` 可重建、`manifest.json` 管约定）。
@@ -242,7 +260,7 @@ WCS / 边缘网关 → POST /api/ingest/events （x-edge-token）
 **已知薄弱与创作取舍**
 
 - 货架内 1.3 万托盘是轻量 LOD 的单一货型（恒安抽纸成品箱），暂不区分 SKU；近景缓存托盘/缠膜机/机械臂处使用高模 GLB；若镜头贴脸看货架深处，纸箱印刷/封膜不如 GLB 细节。
-- 堆垛机货叉为整体平移 + 三级叉齿外观，不是逐级伸缩铰链；拖链/线缆为静态造型；机械臂夹具是整体 mesh，不能单独驱动夹指开合；AGV 没有逐轮滚动/顶升细动画。
+- 堆垛机货叉为整体平移 + 三级叉齿外观，不是逐级伸缩铰链（行程 ±1.3 m，按巷道净空反算，保证叉尖不出货架背面）；拖链/线缆为静态造型，不随载货台升降重算弧度；机械臂夹具是整体 mesh，不能单独驱动夹指开合；AGV 没有逐轮滚动/顶升细动画。
 - 3F 西侧的 3 段孤立输送线（其中 `P02024` 为 2F 重复项，`F3-L3001/02` 无配套设备）不建，3F 不建整层西夹层（否则遮挡 2F）；3F 机械臂南移 4.35m 以防与输送线穿模；这些是**可读性/防穿模决策**，如现场实际并非如此请以视频为准修订。
 - 无南墙、无西侧高架库屋顶，是刻意的剖切展示；东侧后道车间加了屋面/天窗/西墙以获得室内机位；这些建筑外壳是创作补充，不是 CAD 原始实体。
 - 排版/UI 在 1600×1000 与 2400×1500 细看较好；1280 宽与移动端未做逐像素验收；告警中心/数据链路在小屏会换行，需现场分辨率回归。
@@ -271,11 +289,11 @@ scada3d/
 ├─ shared/protocol.ts      共享协议（类型 + 默认值 + 文案）
 ├─ public/models/          10 个 GLB + manifest.json；public/textures、env
 ├─ blender/                程序化建模/贴图/预览脚本 + .blend 源 + 校验
-├─ scripts/                build / build-layout / gen-textures / smoke / edge-sim / e2e-ui / final-renders
+├─ scripts/                build / build-layout / gen-textures / gen-conveyor-textures / smoke / edge-sim / e2e-ui / final-renders / render-apron-qa
 ├─ deliverables/
 │  ├─ renders/             最终 2400×1500 成图、干净 beauty 图、frames/
 │  ├─ asset-previews/      13 张 1600×1000 Cycles 渲染、contact sheet、README
-│  └─ qa/e2e/              浏览器 E2E 截图与 report.json
+│  └─ qa/                  e2e/ 浏览器 E2E 截图与 report.json · apron/ 1F Murata 带区 5 张专项图 + README + report.json
 ├─ data-source/            CAD 派生的 1F/2F/3F 原始数据（用于重算布局）
 └─ data/runtime/           运行时 SQLite（自动创建；可删除重置）
 ```

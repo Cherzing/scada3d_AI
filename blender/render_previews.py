@@ -54,19 +54,19 @@ SHOTS = {
         title="HA-410 腕部与真空夹具", sub="wrist J4–J6 · quick-change vacuum / clamp gripper",
     ),
     "agv_c10": dict(
-        glb="agv_c10.glb", camera=(1.95, -2.25, 1.32), target=(0.0, 0.0, 0.12),
-        lens=54, span=1.72, power=0.82, exposure=0.04, bg="studio",
+        glb="agv_c10.glb", camera=(1.62, -1.86, 1.14), target=(0.0, 0.0, 0.11),
+        lens=58, span=1.55, power=0.82, exposure=0.04, bg="studio",
         title="C10 低平台 AGV · 3F 成品入库", sub="1147.5 × 1035 × 255.8 mm · DWG AGV图块实测",
     ),
     "agv_e10tc": dict(
-        glb="agv_e10tc.glb", camera=(2.15, -2.55, 1.05), target=(0.0, 0.0, 0.085),
-        lens=54, span=1.85, power=0.82, exposure=0.04, bg="studio",
-        title="E10TC 超薄叉臂 AGV · 1F / 2F 成品线", sub="1283.55 × 1069 × 169.5 mm · DWG AGV图块实测",
+        glb="agv_e10tc.glb", camera=(1.86, -2.05, 0.94), target=(0.0, 0.0, 0.085),
+        lens=56, span=1.68, power=0.82, exposure=0.04, bg="studio",
+        title="E10TC 超薄叉臂 AGV · 1F / 2F 成品线", sub="1283.55 × 1069 × 178.5 mm · DWG AGV图块实测",
     ),
     "agv_e10th": dict(
-        glb="agv_e10th.glb", camera=(3.05, -3.65, 2.15), target=(0.0, 0.0, 0.94),
-        lens=52, span=2.65, power=0.82, exposure=0.04, bg="studio",
-        title="E10TH 门架举升式 AGV · 2F / 3F 辅助车间", sub="1394 × 1102 × 1880.4 mm · DWG AGV图块实测",
+        glb="agv_e10th.glb", camera=(3.30, -4.00, 1.72), target=(0.0, 0.0, 0.82),
+        lens=44, span=3.30, power=0.80, exposure=0.04, bg="studio",
+        title="E10TH 门架举升式 AGV · 2F / 3F 辅助车间", sub="1394 × 1069 × 1880.4 mm · DWG AGV图块实测",
     ),
     "pallet_tissue": dict(
         glb="pallet_tissue.glb", camera=(2.28, -3.12, 1.95), target=(0.0, 0.0, 0.72),

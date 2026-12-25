@@ -13,7 +13,6 @@
 #  · 网关会把事件写入本地 SQLite outbox（队列），断网自动重试；后端按 eventId 幂等。
 # =============================================================================
 version: 1
-
 plcs:
   - id: PLC-SRM-01
     protocol: s7
@@ -25,45 +24,44 @@ plcs:
     devices:
       - id: UL01
         tags:
-          alarmFlag: 'DB120,DBX0.0'
-          alarmCode: 'DB120,DBW2'
-          heartbeat: 'DB120,DBX0.1'
-          running: 'DB120,DBX0.2'
-          posX: 'DB120,DBD4'
-          liftY: 'DB120,DBD8'
-          forkZ: 'DB120,DBD12'
-          load: 'DB120,DBX0.3'
+          alarmFlag: DB120,DBX0.0
+          alarmCode: DB120,DBW2
+          heartbeat: DB120,DBX0.1
+          running: DB120,DBX0.2
+          posX: DB120,DBD4
+          liftY: DB120,DBD8
+          forkZ: DB120,DBD12
+          load: DB120,DBX0.3
       - id: UL02
         tags:
-          alarmFlag: 'DB121,DBX0.0'
-          alarmCode: 'DB121,DBW2'
-          heartbeat: 'DB121,DBX0.1'
-          running: 'DB121,DBX0.2'
-          posX: 'DB121,DBD4'
-          liftY: 'DB121,DBD8'
-          forkZ: 'DB121,DBD12'
-          load: 'DB121,DBX0.3'
+          alarmFlag: DB121,DBX0.0
+          alarmCode: DB121,DBW2
+          heartbeat: DB121,DBX0.1
+          running: DB121,DBX0.2
+          posX: DB121,DBD4
+          liftY: DB121,DBD8
+          forkZ: DB121,DBD12
+          load: DB121,DBX0.3
       - id: UL03
         tags:
-          alarmFlag: 'DB122,DBX0.0'
-          alarmCode: 'DB122,DBW2'
-          heartbeat: 'DB122,DBX0.1'
-          running: 'DB122,DBX0.2'
-          posX: 'DB122,DBD4'
-          liftY: 'DB122,DBD8'
-          forkZ: 'DB122,DBD12'
-          load: 'DB122,DBX0.3'
+          alarmFlag: DB122,DBX0.0
+          alarmCode: DB122,DBW2
+          heartbeat: DB122,DBX0.1
+          running: DB122,DBX0.2
+          posX: DB122,DBD4
+          liftY: DB122,DBD8
+          forkZ: DB122,DBD12
+          load: DB122,DBX0.3
       - id: UL04
         tags:
-          alarmFlag: 'DB123,DBX0.0'
-          alarmCode: 'DB123,DBW2'
-          heartbeat: 'DB123,DBX0.1'
-          running: 'DB123,DBX0.2'
-          posX: 'DB123,DBD4'
-          liftY: 'DB123,DBD8'
-          forkZ: 'DB123,DBD12'
-          load: 'DB123,DBX0.3'
-
+          alarmFlag: DB123,DBX0.0
+          alarmCode: DB123,DBW2
+          heartbeat: DB123,DBX0.1
+          running: DB123,DBX0.2
+          posX: DB123,DBD4
+          liftY: DB123,DBD8
+          forkZ: DB123,DBD12
+          load: DB123,DBX0.3
   - id: PLC-SRM-02
     protocol: s7
     host: 192.168.10.12
@@ -74,45 +72,44 @@ plcs:
     devices:
       - id: UL05
         tags:
-          alarmFlag: 'DB120,DBX0.0'
-          alarmCode: 'DB120,DBW2'
-          heartbeat: 'DB120,DBX0.1'
-          running: 'DB120,DBX0.2'
-          posX: 'DB120,DBD4'
-          liftY: 'DB120,DBD8'
-          forkZ: 'DB120,DBD12'
-          load: 'DB120,DBX0.3'
+          alarmFlag: DB120,DBX0.0
+          alarmCode: DB120,DBW2
+          heartbeat: DB120,DBX0.1
+          running: DB120,DBX0.2
+          posX: DB120,DBD4
+          liftY: DB120,DBD8
+          forkZ: DB120,DBD12
+          load: DB120,DBX0.3
       - id: UL06
         tags:
-          alarmFlag: 'DB121,DBX0.0'
-          alarmCode: 'DB121,DBW2'
-          heartbeat: 'DB121,DBX0.1'
-          running: 'DB121,DBX0.2'
-          posX: 'DB121,DBD4'
-          liftY: 'DB121,DBD8'
-          forkZ: 'DB121,DBD12'
-          load: 'DB121,DBX0.3'
+          alarmFlag: DB121,DBX0.0
+          alarmCode: DB121,DBW2
+          heartbeat: DB121,DBX0.1
+          running: DB121,DBX0.2
+          posX: DB121,DBD4
+          liftY: DB121,DBD8
+          forkZ: DB121,DBD12
+          load: DB121,DBX0.3
       - id: UL07
         tags:
-          alarmFlag: 'DB122,DBX0.0'
-          alarmCode: 'DB122,DBW2'
-          heartbeat: 'DB122,DBX0.1'
-          running: 'DB122,DBX0.2'
-          posX: 'DB122,DBD4'
-          liftY: 'DB122,DBD8'
-          forkZ: 'DB122,DBD12'
-          load: 'DB122,DBX0.3'
+          alarmFlag: DB122,DBX0.0
+          alarmCode: DB122,DBW2
+          heartbeat: DB122,DBX0.1
+          running: DB122,DBX0.2
+          posX: DB122,DBD4
+          liftY: DB122,DBD8
+          forkZ: DB122,DBD12
+          load: DB122,DBX0.3
       - id: UL08
         tags:
-          alarmFlag: 'DB123,DBX0.0'
-          alarmCode: 'DB123,DBW2'
-          heartbeat: 'DB123,DBX0.1'
-          running: 'DB123,DBX0.2'
-          posX: 'DB123,DBD4'
-          liftY: 'DB123,DBD8'
-          forkZ: 'DB123,DBD12'
-          load: 'DB123,DBX0.3'
-
+          alarmFlag: DB123,DBX0.0
+          alarmCode: DB123,DBW2
+          heartbeat: DB123,DBX0.1
+          running: DB123,DBX0.2
+          posX: DB123,DBD4
+          liftY: DB123,DBD8
+          forkZ: DB123,DBD12
+          load: DB123,DBX0.3
   - id: PLC-SRM-03
     protocol: s7
     host: 192.168.10.13
@@ -123,132 +120,44 @@ plcs:
     devices:
       - id: UL09
         tags:
-          alarmFlag: 'DB120,DBX0.0'
-          alarmCode: 'DB120,DBW2'
-          heartbeat: 'DB120,DBX0.1'
-          running: 'DB120,DBX0.2'
-          posX: 'DB120,DBD4'
-          liftY: 'DB120,DBD8'
-          forkZ: 'DB120,DBD12'
-          load: 'DB120,DBX0.3'
+          alarmFlag: DB120,DBX0.0
+          alarmCode: DB120,DBW2
+          heartbeat: DB120,DBX0.1
+          running: DB120,DBX0.2
+          posX: DB120,DBD4
+          liftY: DB120,DBD8
+          forkZ: DB120,DBD12
+          load: DB120,DBX0.3
       - id: UL10
         tags:
-          alarmFlag: 'DB121,DBX0.0'
-          alarmCode: 'DB121,DBW2'
-          heartbeat: 'DB121,DBX0.1'
-          running: 'DB121,DBX0.2'
-          posX: 'DB121,DBD4'
-          liftY: 'DB121,DBD8'
-          forkZ: 'DB121,DBD12'
-          load: 'DB121,DBX0.3'
+          alarmFlag: DB121,DBX0.0
+          alarmCode: DB121,DBW2
+          heartbeat: DB121,DBX0.1
+          running: DB121,DBX0.2
+          posX: DB121,DBD4
+          liftY: DB121,DBD8
+          forkZ: DB121,DBD12
+          load: DB121,DBX0.3
       - id: UL11
         tags:
-          alarmFlag: 'DB122,DBX0.0'
-          alarmCode: 'DB122,DBW2'
-          heartbeat: 'DB122,DBX0.1'
-          running: 'DB122,DBX0.2'
-          posX: 'DB122,DBD4'
-          liftY: 'DB122,DBD8'
-          forkZ: 'DB122,DBD12'
-          load: 'DB122,DBX0.3'
+          alarmFlag: DB122,DBX0.0
+          alarmCode: DB122,DBW2
+          heartbeat: DB122,DBX0.1
+          running: DB122,DBX0.2
+          posX: DB122,DBD4
+          liftY: DB122,DBD8
+          forkZ: DB122,DBD12
+          load: DB122,DBX0.3
       - id: UL12
         tags:
-          alarmFlag: 'DB123,DBX0.0'
-          alarmCode: 'DB123,DBW2'
-          heartbeat: 'DB123,DBX0.1'
-          running: 'DB123,DBX0.2'
-          posX: 'DB123,DBD4'
-          liftY: 'DB123,DBD8'
-          forkZ: 'DB123,DBD12'
-          load: 'DB123,DBX0.3'
-
-  - id: PLC-ARM-01
-    protocol: s7
-    host: 192.168.10.21
-    rack: 0
-    slot: 1
-    pollMs: 200
-    timeoutMs: 5000
-    devices:
-      - id: PL31
-        tags:
-          alarmFlag: 'DB140,DBX0.0'
-          alarmCode: 'DB140,DBW2'
-          heartbeat: 'DB140,DBX0.1'
-          running: 'DB140,DBX0.2'
-      - id: PL32
-        tags:
-          alarmFlag: 'DB141,DBX0.0'
-          alarmCode: 'DB141,DBW2'
-          heartbeat: 'DB141,DBX0.1'
-          running: 'DB141,DBX0.2'
-      - id: PL33
-        tags:
-          alarmFlag: 'DB142,DBX0.0'
-          alarmCode: 'DB142,DBW2'
-          heartbeat: 'DB142,DBX0.1'
-          running: 'DB142,DBX0.2'
-      - id: PL34
-        tags:
-          alarmFlag: 'DB143,DBX0.0'
-          alarmCode: 'DB143,DBW2'
-          heartbeat: 'DB143,DBX0.1'
-          running: 'DB143,DBX0.2'
-
-  - id: PLC-ARM-02
-    protocol: s7
-    host: 192.168.10.22
-    rack: 0
-    slot: 1
-    pollMs: 200
-    timeoutMs: 5000
-    devices:
-      - id: PL35
-        tags:
-          alarmFlag: 'DB140,DBX0.0'
-          alarmCode: 'DB140,DBW2'
-          heartbeat: 'DB140,DBX0.1'
-          running: 'DB140,DBX0.2'
-      - id: PL36
-        tags:
-          alarmFlag: 'DB141,DBX0.0'
-          alarmCode: 'DB141,DBW2'
-          heartbeat: 'DB141,DBX0.1'
-          running: 'DB141,DBX0.2'
-      - id: PL37
-        tags:
-          alarmFlag: 'DB142,DBX0.0'
-          alarmCode: 'DB142,DBW2'
-          heartbeat: 'DB142,DBX0.1'
-          running: 'DB142,DBX0.2'
-      - id: PL38
-        tags:
-          alarmFlag: 'DB143,DBX0.0'
-          alarmCode: 'DB143,DBW2'
-          heartbeat: 'DB143,DBX0.1'
-          running: 'DB143,DBX0.2'
-
-  - id: PLC-LIFT-01
-    protocol: s7
-    host: 192.168.10.31
-    rack: 0
-    slot: 1
-    pollMs: 150
-    timeoutMs: 5000
-    devices:
-      - id: D-LF01
-        tags:
-          alarmFlag: 'DB150,DBX0.0'
-          alarmCode: 'DB150,DBW2'
-          heartbeat: 'DB150,DBX0.1'
-          running: 'DB150,DBX0.2'
-      - id: D-LF02
-        tags:
-          alarmFlag: 'DB151,DBX0.0'
-          alarmCode: 'DB151,DBW2'
-          heartbeat: 'DB151,DBX0.1'
-          running: 'DB151,DBX0.2'
-
+          alarmFlag: DB123,DBX0.0
+          alarmCode: DB123,DBW2
+          heartbeat: DB123,DBX0.1
+          running: DB123,DBX0.2
+          posX: DB123,DBD4
+          liftY: DB123,DBD8
+          forkZ: DB123,DBD12
+          load: DB123,DBX0.3
   - id: PLC-CONV-02
     protocol: s7
     host: 192.168.10.41
@@ -259,25 +168,10 @@ plcs:
     devices:
       - id: CP32
         tags:
-          alarmFlag: 'DB160,DBX0.0'
-          alarmCode: 'DB160,DBW2'
-          heartbeat: 'DB160,DBX0.1'
-          running: 'DB160,DBX0.2'
-      - id: CP33
-        tags:
-          alarmFlag: 'DB161,DBX0.0'
-          alarmCode: 'DB161,DBW2'
-          heartbeat: 'DB161,DBX0.1'
-          running: 'DB161,DBX0.2'
-      - id: CP34
-        tags:
-          alarmFlag: 'DB162,DBX0.0'
-          alarmCode: 'DB162,DBW2'
-          heartbeat: 'DB162,DBX0.1'
-          running: 'DB162,DBX0.2'
-
-  # 以下为 1F 出库线 / 3F 入库线 / 缠膜机控制器的演示占位配置，
-  # 若现场由同一台 PLC 集中控制，可删除对应 PLC 并把 devices.yaml 中 plc 指向同一编号。
+          alarmFlag: DB160,DBX0.0
+          alarmCode: DB160,DBW2
+          heartbeat: DB160,DBX0.1
+          running: DB160,DBX0.2
   - id: PLC-CONV-01
     protocol: s7
     host: 192.168.10.40
@@ -288,26 +182,10 @@ plcs:
     devices:
       - id: CP11
         tags:
-          alarmFlag: 'DB160,DBX0.0'
-          alarmCode: 'DB160,DBW2'
-          heartbeat: 'DB160,DBX0.1'
-          running: 'DB160,DBX0.2'
-
-  - id: PLC-CONV-03
-    protocol: s7
-    host: 192.168.10.42
-    rack: 0
-    slot: 1
-    pollMs: 150
-    timeoutMs: 5000
-    devices:
-      - id: CP35
-        tags:
-          alarmFlag: 'DB160,DBX0.0'
-          alarmCode: 'DB160,DBW2'
-          heartbeat: 'DB160,DBX0.1'
-          running: 'DB160,DBX0.2'
-
+          alarmFlag: DB160,DBX0.0
+          alarmCode: DB160,DBW2
+          heartbeat: DB160,DBX0.1
+          running: DB160,DBX0.2
   - id: PLC-CONV-04
     protocol: s7
     host: 192.168.10.43
@@ -318,17 +196,10 @@ plcs:
     devices:
       - id: CP41
         tags:
-          alarmFlag: 'DB160,DBX0.0'
-          alarmCode: 'DB160,DBW2'
-          heartbeat: 'DB160,DBX0.1'
-          running: 'DB160,DBX0.2'
-      - id: CP42
-        tags:
-          alarmFlag: 'DB161,DBX0.0'
-          alarmCode: 'DB161,DBW2'
-          heartbeat: 'DB161,DBX0.1'
-          running: 'DB161,DBX0.2'
-
+          alarmFlag: DB160,DBX0.0
+          alarmCode: DB160,DBW2
+          heartbeat: DB160,DBX0.1
+          running: DB160,DBX0.2
   - id: PLC-WRAP-01
     protocol: s7
     host: 192.168.10.51
@@ -337,13 +208,18 @@ plcs:
     pollMs: 200
     timeoutMs: 5000
     devices:
+      - id: F1-WRAP1
+        tags:
+          alarmFlag: DB172,DBX0.0
+          alarmCode: DB172,DBW2
+          heartbeat: DB172,DBX0.1
+          running: DB172,DBX0.2
       - id: F2-WRAP1
         tags:
-          alarmFlag: 'DB170,DBX0.0'
-          alarmCode: 'DB170,DBW2'
-          heartbeat: 'DB170,DBX0.1'
-          running: 'DB170,DBX0.2'
-
+          alarmFlag: DB170,DBX0.0
+          alarmCode: DB170,DBW2
+          heartbeat: DB170,DBX0.1
+          running: DB170,DBX0.2
   - id: PLC-WRAP-02
     protocol: s7
     host: 192.168.10.52
@@ -354,13 +230,7 @@ plcs:
     devices:
       - id: F3-WRAP1
         tags:
-          alarmFlag: 'DB170,DBX0.0'
-          alarmCode: 'DB170,DBW2'
-          heartbeat: 'DB170,DBX0.1'
-          running: 'DB170,DBX0.2'
-      - id: F3-WRAP2
-        tags:
-          alarmFlag: 'DB171,DBX0.0'
-          alarmCode: 'DB171,DBW2'
-          heartbeat: 'DB171,DBX0.1'
-          running: 'DB171,DBX0.2'
+          alarmFlag: DB170,DBX0.0
+          alarmCode: DB170,DBW2
+          heartbeat: DB170,DBX0.1
+          running: DB170,DBX0.2

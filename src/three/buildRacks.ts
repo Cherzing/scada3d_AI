@@ -3,7 +3,9 @@ import type { SceneMaterials } from './materials';
 import type { SceneTextures } from './textures';
 import { makeSignTexture } from './textures';
 import type { SiteLayout } from './types';
+import type { SiteInventory } from '@shared/protocol';
 import { addInstancedBoxes, type BoxSpec } from './buildHall';
+import { demoRowOccupancy } from '@shared/demo-occupancy';
 
 export interface PalletSlot {
   x: number;
@@ -45,7 +47,59 @@ function hashStr(s: string) {
   return h >>> 0;
 }
 
-export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: SceneTextures): RackBuild {
+/**
+ * 把后端下发的 base64 位图解码成 rackId → Uint8Array。
+ *
+ * 位序必须与 server/sources/visu-source.ts 的 packBits 严格对称：
+ *   idx = level * bayCount + bay，idx 0 → byte0 的 bit0（低位在前）。
+ *
+ * 返回 null 表示"没有可用的真实数据"（未接入 / stale / 无 racks），
+ * 调用方据此回退到演示填充率。
+ *
+ * 注意：只要 inventory 有效，**占用为 0 的排也要返回全 0 位图**——
+ * 之前用 occupied>0 过滤掉空排，会让该排回退到演示占用（真实空排被画成有货，数据错误）。
+ * 真实库位由 WCS 位图逐位决定；整库为空是合法状态，不再用演示值掩盖。
+ */
+function decodeInventory(
+  inventory: SiteInventory | null | undefined,
+): Map<string, Uint8Array> | null {
+  if (!inventory || inventory.stale) return null;
+  if (!Array.isArray(inventory.racks) || inventory.racks.length === 0) return null;
+  if (!(inventory.positionsTotal > 0)) return null;
+  const out = new Map<string, Uint8Array>();
+  for (const rack of inventory.racks) {
+    if (!rack || typeof rack.bits !== 'string') continue;
+    const bytes = base64ToBytes(rack.bits);
+    if (bytes.length === 0) continue;
+    out.set(rack.id, bytes);
+  }
+  return out.size > 0 ? out : null;
+}
+
+function base64ToBytes(text: string): Uint8Array {
+  try {
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  } catch {
+    return new Uint8Array(0);
+  }
+}
+
+function isBitSet(bytes: Uint8Array, idx: number, totalBits: number): boolean {
+  if (idx < 0 || idx >= totalBits) return false;
+  const byte = bytes[idx >> 3];
+  if (byte === undefined) return false;
+  return (byte >> (idx & 7)) % 2 === 1;
+}
+
+export function buildRacks(
+  layout: SiteLayout,
+  mats: SceneMaterials,
+  _tex: SceneTextures,
+  inventory?: SiteInventory | null,
+): RackBuild {
   const group = new THREE.Group();
   group.name = 'racks';
   const signs: THREE.Mesh[] = [];
@@ -151,6 +205,8 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
   const signPosts: BoxSpec[] = [];
   const railBeams: BoxSpec[] = [];
   const railPosts: BoxSpec[] = [];
+  const floorRails: BoxSpec[] = [];
+  const floorRailPlates: BoxSpec[] = [];
   for (const a of layout.aisles) {
     const signTex = makeSignTexture(a.id, `${a.craneId} · 4 排 / ${L} 层`, {
       width: 512,
@@ -173,7 +229,7 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
     signPosts.push({ p: [aisleX0 - 0.17, rowH + 1.42, a.centerZ], s: [0.08, 0.08, 1.9] });
   }
 
-  // 顶部导向轨 / 天轨（位于堆垛机顶）
+  // 顶部导向轨 / 天轨（位于堆垛机顶）+ 地面行走轨
   for (const a of layout.aisles) {
     const rail = layout.rails.find((r) => r.aisle === a.no) ?? layout.rails[0];
     const rackX0 = Math.min(...a.rows.map((r) => r.x0));
@@ -182,28 +238,41 @@ export function buildRacks(layout: SiteLayout, mats: SceneMaterials, _tex: Scene
     railBeams.push({ p: [railCenter, gantryY, a.centerZ], s: [railLen, 0.12, 0.16] });
     railPosts.push({ p: [rail ? rail.x0 + 0.5 : rackX0 - 1.3, gantryY - 0.22, a.centerZ], s: [0.12, 0.5, 0.12] });
     railPosts.push({ p: [rail ? rail.x1 - 0.5 : rackX1 + 1.3, gantryY - 0.22, a.centerZ], s: [0.12, 0.5, 0.12] });
+    // 地面轨：DWG 平面块里堆垛机骑在一条居巷道中心线的单根地轨上（块内 y=675 居中），
+    // 而不是两侧各一条。轨面 290 mm 宽 + 100 mm 高，与 GLB 里 FloorRail 的剖面一致。
+    floorRails.push({ p: [railCenter, 0.05, a.centerZ], s: [railLen, 0.10, 0.29] });
+    // 压板 / 锚栓底座每 0.75 m 一组
+    const plateCount = Math.max(2, Math.round(railLen / 0.75));
+    for (let i = 0; i <= plateCount; i++) {
+      const px = railCenter - railLen / 2 + (railLen * i) / plateCount;
+      floorRailPlates.push({ p: [px, 0.008, a.centerZ], s: [0.3, 0.016, 0.4] });
+    }
   }
   addInstancedBoxes(group, mats.structureDark, [...signPosts, ...railPosts], { cast: false, name: 'rack-sign-supports' });
   addInstancedBoxes(group, mats.steelDark, railBeams, { cast: false, name: 'rack-top-rails' });
+  addInstancedBoxes(group, mats.steelLight, floorRails, { cast: false, name: 'crane-floor-rails' });
+  addInstancedBoxes(group, mats.steelDark, floorRailPlates, { cast: false, name: 'crane-rail-plates' });
 
   /* ---------------- 货位占用与装载 ---------------- */
   const slots: PalletSlot[] = [];
-  const aisleFill = [0.76, 0.81, 0.72, 0.64, 0.59, 0.67, 0.74, 0.61, 0.69, 0.77, 0.65, 0.83];
+  // 真实占用位图：rackId → 解码后的 Uint8Array；null 表示本排没有真实数据。
+  const occupancy = decodeInventory(inventory);
   for (const row of layout.racks) {
     const B = row.bayCount;
     const positionsDeep = row.positionsDeep ?? layout.site.rack.positionsDeep ?? 1;
     const bayW = (row.x1 - row.x0) / B;
-    const rnd = mulberry32(hashStr(row.id) ^ 0x51ed270b);
-    const baseFill = aisleFill[(row.aisle - 1) % aisleFill.length];
-    const fill = row.inner === false ? baseFill * 0.92 : baseFill;
+    const rowBits = occupancy?.get(row.id) ?? null;
+    // 无真实位图：用 shared/demo-occupancy 的确定性演示占用（与后端 KPI 的 palletsStored 同源）。
+    const demoBits = rowBits ? null : demoRowOccupancy({ ...row, positionsDeep });
+    const rnd = mulberry32(hashStr(row.id) ^ 0x9e3779b9); // 仅用于摆放微扰
+    let k = 0;
     for (let bay = 0; bay < B; bay++) {
       for (let l = 0; l < L; l++) {
         for (let depth = 0; depth < positionsDeep; depth++) {
-          const override = rnd();
-          // 端头两跨略空，画面有呼吸感；高层略空
-          const endFactor = bay < 1 || bay > B - 2 ? 0.72 : 1;
-          const levelFactor = l === 0 ? 1.04 : l >= 7 ? 0.84 : 1;
-          const occupied = override < fill * endFactor * levelFactor;
+          // 有真实位图：逐货位按库存决定（idx 与后端 VisuSource.packBits 对称）；
+          // 无真实位图：按演示占用位图决定（索引与 demoRowOccupancy 的遍历顺序一致）。
+          const occupied = rowBits ? isBitSet(rowBits, l * B + bay, B * L) : demoBits![k] === 1;
+          k++;
           if (!occupied) continue;
           // 成品库只存一种货：恒安抽纸成品箱托盘。逐托只保留亮度/色温微扰，
           // 避免上万托同一张印刷完全同色形成“贴图墙”。

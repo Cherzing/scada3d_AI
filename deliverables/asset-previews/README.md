@@ -8,8 +8,8 @@
 | 预览 | 对应资产 / 说明 |
 |---|---|
 | `contact-sheet.png`（另附 `.jpg`） | 11 件资产 + 载货台特写的总览 contact sheet（2480 px 宽，3 列 × 4 行） |
-| `crane_dual.png` | SC-03 双立柱巷道堆垛机整机 19.5 m 3/4 主视角 |
-| `crane_single.png` | SC-01 单立柱巷道堆垛机整机 19.5 m 3/4 主视角 |
+| `crane_dual.png` | SC-03 双立柱巷道堆垛机整机 19.55 m 3/4 主视角 |
+| `crane_single.png` | SC-01 单立柱巷道堆垛机整机 19.55 m 3/4 主视角 |
 | `crane_detail.png` | SC-03 载货台 / 三色警示灯 / 伸缩货叉 / 三色灯柱 / 编码条与底梁特写 |
 | `robot_arm.png` | HA-410 六轴码垛机械臂初始姿态 3/4 主视角 |
 | `robot_arm_detail.png` | 补充特写：J4–J6 腕部、快换盘、6 吸盘 + 侧夹爪（1600×1000 / 96 spp） |
@@ -24,16 +24,16 @@
 
 ## 2. 资产清单与规格（由 manifest.json 实测）
 
-> 总资产 **11 件**，总三角面 **374,658**。单位：米；glTF 坐标系：**+Y up**，右手系。规格均来自 `manifest.json` 中的 GLB 实测。
+> 总资产 **11 件**，总三角面 **306,822**。单位：米；glTF 坐标系：**+Y up**，右手系。规格均来自 `manifest.json` 中的 GLB 实测。
 
 | 资产 ID | 文件 | 大小 | 三角面 | mesh 节点 | material primitive | 材质槽 | bbox（X × Y × Z，米） |
 |---|---|---:|---:|---:|---:|---:|---|
-| `crane_single` | `crane_single.glb` | 5.10 MB | 81,804 | 8 | 44 | 17 | 6.70 × 19.55 × 2.60 m |
-| `crane_dual` | `crane_dual.glb` | 5.36 MB | 86,912 | 8 | 44 | 17 | 6.70 × 19.55 × 2.60 m |
+| `crane_single` | `crane_single.glb` | 3.92 MB | 57,040 | 8 | 41 | 17 | 6.70 × 19.55 × 1.35 m |
+| `crane_dual` | `crane_dual.glb` | 4.11 MB | 60,834 | 8 | 41 | 17 | 6.70 × 19.55 × 1.36 m |
 | `robot_arm` | `robot_arm.glb` | 3.26 MB | 49,592 | 8 | 81 | 23 | 3.43 × 3.28 × 0.92 m |
-| `agv_c10` | `agv_c10.glb` | 2.45 MB | 49,848 | 2 | 18 | 15 | 1.15 × 0.26 × 1.03 m |
-| `agv_e10tc` | `agv_e10tc.glb` | 1.24 MB | 18,552 | 2 | 15 | 15 | 1.28 × 0.17 × 1.07 m |
-| `agv_e10th` | `agv_e10th.glb` | 1.72 MB | 30,786 | 2 | 17 | 16 | 1.39 × 1.88 × 1.10 m |
+| `agv_c10` | `agv_c10.glb` | 2.75 MB | 42,868 | 2 | 16 | 16 | 1.15 × 0.26 × 0.82 m |
+| `agv_e10tc` | `agv_e10tc.glb` | 1.52 MB | 20,736 | 2 | 14 | 13 | 1.28 × 0.18 × 1.07 m |
+| `agv_e10th` | `agv_e10th.glb` | 1.22 MB | 18,588 | 2 | 15 | 14 | 1.39 × 1.88 × 1.07 m |
 | `pallet_tissue` | `pallet_tissue.glb` | 3.96 MB | 8,214 | 2 | 7 | 7 | 1.16 × 1.44 × 1.00 m |
 | `pallet_kraft` | `pallet_kraft.glb` | 4.23 MB | 14,642 | 2 | 8 | 8 | 1.16 × 1.50 × 1.07 m |
 | `pallet_roll` | `pallet_roll.glb` | 3.73 MB | 13,650 | 2 | 8 | 8 | 1.16 × 1.41 × 1.00 m |
@@ -47,14 +47,15 @@
 
 ### 3.1 Stacker crane — `crane_single.glb` / `crane_dual.glb`
 
-- 根节点：`CraneSingle` / `CraneDual`（空节点，原点 = **轨道地面 + 立柱中心**，y=0）；沿 **+X** 行进。
+- 根节点：`CraneSingle` / `CraneDual`（空节点，原点 = **轨道地面 + 立柱中心**，y=0）；沿 **+X** 行进。整机包络 **1.35（跨巷道）× 19.55（高）× 6.70（沿轨，含 6.7 m 地轨段）m**，跨巷道尺寸来自 DWG 块 `双工位堆垛机`（句柄 2593589）实测 1353 mm。
 - 静态节点：
-  - `CraneStructure`：静态合并网格（底梁、轮组、驱动、缓冲器、立柱/加劲肋/拼接板、顶部导向、起升机构、爬梯护笼、编码条、电缆拖链、品牌与警示牌等）。
-  - `FloorRail`：地轨 + 压板 + 锚栓 + 端部止挡（如现场统一铺轨可隐藏）。
-  - 优化后：静态合计 **20 primitives / 12 材质**（`CraneStructure` 12 + `FloorRail` 8）；整机 44 primitives / 17 材质（原 69 / 31）；视觉不变，标签合并到 2048² atlas，小材质映射到既有 PBR 材质。
+  - `CraneStructure`：静态合并网格（底梁/转向架、单轨走轮、驱动、缓冲器、立柱/加劲肋/拼接板、顶部导向、起升机构、爬梯护笼、编码条、电缆拖链、品牌与警示牌等），跨巷道 **1.297 m**（单立柱）/ **1.358 m**（双立柱）。
+  - `FloorRail`：居巷道中心线的单根 I 型地轨 + 压板 + 锚栓 + 端部止挡，长 6.70 m。**随模型一起动 = “移动的轨道”**，因此 Three.js 客户端用 `buildInstancedRig(..., { skipNodes: ['FloorRail'] })` 跳过它，改由场景按 `src/three/buildRacks.ts` 的 `crane-floor-rails` 铺通长地轨（剖面 0.29 × 0.10 m 与本体一致）；节点保留在 GLB 内供离线渲染/校验使用。
+  - 优化后：静态合计 **18 primitives / 12 材质**（`CraneStructure` 12 + `FloorRail` 6）；整机 41 primitives / 17 材质；标签合并到 2048² atlas，小材质映射到既有 PBR 材质。
 - 动态节点：
   - `Carriage`（Mesh 节点）：载货台整体。**初始局部平移 = (0, 1.56, 0) m**（glTF）；推荐 `Carriage.position.y ∈ [1.20, 17.80]` m。其原点在载货台下框架参考面；护栏/灯柱约高出 +1.2 m（因此上限 17.80 可避免与顶梁干涉）。
-  - `Fork`（Carriage 的直接子节点，Mesh）：双端伸缩货叉。**初始局部平移 = (0, 0, 0)**；沿父节点局部 **Z** 平移：`Fork.position.z ∈ [-1.60, +1.60]` m。初始 tines 收拢（在两端各露出载货台约 0.2 m）；+Z 端搭到一侧货位、-Z 端搭到另一侧。每侧 2 根三级伸缩叉齿。
+  - `Fork`（Carriage 的直接子节点，Mesh）：双端伸缩货叉。**初始局部平移 = (0, 0, 0)**，节点自身局部 z 半深 **0.625 m**（收拢时叉尖各露出载货台 0.625 m）；沿父节点局部 **Z** 平移，`Fork.position.z ∈ [-1.30, +1.30]` m。+Z 端搭到一侧货位、-Z 端搭到另一侧。每侧 2 根三级伸缩叉齿。
+  - **行程上限推导**（穿模约束）：巷道净宽 1.5 m → 内排面距巷道中心 0.75 m；货架进深 1.2 m → 外缘 1.95 m。叉尖位置 = 0.625 + |fork| × 1.3，`fork = ±0.9` 时叉尖 1.80 m，压住整托盘（0.85..1.85 m 区间内）且距外缘留 150 mm。Three.js 侧实现见 `src/three/buildEquipment.ts` 的 `FORK_TRAVEL = 1.3` 与 `clamp(tt.fork, -0.9, 0.9)`；取 1.5 m 会让叉尖到 1.975 m、捅穿货架背面 25 mm。
   - `BeaconRed` / `BeaconAmber` / `BeaconGreen`：独立 Mesh 节点，各自只有一种发光材质（材质名相同）；均为 `Carriage` 子节点，灯镜中心相对 Carriage 的局部坐标为 (x, 0.735, 1.49 / 1.39 / 1.29)（Z 为 glTF 局部 Z；单立柱 x=0.975，双立柱 x=0.585）。
   - `WorkLight`：独立 Mesh 节点，材质 `WorkLight`，Carriage 子节点。
 - Telemetry 换算：`worldY = 1.20 + (lift_m − 1.0) / 16.5 × 16.60`（lift 1.0..17.5 → 1.20..17.80）；或以初始 1.56 为基准 `worldY = clamp(1.56 + (lift_m − 1.56), 1.20, 17.80)`。
@@ -143,9 +144,9 @@ cd D:\Work\Program\01_git_project\.agents\worktrees\dsh-c0b62edf-9c7d\scada3d
 2. **glTF 轴**：导出 Y-up。`crane`：+X 行进、+Y 升降、±Z 伸叉；`robot_arm`：+X 前向、J1 绕 +Y、J2/J3/J5 绕局部 +Z、J4/J6 绕局部 +X；AGV/pallet：+X 前向、+Y 上。
 3. **材质**：金属/漆面/木/纸板/卷纸均为 PBR metallic-roughness；金属件 metallic 0.75–1.0，涂漆钢 0.2–0.3；橡胶/纸 0。建议环境贴图强度 0.8–1.3，ACESFilmic 或 AgX 色调映射，避免过曝；`PaintArm/PaintOrange/PaintYellow` 在强光下会偏浅，曝光可适当 −0.2。
 4. **透明膜**：glTF alphaMode=BLEND，双面；`WrapFilm` 必须参与透明排序，不写深度；高光靠法线/粗糙度贴图与 envMap。若需要折射感可替换为 MeshPhysicalMaterial（transmission 0.4–0.7, thickness 0.02, clearcoat 0.5），但请保留 alpha 测试/排序；隐藏 WrapFilm 可获得未包膜版本。
-5. **crane 性能**：静态已合并到 `CraneStructure`+`FloorRail`（20 primitives / 12 材质）；整机 8 mesh / 44 primitives / 17 材质。12 台建议用共享材质实例（同 URL 加载后缓存材质/贴图），并关闭小型发光网格的阴影投射；如还需要再降，可把 `FloorRail` 合并进 `CraneStructure`（−8 prims，牺牲单独隐藏轨道），或对笼梯/栏杆做 LOD。不要逐台克隆纹理（GLTFLoader 同 URL 会缓存，`SkeletonUtils.clone` 或 `scene.clone(true)` 共享材质）。
+5. **crane 性能**：静态已合并到 `CraneStructure`+`FloorRail`（18 primitives / 12 材质）；整机 8 mesh / 41 primitives / 17 材质。12 台建议用共享材质实例（同 URL 加载后缓存材质/贴图），并关闭小型发光网格的阴影投射；如还需要再降，可把 `FloorRail` 合并进 `CraneStructure`（−6 prims，牺牲单独隐藏轨道），或对笼梯/栏杆做 LOD。不要逐台克隆纹理（GLTFLoader 同 URL 会缓存，`SkeletonUtils.clone` 或 `scene.clone(true)` 共享材质）。**`FloorRail` 必须跳过**：`buildInstancedRig(..., { skipNodes: ['FloorRail'] })`，否则每台堆垛机都拖着自己的 6.7 m 地轨行走。
 6. **robot_arm 动画**：每帧给 `J1..J6` 设置局部四元数：`q.setFromAxisAngle(axis_local, angle)`；轴见 §3.2。整臂绕 Y +90° 时旋转 `ArmRoot`（或外层 Group）。`Gripper` 可通过 scale/material 做夹持反馈；`ToolTip` 可用于放置纸箱。建议对四元数/角度用最短路径 slerp，尤其是 J4/J6 的连续 roll。
-7. **crane Fork 注意**：`Fork.position.z` 范围 ±1.6 m 是相对 Carriage 的局部 Z；向位伸出前请结合货架朝向与场景 Y 旋转决定符号；本题为双端叉，可同时适配左右两侧货架。`Fork.position.z` 初始为 0。
+7. **crane Fork 注意**：`Fork.position.z` 范围 **±1.3 m**（不是 ±1.6 m）是相对 Carriage 的局部 Z；向位伸出前请结合货架朝向与场景 Y 旋转决定符号；本题为双端叉，可同时适配左右两侧货架。`Fork.position.z` 初始为 0。行程上限由「叉尖 0.625 + |fork| × 1.3 ≤ 货架外缘 1.95 m」反算，取满 ±1.3 时叉尖 1.80 m，仍留 150 mm 余量（详见 §3.1）。
 8. **PBR 贴图分辨率**：主材质 768–1024，纸箱/标签 atlas 2048，木托盘 1024+法线/粗糙度；近景建议开启各向异性过滤（max anisotropy）。GLB 内嵌 JPEG，无需额外请求。
 9. **实例化**：pallet 每个只有 2 mesh 节点、7–8 个 material primitives；InstancedMesh 需按 primitive 拆（geometry + material 相同才可同批），或将 `Load` 的几何烘焙成单一材质+顶点色/atlas 以进一步减少批次。`WrapFilm` 可按需要整体关闭。
 10. **灯光**：`Beacon*`/`WorkLight` 节点与 AGV `Beacon` 网格中的 `AGVLedGreen/Cyan/Red` 材质带 `KHR_materials_emissive_strength`；在 Three.js 中修改 `material.emissive`、`emissiveIntensity` 即可。AGV 静态灯罩/饰条在 `Body` 内。

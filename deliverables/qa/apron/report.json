@@ -1,53 +1,159 @@
 {
+  "url": "http://127.0.0.1:8787",
+  "viewport": "1600x1000 DPR1",
+  "flags": "?quality=high&post=off&ao=off&adaptive=off",
   "errors": [],
-  "stats": {
-    "names": [
+  "derived": {
+    "rows": 22,
+    "units": 48,
+    "pickedRow": {
+      "z": 76.149,
+      "x0": 17.054,
+      "x1": 22.5945,
+      "units": 3
+    },
+    "driveUnit": {
+      "id": "CV1F-047",
+      "x": 20.133,
+      "length": 2.521,
+      "width": 1.261
+    },
+    "deckY": 0.72
+  },
+  "shots": [
+    {
+      "file": "01-murata-closeup.png",
+      "pos": [
+        15.903999999999998,
+        1.3399999999999999,
+        77.65019047619047
+      ],
+      "target": [
+        22.0945,
+        0.76,
+        76.149
+      ],
+      "fov": 55
+    },
+    {
+      "file": "02-drive-station.png",
+      "pos": [
+        19.983,
+        1.28,
+        77.34695
+      ],
+      "target": [
+        20.133,
+        0.63,
+        76.149
+      ],
+      "fov": 45
+    },
+    {
+      "file": "03-apron-bank.png",
+      "pos": [
+        13.453999999999999,
+        2.7199999999999998,
+        68.649
+      ],
+      "target": [
+        21.7945,
+        0.57,
+        78.349
+      ],
+      "fov": 50
+    },
+    {
+      "file": "04-apron-alignment.png",
+      "pos": [
+        7.0539999999999985,
+        9,
+        64.827
+      ],
+      "target": [
+        20.054,
+        0.72,
+        84.827
+      ],
+      "fov": 54
+    },
+    {
+      "file": "05-overview.png",
+      "preset": "overview"
+    }
+  ],
+  "info": {
+    "parts": [
+      [
+        "murata-deck-0.79x0.80-1F",
+        44
+      ],
+      [
+        "murata-deck-0.95x0.03-1F",
+        82
+      ],
+      [
+        "murata-deck-0.93x0.74-1F",
+        22
+      ],
+      [
+        "murata-deck-0.44x0.60-1F",
+        38
+      ],
+      [
+        "murata-deck-0.93x0.54-1F",
+        19
+      ],
+      [
+        "murata-deck-1.25x0.76-1F",
+        4
+      ],
+      [
+        "murata-deck-1.25x0.68-1F",
+        3
+      ],
       [
         "murata-side-beams-1F",
         96
       ],
       [
-        "murata-end-beams-1F",
+        "murata-beam-flanges-1F",
         96
       ],
       [
-        "murata-cross-rails-1F",
-        144
+        "murata-beam-bolts-1F",
+        1272
       ],
       [
-        "murata-decks-1F",
-        48
+        "murata-gutter-floors-1F",
+        342
       ],
       [
-        "murata-chain-beds-1F",
+        "murata-kerbs-1F",
         96
       ],
       [
-        "murata-chain-links-1F",
-        1620
+        "murata-cross-members-1F",
+        51
       ],
       [
-        "murata-sprockets-1F",
-        192
+        "murata-deck-ribs-1F",
+        147
       ],
       [
-        "murata-motor-guards-1F",
+        "murata-end-plates-1F",
         96
       ],
       [
-        "murata-motors-1F",
+        "murata-joint-strips-1F",
         96
-      ],
-      [
-        "murata-gearboxes-1F",
-        48
-      ],
-      [
-        "murata-motor-fans-1F",
-        48
       ],
       [
         "murata-legs-1F",
+        192
+      ],
+      [
+        "murata-foot-plates-1F",
         192
       ],
       [
@@ -55,31 +161,107 @@
         192
       ],
       [
-        "murata-sensor-posts-1F",
+        "murata-chain-outer-1F",
+        3104
+      ],
+      [
+        "murata-chain-inner-1F",
+        3016
+      ],
+      [
+        "murata-chain-rollers-1F",
+        1508
+      ],
+      [
+        "murata-chain-pins-1F",
+        6120
+      ],
+      [
+        "murata-chain-wrap-1F",
+        1344
+      ],
+      [
+        "murata-sprockets-1F",
+        192
+      ],
+      [
+        "murata-sprocket-hubs-1F",
+        192
+      ],
+      [
+        "murata-bearing-plates-1F",
+        384
+      ],
+      [
+        "murata-motors-1F",
+        89
+      ],
+      [
+        "murata-gearboxes-1F",
+        171
+      ],
+      [
+        "murata-fan-cowls-1F",
+        48
+      ],
+      [
+        "murata-terminal-boxes-1F",
+        48
+      ],
+      [
+        "murata-cables-1F",
+        41
+      ],
+      [
+        "murata-yellow-pads-1F",
+        164
+      ],
+      [
+        "murata-cover-plates-1F",
+        82
+      ],
+      [
+        "murata-cover-bolts-1F",
+        410
+      ],
+      [
+        "murata-sensor-rods-1F",
         48
       ],
       [
         "murata-sensors-1F",
         48
+      ],
+      [
+        "murata-sensor-lenses-1F",
+        48
       ]
     ],
     "stats": {
-      "calls": 3280,
-      "triangles": 13785294
+      "calls": 377,
+      "triangles": 5570750
+    },
+    "profile": {
+      "meshes": 452,
+      "instanced": 339,
+      "instances": 367377,
+      "geometryTriangles": 168300,
+      "calls": 377,
+      "triangles": 5570750
     },
     "cam": {
       "position": [
-        -92,
-        47.999999999999986,
-        121.99999999999999
+        -118,
+        92,
+        208
       ],
       "target": [
-        58.00000000000001,
-        9,
-        14.000000000000002
+        58,
+        7,
+        84
       ],
-      "fov": 46
+      "fov": 42
     }
   },
-  "generatedAt": "2026-12-23T09:20:36.829Z"
+  "generatedAt": "2026-12-25T07:02:32.429Z"
 }

@@ -417,16 +417,16 @@ test('未知设备/未知告警码：生成兜底标签不崩溃，已登记告�
 
     // 3) 已知设备 + 未登记 code：保留设备信息，label 可用事件自带的 label
     const r3 = h.ingest([
-      { eventId: 'e-unk-3', deviceId: 'CP33', code: 'CONV-999', state: 'raised', sourceTs: T0 + 200, label: '自定义故障描述' },
+      { eventId: 'e-unk-3', deviceId: 'CP32', code: 'CONV-999', state: 'raised', sourceTs: T0 + 200, label: '自定义故障描述' },
     ]);
     assert.equal(r3.applied, 1);
-    const rec3 = h.service.listRecords({ status: 'active', deviceId: 'CP33' })[0]!;
-    assert.equal(rec3.deviceName, '2F 拣选线 B');
+    const rec3 = h.service.listRecords({ status: 'active', deviceId: 'CP32' })[0]!;
+    assert.equal(rec3.deviceName, '2F 入库输送线');
     assert.equal(rec3.deviceType, 'conveyor');
     assert.equal(rec3.floor, '2F');
     assert.equal(rec3.label, '自定义故障描述');
     assert.equal(rec3.severity, 'warning');
-    assert.equal(rec3.location, '二层 · B 区 · 拣选输送');
+    assert.equal(rec3.location, '二层 · 东端 · 2F 入库输送');
 
     // 4) 未知设备 + 未登记 code + 自带 label
     h.ingest([{ eventId: 'e-unk-4', deviceId: 'GHOST', code: 'SRM-777', state: 'raised', sourceTs: T0 + 300 }]);
@@ -481,12 +481,12 @@ test('校验失败与部分成功：非法事件进 errors/rejected，合法事�
 
     // sourceTs 支持 ISO 字符串 / 秒级时间戳；缺失时使用服务端时间
     h.ingest([
-      { eventId: 'e-val-iso', deviceId: 'PL31', code: 'ARM-202', state: 'raised', sourceTs: new Date(T0 + 200).toISOString() },
-      { eventId: 'e-val-sec', deviceId: 'D-LF01', code: 'LIFT-101', state: 'raised', sourceTs: Math.floor((T0 + 300) / 1000) },
+      { eventId: 'e-val-iso', deviceId: 'F1-WRAP1', code: 'WRAP-201', state: 'raised', sourceTs: new Date(T0 + 200).toISOString() },
+      { eventId: 'e-val-sec', deviceId: 'F2-WRAP1', code: 'WRAP-201', state: 'raised', sourceTs: Math.floor((T0 + 300) / 1000) },
       { eventId: 'e-val-no-ts', deviceId: 'F3-WRAP1', code: 'WRAP-201', state: 'raised' },
     ]);
-    assert.equal(h.service.listRecords({ status: 'active', deviceId: 'PL31' })[0]!.raisedAt, new Date(T0 + 200).toISOString());
-    const liftRec = h.service.listRecords({ status: 'active', deviceId: 'D-LF01' })[0]!;
+    assert.equal(h.service.listRecords({ status: 'active', deviceId: 'F1-WRAP1' })[0]!.raisedAt, new Date(T0 + 200).toISOString());
+    const liftRec = h.service.listRecords({ status: 'active', deviceId: 'F2-WRAP1' })[0]!;
     assert.equal(Date.parse(liftRec.raisedAt), Math.floor((T0 + 300) / 1000) * 1000);
     const wrapRec = h.service.listRecords({ status: 'active', deviceId: 'F3-WRAP1' })[0]!;
     assert.ok(Math.abs(Date.parse(wrapRec.raisedAt) - Date.now()) < 5000);
@@ -500,7 +500,7 @@ test('ack / clear 控制面：状态、审计、即时回调、重复操作 409�
   try {
     h.ingest([
       evt('e-cmd-1', 'raised', T0), // critical
-      evt('e-cmd-2', 'raised', T0 + 100, { deviceId: 'CP33', code: 'CONV-210' }), // warning
+      evt('e-cmd-2', 'raised', T0 + 100, { deviceId: 'CP32', code: 'CONV-210' }), // warning
     ]);
     const critical = h.service.listRecords({ status: 'active', severity: 'critical' })[0]!;
     const warning = h.service.listRecords({ status: 'active', severity: 'warning' })[0]!;

@@ -1,5 +1,12 @@
 import type { BootstrapData } from './store';
-import type { AlarmRecord, TelemetrySnapshot } from '@shared/protocol';
+import type {
+  AlarmRecord,
+  ConveyorPallet,
+  LocationDetail,
+  PalletInfo,
+  PalletLocationInfo,
+  TelemetrySnapshot,
+} from '@shared/protocol';
 
 interface Envelope<T> {
   code: number;
@@ -66,6 +73,25 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(telemetry),
     }),
+  /** 库位详情（WCS getLocViewDetailByLocId） */
+  locationById: (locId: string) => request<LocationDetail>(`/api/locations/${encodeURIComponent(locId)}`),
+  /** 库位详情（按 WCS 坐标：gang/rowNo/xPos/yPos/depth） */
+  locationByCoord: (q: { gang: number; rowNo: number; xPos: number; yPos: number; depth: number }) =>
+    request<LocationDetail>(
+      `/api/locations/detail?gang=${q.gang}&rowNo=${q.rowNo}&xPos=${q.xPos}&yPos=${q.yPos}&depth=${q.depth}`,
+    ),
+  /** 库位详情（按三维货位：排 id + bay + level，0 起）；fresh=true 绕过 5s 缓存 */
+  locationBySlot: (rackId: string, bay: number, level: number, opts?: { fresh?: boolean }) =>
+    request<LocationDetail>(
+      `/api/locations/slot?rackId=${encodeURIComponent(rackId)}&bay=${bay}&level=${level}${opts?.fresh ? '&fresh=1' : ''}`,
+    ),
+  /** 输送线上托盘（WCS getPalletDetail） */
+  conveyorPallets: () => request<ConveyorPallet[]>('/api/pallets/conveyor'),
+  /** 输送线托盘业务信息（WCS getPalletInfoByPalletId） */
+  palletInfo: (palletId: string) => request<PalletInfo>(`/api/pallets/${encodeURIComponent(palletId)}/info`),
+  /** 货架内托盘所在库位信息（WCS getPalletLocationInfoByPalletId） */
+  palletLocationInfo: (palletId: string) =>
+    request<PalletLocationInfo>(`/api/pallets/${encodeURIComponent(palletId)}/location`),
 };
 
 export function wsUrl(lastSeq: number): string {

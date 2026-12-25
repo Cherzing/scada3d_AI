@@ -6,6 +6,8 @@ export interface SceneMaterials {
   concreteDeck: THREE.MeshStandardMaterial;
   slabEdge: THREE.MeshStandardMaterial;
   wall: THREE.MeshStandardMaterial;
+  /** 立体库模式下的防火墙（DWG 防火分隔墙；带警示色，便于区分普通墙体） */
+  fireWall: THREE.MeshStandardMaterial;
   structure: THREE.MeshStandardMaterial;
   structureDark: THREE.MeshStandardMaterial;
   structureMid: THREE.MeshStandardMaterial;
@@ -109,6 +111,7 @@ export function createMaterials(tex: SceneTextures): SceneMaterials {
       envMapIntensity: 0.55,
       side: THREE.DoubleSide,
     }),
+    fireWall: std({ color: '#8C5A3C', roughness: 0.86, metalness: 0.04, envMapIntensity: 0.35 }),
     structure: std({ color: '#343B43', roughness: 0.6, metalness: 0.35, envMapIntensity: 0.7 }),
     structureDark: std({ color: '#1D2228', roughness: 0.7, metalness: 0.25, envMapIntensity: 0.45 }),
     structureMid: std({ color: '#434B54', roughness: 0.56, metalness: 0.35, envMapIntensity: 0.75 }),
@@ -128,8 +131,8 @@ export function createMaterials(tex: SceneTextures): SceneMaterials {
     // 现场照片：输送机纵梁/端座为工业钢蓝，中央台面为蓝色花纹钢板，链条为发黑合金钢
     // 深钢蓝：现场照片取样 #2A5A78 / #1E4666，渲染里环境光会把亮度抬上去，
     // 所以基色要比取样值再暗一档，最终成像才落到照片的区间。
-    convBlue: std({ color: '#12456E', roughness: 0.44, metalness: 0.28, envMapIntensity: 0.7 }),
-    convBlueDark: std({ color: '#0D2F4C', roughness: 0.48, metalness: 0.36, envMapIntensity: 0.7 }),
+    convBlue: std({ color: '#0C3456', roughness: 0.48, metalness: 0.22, envMapIntensity: 0.55 }),
+    convBlueDark: std({ color: '#08243A', roughness: 0.52, metalness: 0.3, envMapIntensity: 0.55 }),
     convDeck: std({
       map: tex.convDeck,
       roughnessMap: tex.convDeckRough,
@@ -142,14 +145,18 @@ export function createMaterials(tex: SceneTextures): SceneMaterials {
       metalness: 0.06,
       envMapIntensity: 0.3,
     }),
-    motorGray: std({ color: '#8C9298', roughness: 0.52, metalness: 0.42, envMapIntensity: 0.8 }),
+    // 现场减速电机是灰绿色铸铁漆（照片取样 #5B686E / #545F63），不是浅灰塑料。
+    // 凹槽里还有台面反射的补光，基色必须压到中灰偏暗，成像才不会发白。
+    motorGray: std({ color: '#48525A', roughness: 0.55, metalness: 0.4, envMapIntensity: 0.45 }),
     convKerb: std({ color: '#6E7A82', roughness: 0.55, metalness: 0.55, envMapIntensity: 0.6 }),
     // 现场链条是发黑的滚子链（不是不锈钢），整体压暗才能和蓝漆台面拉开层次；
     // 链轮轴头/销轴是机加工面，明显更亮，负责在暗链条里点出节奏。
-    chainSteel: std({ color: '#4A4742', roughness: 0.42, metalness: 0.88, envMapIntensity: 0.9 }),
-    sprocketSteel: std({ color: '#A7A49E', roughness: 0.3, metalness: 0.92, envMapIntensity: 1.05 }),
-    padYellow: std({ color: '#D1900F', roughness: 0.56, metalness: 0.05, envMapIntensity: 0.45 }),
-    convPaint: std({ color: '#164A73', roughness: 0.66, metalness: 0.1, envMapIntensity: 0.4 }),
+    chainSteel: std({ color: '#333130', roughness: 0.46, metalness: 0.82, envMapIntensity: 0.7 }),
+    sprocketSteel: std({ color: '#8A877F', roughness: 0.34, metalness: 0.9, envMapIntensity: 0.85 }),
+    // 现场护垫是芥末琥珀色聚氨酯（照片取样 #CD9C56 / #B29045），不是柠檬黄。
+    // 凹槽口朝上、被台面反光打亮，env 必须压到很低，否则会烧成 #F3D470 那种塑料黄。
+    padYellow: std({ color: '#A2690C', roughness: 0.66, metalness: 0.02, envMapIntensity: 0.14 }),
+    convPaint: std({ color: '#0D3352', roughness: 0.7, metalness: 0.06, envMapIntensity: 0.3 }),
     wireDeck: std({ color: '#4A525B', roughness: 0.55, metalness: 0.58, envMapIntensity: 0.7 }),
     safetyYellow: std({ color: '#E9B12F', roughness: 0.44, metalness: 0.22, envMapIntensity: 0.85 }),
     safetyRed: std({ color: '#B92B22', roughness: 0.44, metalness: 0.32, envMapIntensity: 0.85 }),

@@ -90,7 +90,7 @@ scratch_n = spectral_noise(N, 0.35, 72)  # 细划痕
 wear = spectral_noise(N, 1.6, 73)
 oil = np.clip((spectral_noise(N, 2.2, 74) - 0.62) * 2.8, 0, 1)
 
-base_rgb = np.array([0.070, 0.205, 0.360], dtype=np.float32)   # 目标反射色 #12345C 左右
+base_rgb = np.array([0.058, 0.175, 0.315], dtype=np.float32)   # 目标反射色 #0F2D50 左右
 tone = 0.92 + 0.16 * blotch
 # 花纹凸起受光更亮，凹槽更暗并积灰
 shade = 0.88 + 0.18 * tread
