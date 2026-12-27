@@ -1014,10 +1014,13 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
       input.cranes === undefined &&
       input.agvs === undefined &&
       input.arms === undefined &&
+      input.lifts === undefined &&
       input.conveyors === undefined &&
-      input.conveyorPhase === undefined
+      input.conveyorPhase === undefined &&
+      input.stackerStates === undefined &&
+      input.conveyorStates === undefined
     ) {
-      throw badRequest('遥测请求至少包含 cranes / agvs / arms / conveyors / conveyorPhase 之一');
+      throw badRequest('遥测请求至少包含 cranes / agvs / arms / lifts / conveyors / conveyorPhase / stackerStates / conveyorStates 之一');
     }
     const { applied, snapshot } = telemetry.setOverlay(input, Date.now());
     ok(res, {
@@ -1029,7 +1032,49 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
         cranes: snapshot.cranes.length,
         agvs: snapshot.agvs.length,
         arms: snapshot.arms.length,
+        lifts: snapshot.lifts?.length ?? 0,
         conveyors: snapshot.conveyors.length,
+        stackerStates: snapshot.stackerStates?.length ?? 0,
+        conveyorStates: snapshot.conveyorStates?.length ?? 0,
+      },
+      ts: snapshot.ts,
+    });
+  });
+
+  /**
+   * S7 整块采集的状态快照入口（与 /api/ingest/telemetry 同一套 schema / 覆盖逻辑）。
+   * 状态是可丢快照：下一轮会纠正；告警不在这里，仍走 /api/ingest/events + outbox。
+   */
+  app.post('/api/ingest/state', (req: Request, res: Response) => {
+    requireEdgeToken(req);
+    const candidate = extractTelemetryInput(req.body);
+    const parsed = telemetryOverlaySchema.safeParse(candidate);
+    if (!parsed.success) {
+      const issues = parsed.error.issues.slice(0, 8).map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`);
+      throw badRequest(`状态数据结构非法：${issues.join('; ')}`);
+    }
+    const input = parsed.data;
+    if (
+      input.stackerStates === undefined &&
+      input.conveyorStates === undefined &&
+      input.cranes === undefined &&
+      input.conveyors === undefined &&
+      input.conveyorPhase === undefined
+    ) {
+      throw badRequest('状态请求至少包含 stackerStates / conveyorStates / cranes / conveyors / conveyorPhase 之一');
+    }
+    const { applied, snapshot } = telemetry.setOverlay(input, Date.now());
+    ok(res, {
+      accepted: true,
+      applied,
+      mode: config.pipeline.source.mode,
+      note: applied ? 'S7 整块状态已更新' : 'simulator 模式下仍使用内置演示遥测；覆盖已保存，切换真实模式后生效',
+      counts: {
+        cranes: snapshot.cranes.length,
+        conveyors: snapshot.conveyors.length,
+        stackerStates: snapshot.stackerStates?.length ?? 0,
+        conveyorStates: snapshot.conveyorStates?.length ?? 0,
+        conveyorLines: snapshot.conveyors.filter((c) => c.id).length,
       },
       ts: snapshot.ts,
     });

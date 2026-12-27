@@ -2,14 +2,14 @@
  * 遥测与站点指标。
  *
  * 遥测（TelemetrySnapshot）：
- *  - source.mode === 'simulator'：由设备清单生成确定性的演示运动（synthetic=true）。
- *      · 堆垛机：x ∈ [8.2, 121.6] m 往返、lift ∈ [1.0, 20.6] m、fork ∈ [-0.9, 0.9] m、load 布尔、alarm 时 state=alarm；
- *      · AGV：按楼层安全走廊给每条 AGV 固定 z 车道，并在各自锚点附近做小幅 x 往返
- *        （1F x -20..-2 / z -70..-8；2F x -22..-10 / z -75..60；3F x 126..202 / z 44..58），y = 楼面标高 0/6/12（不含模型贴地偏移）；
- *      · 机械臂：phase ∈ [0,1) 循环；cycles 为“今日循环数”，自站点时区 00:00 起从 0 递增；
+ *  - source.mode === 'simulator'：由设备清单生成确定性的演示数据（synthetic=true）。
+ *      · 堆垛机：不生成演示运动/位置/状态（电控数据未经网关接入时不伪造）；cranes 恒为空数组，
+ *        3D 模型保持静态，只有现场遥测（整块网关 / POST /api/ingest/telemetry）才会驱动其行走/起升/货叉；
+ *      · AGV：按楼层给每条 AGV 固定静止车位（不摆动、不伪造电量/运行状态），y = 楼面标高 0/6/12（不含模型贴地偏移）；
+ *      · 机械臂：电控点表未提供 → 不生成（arms 恒为空数组）；
  *      · 输送机：按楼层汇总为一条（1F/2F/3F），有该楼层输送机告警时 running=false、speed=0。
  *  - 其他模式：不伪造运动；返回 POST /api/ingest/telemetry 覆盖的真实遥测（synthetic=false），
- *    未收到时为空的数组。前端可据此区分“演示动画”与“现场位置”。
+ *    未收到时为空的数组。前端可据此区分“演示数据”与“现场位置”。
  *
  * 站点指标里的库存/出入库/吞吐为演示估算（未接 WMS），告警相关计数来自事实库。
  */
@@ -17,15 +17,17 @@ import { z } from 'zod';
 import type {
   AgvTelemetry,
   ArmTelemetry,
+  ConveyorState,
   ConveyorTelemetry,
-  CraneTelemetry,
   FloorId,
   SiteInventory,
   SiteMetrics,
+  StackerState,
   TelemetrySnapshot,
 } from '../shared/protocol.js';
 import type { AlarmCatalog } from './catalog.js';
 import { clamp, round, secondsSinceStartOfDay } from './time-utils.js';
+import { conveyorLineOf } from '../shared/s7-map.js';
 
 /** 立体库货位总数（DWG A$C13AE4415：12 巷道 × 4 排 = 48 排，48 排 × 98 托盘位 × 9 层（单排单深、背靠背两排成组）= 42336）。 */
 export const TOTAL_POSITIONS = 42_336;
@@ -33,7 +35,7 @@ export const TOTAL_POSITIONS = 42_336;
 /** 现场布局设备总数（devices.yaml 只列出已接入演示的子集；总量与整厂设备台账一致）。 */
 export const LAYOUT_DEVICE_TOTALS = {
   crane: 12,
-  arm: 8,
+  arm: 7,
   agv: 146,
   conveyor: 740,
 } as const;
@@ -67,6 +69,19 @@ const craneSchema = z
     velocity: z.number(),
     state: z.enum(['running', 'idle', 'alarm']),
     aisle: z.number(),
+    loadFront: z.boolean().optional(),
+    loadBack: z.boolean().optional(),
+    step: z.number().optional(),
+    actionFront: z.number().optional(),
+    actionBack: z.number().optional(),
+    taskStart: z.boolean().optional(),
+    taskFinish: z.boolean().optional(),
+    containerCodeFront: z.string().optional(),
+    containerCodeBack: z.string().optional(),
+    startPosFront: z.string().optional(),
+    targetPosFront: z.string().optional(),
+    startPosBack: z.string().optional(),
+    targetPosBack: z.string().optional(),
   })
   .passthrough();
 
@@ -93,6 +108,15 @@ const armSchema = z
   })
   .passthrough();
 
+const liftSchema = z
+  .object({
+    id: z.string().min(1),
+    carriageY: z.number(),
+    state: z.enum(['running', 'idle', 'alarm']),
+    door: z.enum(['open', 'closed']).optional(),
+  })
+  .passthrough();
+
 const conveyorSchema = z
   .object({
     floor: z.enum(['1F', '2F', '3F']),
@@ -102,13 +126,89 @@ const conveyorSchema = z
   })
   .passthrough();
 
+/**
+ * 堆垛机原始状态（S7 整块采集，DB1000）。字段与 shared/s7-block.ts 的解码输出一致；
+ * 除 id 外都可缺省（逐台状态由网关整块解码后给出），未知字段透传。
+ */
+const stackerStateSchema = z
+  .object({
+    id: z.string().min(1),
+    plcId: z.string().optional(),
+    ts: z.string().optional(),
+    online: z.boolean().optional(),
+    plcName: z.string().optional(),
+    deviceName: z.string().optional(),
+    deviceMode: z.number().optional(),
+    deviceStatus: z.number().optional(),
+    xPos: z.number().optional(),
+    yPos: z.number().optional(),
+    zLongPosFront: z.number().optional(),
+    zShortPosFront: z.number().optional(),
+    zLongPosBack: z.number().optional(),
+    zShortPosBack: z.number().optional(),
+    commStatus: z.number().optional(),
+    containerCodeFront: z.string().optional(),
+    startPosFront: z.string().optional(),
+    targetPosFront: z.string().optional(),
+    containerCodeBack: z.string().optional(),
+    startPosBack: z.string().optional(),
+    targetPosBack: z.string().optional(),
+    taskStart: z.boolean().optional(),
+    taskFinish: z.boolean().optional(),
+    currStep: z.number().optional(),
+    currActionFront: z.number().optional(),
+    currActionBack: z.number().optional(),
+    isException: z.boolean().optional(),
+    exceptionTime: z.string().optional(),
+    exceptionCode: z.number().optional(),
+    exceptionDesc: z.string().optional(),
+    forkLongStatusFront: z.number().optional(),
+    forkShortStatusFront: z.number().optional(),
+    forkLongStatusBack: z.number().optional(),
+    forkShortStatusBack: z.number().optional(),
+    platformHasGoodsFront: z.boolean().optional(),
+    platformHasGoodsBack: z.boolean().optional(),
+  })
+  .passthrough();
+
+/**
+ * 输送机原始状态（S7 整块采集，DB7000，每台 64 字节）。
+ * deviceMode / deviceStatus / motorDriver / abnormalDesc 的数值字典与 abnormalCode 故障码表
+ * 现场未提供 → 只透传原值，不在此处翻译或推断。
+ */
+const conveyorStateSchema = z
+  .object({
+    id: z.string().min(1),
+    plcId: z.string().optional(),
+    ts: z.string().optional(),
+    online: z.boolean().optional(),
+    line: z.string().optional(),
+    floor: z.enum(['1F', '2F', '3F']).optional(),
+    plcName: z.string().optional(),
+    deviceName: z.string().optional(),
+    deviceMode: z.number().optional(),
+    deviceStatus: z.number().optional(),
+    motorDriver: z.number().optional(),
+    commStatus: z.number().optional(),
+    location: z.boolean().optional(),
+    containerNo: z.string().optional(),
+    isAbnormal: z.boolean().optional(),
+    abnormalTime: z.string().optional(),
+    abnormalCode: z.number().optional(),
+    abnormalDesc: z.number().optional(),
+  })
+  .passthrough();
+
 export const telemetryOverlaySchema = z
   .object({
     cranes: z.array(craneSchema).optional(),
     agvs: z.array(agvSchema).optional(),
     arms: z.array(armSchema).optional(),
+    lifts: z.array(liftSchema).optional(),
     conveyors: z.array(conveyorSchema).optional(),
     conveyorPhase: z.number().optional(),
+    stackerStates: z.array(stackerStateSchema).optional(),
+    conveyorStates: z.array(conveyorStateSchema).optional(),
     ts: z.union([z.string(), z.number()]).optional(),
   })
   .passthrough();
@@ -143,46 +243,16 @@ function floorElevation(catalog: AlarmCatalog, floor: FloorId): number {
   return catalog.site.floors.find((f) => f.id === floor)?.elevation ?? 0;
 }
 
-function generateCranes(catalog: AlarmCatalog, nowMs: number, active: Set<string>): CraneTelemetry[] {
-  const devices = catalog.enabledDevices.filter((d) => d.type === 'stacker');
-  const u = nowMs / 1000;
-  return devices.map((device, i) => {
-    const period = 42 + (i % 3) * 6;
-    const phase = i * 0.48;
-    const w = TWO_PI / period;
-    const angle = u * w + phase;
-    const x = 64.8 + 56.8 * Math.sin(angle);
-    const lift = 10.8 + 9.8 * Math.sin((u * TWO_PI) / 29 + phase * 1.6);
-    const fork = 0.9 * Math.sin((u * TWO_PI) / 15 + phase * 2.1);
-    const cos = Math.cos(angle);
-    const velocity = 56.8 * w * Math.abs(cos);
-    // 行程两端保留约 30% 的停靠/取放货时间（|cos| ≤ 0.45 视为 idle），craneRunning 稳定在 8~11。
-    const moving = Math.abs(cos) > 0.45;
-    const digits = /(\d+)/.exec(device.id);
-    const aisle = digits ? Number(digits[1]) : i + 1;
-    const isAlarm = active.has(device.id);
-    return {
-      id: device.id,
-      x: round(clamp(x, 8.2, 121.6), 3),
-      lift: round(clamp(lift, 1.0, 20.6), 3),
-      fork: round(clamp(fork, -0.9, 0.9), 3),
-      load: Math.sin((u * TWO_PI) / 70 + phase) > -0.15,
-      moving: isAlarm ? false : moving,
-      velocity: isAlarm ? 0 : round(velocity, 2),
-      state: isAlarm ? 'alarm' : moving ? 'running' : 'idle',
-      aisle,
-    };
-  });
-}
-
 function generateAgvs(
   catalog: AlarmCatalog,
-  nowMs: number,
+  _nowMs: number,
   active: Set<string>,
   anchors?: Map<string, { x: number; z: number; yaw: number }>,
 ): AgvTelemetry[] {
+  // 2026-12-26：用户要求删除 AGV 演示电量/演示状态/小幅摆动。
+  // 有真实车位锚点（立体库场景）时只输出静止车位坐标；无遥测时电量 -1（未知）、状态 idle，
+  // 不再生成正弦摆动、假电量、假运行/充电状态。
   const devices = catalog.enabledDevices.filter((d) => d.type === 'agv');
-  const u = nowMs / 1000;
   const groups = new Map<FloorId, typeof devices>();
   for (const device of devices) {
     const list = groups.get(device.floor) ?? [];
@@ -193,83 +263,45 @@ function generateAgvs(
   for (const [floor, list] of groups) {
     const range = AGV_FLOOR_RANGES[floor] ?? AGV_FLOOR_RANGES['1F'];
     const motion = AGV_FLOOR_MOTION[floor] ?? AGV_FLOOR_MOTION['1F'];
-    // y 直接使用楼面标高 0 / 6 / 12（与三维楼层放置一致；模型贴地偏移由前端处理）。
     const baseY = floorElevation(catalog, floor);
     const zSpan = range.z[1] - range.z[0];
     const n = Math.max(1, list.length);
     list.forEach((device, j) => {
-      const period = 26 + (j % 4) * 5 + (floor === '2F' ? 3 : floor === '3F' ? 5 : 0);
-      const phase = j * 0.9 + (floor === '1F' ? 0 : floor === '2F' ? 0.37 : 0.74);
-      const w = TWO_PI / period;
-      const angle = u * w + phase;
-      // 每条 AGV 在自身锚点附近小幅往返（不跨整层），锚点沿楼层安全走廊均匀铺开；
-      // 2F/3F 摆幅更小，避免与输送线、机械臂叠加层冲突；z 为固定车道（互不交叉）。
-      const anchorX = motion.centerX + (j - (n - 1) / 2) * motion.spacingX;
-      const x = anchorX + motion.amplitudeX * Math.sin(angle);
-      const laneZ = range.z[0] + (zSpan * (j + 0.5)) / n;
-      const battery = 100 - ((u * 0.55 + j * 13 + (floor === '2F' ? 7 : floor === '3F' ? 17 : 0)) % 68);
       const isAlarm = active.has(device.id);
       const anchor = anchors?.get(device.id);
+      const state: AgvTelemetry['state'] = isAlarm ? 'alarm' : 'idle';
       if (anchor) {
-        // 立体库场景车位：停在各自停车位附近小幅摆动（不跨区行驶），与 layout.agvs 对齐
-        const x = anchor.x + 0.16 * Math.sin(angle * 0.5);
-        const z = anchor.z + 0.06 * Math.sin(angle * 0.5 + 1.1);
-        const state: AgvTelemetry['state'] = isAlarm ? 'alarm' : battery < 48 ? 'charging' : 'idle';
+        // 真实车位：不动、不摆动
         result.push({
           id: device.id,
-          x: round(x, 3),
-          z: round(z, 3),
+          x: round(anchor.x, 3),
+          z: round(anchor.z, 3),
           yaw: anchor.yaw,
           y: round(baseY, 3),
           load: false,
           state,
-          battery: round(battery, 1),
+          battery: -1,
           speed: 0,
         });
         return;
       }
-      const speed = Math.abs(motion.amplitudeX * w * Math.cos(angle));
-      const moving = speed > 0.04;
-      let state: AgvTelemetry['state'];
-      if (isAlarm) state = 'alarm';
-      else if (moving) state = 'running';
-      else if (battery < 48) state = 'charging';
-      else state = 'idle';
+      // 无真实锚点（模拟器）：停在固定车位（不再正弦摆动），电量未知、状态 idle（告警时为 alarm）
+      const anchorX = motion.centerX + (j - (n - 1) / 2) * motion.spacingX;
+      const laneZ = range.z[0] + (zSpan * (j + 0.5)) / n;
       result.push({
         id: device.id,
-        x: round(clamp(x, range.x[0], range.x[1]), 3),
+        x: round(clamp(anchorX, range.x[0], range.x[1]), 3),
         z: round(laneZ, 3),
-        yaw: Math.cos(angle) >= 0 ? 0 : Math.PI,
+        yaw: 0,
         y: round(baseY, 3),
-        load: (j + Math.floor((u + j * 4) / period)) % 2 === 0,
+        load: false,
         state,
-        battery: round(battery, 1),
-        speed: isAlarm || !moving ? 0 : round(speed, 2),
+        battery: -1,
+        speed: 0,
       });
     });
   }
   return result;
-}
-
-function generateArms(catalog: AlarmCatalog, nowMs: number, active: Set<string>): ArmTelemetry[] {
-  const devices = catalog.enabledDevices.filter((d) => d.type === 'arm');
-  const u = nowMs / 1000;
-  // cycles 表示“今日循环数”：从站点时区 00:00 起从 0 递增（不再用 Unix 纪元秒，避免出现 2.5 亿的离谱数字）。
-  const daySeconds = secondsSinceStartOfDay(catalog.site.site.timezone || 'Asia/Shanghai', nowMs);
-  return devices.map((device, i) => {
-    const period = 7 + (i % 3);
-    const cyclePos = daySeconds / period + i * 0.19;
-    const phase = ((cyclePos % 1) + 1) % 1;
-    const cycles = Math.max(0, Math.floor(cyclePos));
-    const local = (u + i * 1.7) % 18;
-    const isAlarm = active.has(device.id);
-    return {
-      id: device.id,
-      phase: round(phase, 4),
-      state: isAlarm ? 'alarm' : local < 15 ? 'running' : 'idle',
-      cycles: Math.max(0, cycles),
-    };
-  });
 }
 
 function generateConveyors(catalog: AlarmCatalog, nowMs: number, active: Set<string>): ConveyorTelemetry[] {
@@ -346,10 +378,13 @@ export class TelemetryService {
       cranes: [],
       agvs: [],
       arms: [],
+      lifts: [],
       conveyors: [],
       conveyorPhase: 0,
       ts: new Date(nowMs).toISOString(),
       synthetic: false,
+      stackerStates: [],
+      conveyorStates: [],
     });
     const base = prev ?? empty();
     const ts = parseTsInput(input.ts, nowMs) ?? new Date(nowMs).toISOString();
@@ -357,10 +392,13 @@ export class TelemetryService {
       cranes: input.cranes ?? base.cranes,
       agvs: input.agvs ?? base.agvs,
       arms: input.arms ?? base.arms,
+      lifts: input.lifts ?? base.lifts ?? [],
       conveyors: input.conveyors ?? base.conveyors,
       conveyorPhase: input.conveyorPhase ?? base.conveyorPhase,
       ts,
       synthetic: false,
+      stackerStates: input.stackerStates ?? base.stackerStates ?? [],
+      conveyorStates: input.conveyorStates ?? base.conveyorStates ?? [],
     };
     this.overlay = { snapshot, receivedAtMs: nowMs };
     const applied = this.mode !== 'simulator';
@@ -383,18 +421,26 @@ export class TelemetryService {
       cranes: [],
       agvs: [],
       arms: [],
+      lifts: [],
       conveyors: [],
       conveyorPhase: 0,
       ts: new Date(nowMs).toISOString(),
       synthetic: false,
+      stackerStates: [],
+      conveyorStates: [],
     };
   }
 
   private generateSimulated(nowMs: number, active: ReadonlySet<string>): TelemetrySnapshot {
     return {
-      cranes: generateCranes(this.catalog, nowMs, active as Set<string>),
+      // 堆垛机数据（S7 DB1000）未接入前不在模拟器里伪造运动、位置或状态：
+      // 3D 模型保持静态，只接受现场遥测（整块网关 / /api/ingest/telemetry）后才显示。
+      cranes: [],
       agvs: generateAgvs(this.catalog, nowMs, active as Set<string>, this.agvAnchors),
-      arms: generateArms(this.catalog, nowMs, active as Set<string>),
+      // 机械臂/提升机的电控点表未提供：不在模拟器里伪造运动、周期或状态。
+      // 只接受现场真实遥测接入 /api/ingest/telemetry 后才显示；lifts 也保持空。
+      arms: [],
+      lifts: [],
       conveyors: generateConveyors(this.catalog, nowMs, active as Set<string>),
       conveyorPhase: round(((nowMs / 1000 / 12) % 1 + 1) % 1, 4),
       ts: new Date(nowMs).toISOString(),
@@ -405,8 +451,8 @@ export class TelemetryService {
   /**
    * 由遥测 + 事实库聚合出的站点指标。
    *  - 总量与三维布局一致：货位 42336、堆垛机 12、机械臂 8、AGV 146、输送机 740（devices.yaml 只列已接入子集）；
-   *  - 演示模式：running/active 由遥测状态驱动并约束在合理区间（crane 8~11、arm 6~8、AGV 12~24、输送机 580~660 轻微波动）；
-   *  - 真实模式：running 数直接来自 ingest 的真实遥测（未接入时为 0）；
+   *  - 堆垛机/机械臂未接入遥测时运行数为 null（未知，界面显示 —），不伪造 8~11 / 6~8 的运行数；
+   *  - 演示模式：AGV 12~24、输送机 580~660 轻微波动；真实模式：running 数直接来自 ingest 的真实遥测；
    *  - 库存：inventory 非空且非 stale 时用 WCS 真实值；否则回退到演示估算。
    *  - 出入库/吞吐为演示估算（未接 WMS），告警相关计数来自事实库。
    */
@@ -429,10 +475,28 @@ export class TelemetryService {
     const conveyorDevices = devices.filter((d) => d.type === 'conveyor');
     const conveyorTotal = LAYOUT_DEVICE_TOTALS.conveyor;
     // 真实模式：按已接入的楼层遥测统计 running（最多等于 devices.yaml 中的输送机数）。
+    // 整块采集（stackerStates/conveyorStates）模式下，输送机运行字典未提供 → 不推导 running；
+    // 只统计“整线告警”与在线数，避免把“未知运行态”误报为运行/停止。
     const realConveyorRunning = snapshot.conveyors.reduce((sum, conv) => {
       if (!conv.running) return sum;
       return sum + conveyorDevices.filter((d) => d.floor === conv.floor).length;
     }, 0);
+    const conveyorStates = snapshot.conveyorStates ?? [];
+    const conveyorLines = snapshot.conveyors
+      .filter((c) => c.id)
+      .map((c) => ({
+        id: c.id as string,
+        floor: c.floor,
+        alarm: c.alarm === true,
+        total: c.total ?? 0,
+        online: c.online ?? 0,
+        abnormal: c.abnormal ?? 0,
+        running: c.running === true,
+      }));
+    const conveyorReported = conveyorStates.length;
+    const conveyorOnline = conveyorStates.filter((s) => s.online === true).length;
+    const conveyorAbnormal = conveyorStates.filter((s) => s.isAbnormal === true).length;
+    const stackerStates = snapshot.stackerStates ?? [];
     const runningCranes = snapshot.cranes.filter((c) => c.state === 'running').length;
     const runningAgvs = snapshot.agvs.filter((a) => a.state === 'running').length;
     const runningArms = snapshot.arms.filter((a) => a.state === 'running').length;
@@ -466,8 +530,14 @@ export class TelemetryService {
     // 真实模式：直接使用真实遥测计数（只统计已接入设备）。
     // 注：total 为整厂台账（146 AGV / 740 输送段 / 8 码垛设备），三维场景为立体库模式只建其中一部分；
     // 指标口径保持与台账一致，场景内实际数量见 site-layout.json 的 stats。
-    const craneRunning = isSimulator ? clamp(runningCranes, 8, 11) : runningCranes;
-    const armWorking = isSimulator ? clamp(runningArms, 6, 8) : runningArms;
+    // 堆垛机没有接入电控数据（模拟器不生成 cranes）：只有收到真实 crane 遥测时才有「运行数」。
+    // 用 null 区分“未接入（未知）”与“已接入且 0 台运行”。
+    const craneTelemetryConnected = snapshot.cranes.length > 0;
+    const craneRunning = craneTelemetryConnected ? runningCranes : null;
+    // 机械臂没有电控点表：模拟器不生成假数据。只有收到真实 arm 遥测时才有「运行数」。
+    // 用 null 区分“未接入（未知）”与“已接入且 0 台运行”。
+    const armTelemetryConnected = snapshot.arms.length > 0;
+    const armWorking = armTelemetryConnected ? runningArms : null;
     const agvActive = isSimulator ? clamp(runningAgvs, 12, 24) : runningAgvs;
     // 输送机总量 740 条：演示模式用 620±约 30 的轻微波动（580~660），并受 0/1 楼层停止状态影响。
     const conveyorWave = Math.round(620 + 22 * Math.sin(u / 37) + 10 * Math.sin(u / 11));
@@ -489,6 +559,21 @@ export class TelemetryService {
       conveyorRunning,
       conveyorTotal,
       alarmFreeMinutes,
+      // ---- 整块采集补充口径（真实模式才有意义；演示模式为 0/空）----
+      /** 已接入的逐台输送机状态数（现场 36 台）；未接入为 0 */
+      conveyorReported,
+      /** 已接入的逐台输送机在线数（commStatus === 0x7004） */
+      conveyorOnline,
+      /** 已接入的逐台输送机异常数（isAbnormal） */
+      conveyorAbnormal,
+      /** 逐线（CP32/CP33/CP34）整线告警汇总：任一 P/R 异常 → 整线 alarm */
+      conveyorLines,
+      /** 已接入的逐台堆垛机状态数（现场 12 台）；未接入为 0 */
+      stackerReported: stackerStates.length,
+      /** 堆垛机在线数（commStatus === 0x7004） */
+      stackerOnline: stackerStates.filter((s) => s.online === true).length,
+      /** 堆垛机异常数（isException 或 deviceStatus === 3） */
+      stackerAlarm: stackerStates.filter((s) => s.isException === true || s.deviceStatus === 3).length,
     };
   }
 }

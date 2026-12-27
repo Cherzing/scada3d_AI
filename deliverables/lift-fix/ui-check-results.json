@@ -1,0 +1,789 @@
+{
+  "results": [
+    {
+      "name": "exactly 2 lift static models in scene",
+      "ok": true,
+      "detail": "found 2"
+    },
+    {
+      "name": "old worst-placeholder D-LF02 absent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "wrong 3× continuous lifts at east end absent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "HT1 at DWG 1F–3F entrance (5.28, 116.712)",
+      "ok": true,
+      "detail": "{\"name\":\"lift-HT1\",\"deviceId\":\"HT1\",\"kind\":\"lift\",\"staticModel\":true,\"parent\":\"props\",\"x\":5.28,\"y\":0,\"z\":116.712,\"minY\":0,\"maxY\":14.903,\"nMesh\":7,\"floorMarks\":[\"1F\",\"2F\",\"3F\"],\"carriageY\":0.44}"
+    },
+    {
+      "name": "HT1 spans three floor elevations (0→12+)",
+      "ok": true,
+      "detail": "minY=0 maxY=14.903"
+    },
+    {
+      "name": "HT1 attached to props root for cross-floor visibility",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "HT2 at DWG 1F–3F entrance (5.28, 39.641)",
+      "ok": true,
+      "detail": "{\"name\":\"lift-HT2\",\"deviceId\":\"HT2\",\"kind\":\"lift\",\"staticModel\":true,\"parent\":\"props\",\"x\":5.28,\"y\":0,\"z\":39.641,\"minY\":0,\"maxY\":14.903,\"nMesh\":7,\"floorMarks\":[\"1F\",\"2F\",\"3F\"],\"carriageY\":0.44}"
+    },
+    {
+      "name": "HT2 spans three floor elevations (0→12+)",
+      "ok": true,
+      "detail": "minY=0 maxY=14.903"
+    },
+    {
+      "name": "HT2 attached to props root for cross-floor visibility",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1F view keeps HT1/HT2 visible (through lift)",
+      "ok": true,
+      "detail": "[{\"id\":\"HT1\",\"vis\":true,\"ancestryVisible\":true},{\"id\":\"HT2\",\"vis\":true,\"ancestryVisible\":true}]"
+    },
+    {
+      "name": "2F view keeps HT1/HT2 visible (through lift)",
+      "ok": true,
+      "detail": "[{\"id\":\"HT1\",\"vis\":true,\"ancestryVisible\":true},{\"id\":\"HT2\",\"vis\":true,\"ancestryVisible\":true}]"
+    },
+    {
+      "name": "3F view keeps HT1/HT2 visible (through lift)",
+      "ok": true,
+      "detail": "[{\"id\":\"HT1\",\"vis\":true,\"ancestryVisible\":true},{\"id\":\"HT2\",\"vis\":true,\"ancestryVisible\":true}]"
+    },
+    {
+      "name": "all view keeps HT1/HT2 visible (through lift)",
+      "ok": true,
+      "detail": "[{\"id\":\"HT1\",\"vis\":true,\"ancestryVisible\":true},{\"id\":\"HT2\",\"vis\":true,\"ancestryVisible\":true}]"
+    },
+    {
+      "name": "floor filters still hide other floors props groups",
+      "ok": true,
+      "detail": "[[\"props-1F\",true],[\"props-2F\",false],[\"props-3F\",false],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-1F\",true],[\"aux-2F\",false],[\"aux-2F\",true],[\"aux-2F\",true],[\"aux-2F\",true],[\"aux-2F\",true],[\"aux-2F\",true],[\"aux-2F\",true],[\"aux-3F\",false],[\"aux-3F\",true],[\"aux-3F\",true],[\"aux-3F\",true],[\"aux-3F\",true],[\"aux-3F\",true],[\"aux-3F\",true]]"
+    },
+    {
+      "name": "2F display floor open at both shafts",
+      "ok": true,
+      "detail": "[[-81.71,10.43,243.53,35.62],[-81.71,120.89,243.53,146.08],[-81.71,35.72,21.42,38.44],[-81.71,40.84,21.42,115.51],[-81.71,38.54,4.08,40.74],[6.48,38.54,21.42,40.74],[-81.71,117.91,21.42,120.79],[-81.71,115.61,4.08,117.81],[6.48,115.61,21.42,117.81],[140.4,35.72,243.53,120.79]]"
+    },
+    {
+      "name": "HT2 static: carriage group and merged meshes do not move over time",
+      "ok": true,
+      "detail": "{\"matrices\":{\"lift-HT2\":[1,0,0,0,0,1,0,0,0,0,1,0,5.28,0,39.641,1],\"lift-base-hazard\":[2.18,0,0,0,0,0.012,0,0,0,0,2.18,0,5.28,0.086,39.641,1],\"lift-rear-guard\":[1,0,0,0,0,1,0,0,0,0,1,0,5.28,6.28,38.551,1],\"lift-carriage\":[1,0,0,0,0,1,0,0,0,0,1,0,5.28,0.44,39.64"
+    },
+    {
+      "name": "panel: HT2 kind lift, floors 1F–3F, static model no telemetry",
+      "ok": true,
+      "detail": "{\"status\":\"静态模型 · 未接数据\",\"telemetryEmpty\":\"静态模型 · 未接入电控数据；不显示运行状态或载货台高度。\"}"
+    },
+    {
+      "name": "live telemetry still has 0 lifts and devices has no lift registration",
+      "ok": true,
+      "detail": "{\"lifts\":[],\"synthetic\":true,\"deviceLift\":false}"
+    },
+    {
+      "name": "no browser errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "scene": [
+    {
+      "name": "lift-HT1",
+      "deviceId": "HT1",
+      "kind": "lift",
+      "staticModel": true,
+      "parent": "props",
+      "x": 5.28,
+      "y": 0,
+      "z": 116.712,
+      "minY": 0,
+      "maxY": 14.903,
+      "nMesh": 7,
+      "floorMarks": [
+        "1F",
+        "2F",
+        "3F"
+      ],
+      "carriageY": 0.44
+    },
+    {
+      "name": "lift-HT2",
+      "deviceId": "HT2",
+      "kind": "lift",
+      "staticModel": true,
+      "parent": "props",
+      "x": 5.28,
+      "y": 0,
+      "z": 39.641,
+      "minY": 0,
+      "maxY": 14.903,
+      "nMesh": 7,
+      "floorMarks": [
+        "1F",
+        "2F",
+        "3F"
+      ],
+      "carriageY": 0.44
+    }
+  ],
+  "visibility": {
+    "1F": {
+      "floor": "1F",
+      "lifts": [
+        {
+          "id": "HT1",
+          "vis": true,
+          "ancestryVisible": true
+        },
+        {
+          "id": "HT2",
+          "vis": true,
+          "ancestryVisible": true
+        }
+      ],
+      "fg": [
+        [
+          "props-1F",
+          true
+        ],
+        [
+          "props-2F",
+          false
+        ],
+        [
+          "props-3F",
+          false
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-2F",
+          false
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-3F",
+          false
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ]
+      ]
+    },
+    "2F": {
+      "floor": "2F",
+      "lifts": [
+        {
+          "id": "HT1",
+          "vis": true,
+          "ancestryVisible": true
+        },
+        {
+          "id": "HT2",
+          "vis": true,
+          "ancestryVisible": true
+        }
+      ],
+      "fg": [
+        [
+          "props-1F",
+          false
+        ],
+        [
+          "props-2F",
+          true
+        ],
+        [
+          "props-3F",
+          false
+        ],
+        [
+          "aux-1F",
+          false
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-3F",
+          false
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ]
+      ]
+    },
+    "3F": {
+      "floor": "3F",
+      "lifts": [
+        {
+          "id": "HT1",
+          "vis": true,
+          "ancestryVisible": true
+        },
+        {
+          "id": "HT2",
+          "vis": true,
+          "ancestryVisible": true
+        }
+      ],
+      "fg": [
+        [
+          "props-1F",
+          false
+        ],
+        [
+          "props-2F",
+          false
+        ],
+        [
+          "props-3F",
+          true
+        ],
+        [
+          "aux-1F",
+          false
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-2F",
+          false
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ]
+      ]
+    },
+    "all": {
+      "floor": "all",
+      "lifts": [
+        {
+          "id": "HT1",
+          "vis": true,
+          "ancestryVisible": true
+        },
+        {
+          "id": "HT2",
+          "vis": true,
+          "ancestryVisible": true
+        }
+      ],
+      "fg": [
+        [
+          "props-1F",
+          true
+        ],
+        [
+          "props-2F",
+          true
+        ],
+        [
+          "props-3F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-1F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-2F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ],
+        [
+          "aux-3F",
+          true
+        ]
+      ]
+    }
+  },
+  "slabs": [
+    {
+      "minX": -81.7099951171875,
+      "maxX": 243.5299951171875,
+      "minZ": 10.429999732971194,
+      "maxZ": 35.620000267028814
+    },
+    {
+      "minX": -81.7099951171875,
+      "maxX": 243.5299951171875,
+      "minZ": 120.8899997329712,
+      "maxZ": 146.08000026702882
+    },
+    {
+      "minX": -81.709998626709,
+      "maxX": 21.41999862670898,
+      "minZ": 35.72000002193451,
+      "maxZ": 38.44099997806549
+    },
+    {
+      "minX": -81.709998626709,
+      "maxX": 21.41999862670898,
+      "minZ": 40.84100119018555,
+      "maxZ": 115.51199880981446
+    },
+    {
+      "minX": -81.71000045776367,
+      "maxX": 4.080000457763667,
+      "minZ": 38.54099997615814,
+      "maxZ": 40.741000023841856
+    },
+    {
+      "minX": 6.480000209808349,
+      "maxX": 21.41999979019165,
+      "minZ": 38.54099997615814,
+      "maxZ": 40.741000023841856
+    },
+    {
+      "minX": -81.709998626709,
+      "maxX": 21.41999862670898,
+      "minZ": 117.91199998950958,
+      "maxZ": 120.79000001049042
+    },
+    {
+      "minX": -81.71000045776367,
+      "maxX": 4.080000457763667,
+      "minZ": 115.61199997615815,
+      "maxZ": 117.81200002384186
+    },
+    {
+      "minX": 6.480000209808349,
+      "maxX": 21.41999979019165,
+      "minZ": 115.61199997615815,
+      "maxZ": 117.81200002384186
+    },
+    {
+      "minX": 140.40000137329102,
+      "maxX": 243.529998626709,
+      "minZ": 35.720000152587886,
+      "maxZ": 120.7899998474121
+    }
+  ],
+  "telemetry": {
+    "lifts": [],
+    "synthetic": true,
+    "deviceLift": false
+  },
+  "logs": []
+}

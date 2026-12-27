@@ -34,7 +34,13 @@ interface ConveyorBuild {
   floorGroups: Record<FloorId, THREE.Group>;
   /** 可被射线拾取的实例网格；instanceDevices[i] 是逻辑设备 id */
   pickables: { mesh: THREE.InstancedMesh; instanceDevices: string[] }[];
-  update: (t: number, dt: number, running: boolean) => void;
+  update: (t: number, dt: number, running: boolean | Partial<Record<FloorId, boolean>>) => void;
+  /**
+   * 3F 整线告警染色（CP32/CP33/CP34）：任一 P/R 设备 isAbnormal → 3F 整条线报红。
+   * P/R → CV3F 段的逐段映射未提供，按用户确认的口径“整线报红”，3F 全部段一起染。
+   * alarm=true 时叠加红色自发光/色调；false 时恢复原材质。
+   */
+  setLineAlarm: (alarm: boolean) => void;
 }
 
 /* ------------------------------- 剖面常量 ------------------------------- */
@@ -214,8 +220,26 @@ export function buildConveyors(
   const sprocketGeo = sprocketGeometry(1, 13, 1);
 
   const deckMats = new Map<string, THREE.MeshStandardMaterial>();
-  /** 链轮转速相位：update() 里逐实例写回 */
-  const sprocketState: { specs: MatrixSpec[]; mesh: THREE.InstancedMesh | null }[] = [];
+  /** 链轮转速相位：update() 里逐实例写回；按楼层独立（1F/2F/3F 运行态可不同） */
+  const sprocketState: { specs: MatrixSpec[]; mesh: THREE.InstancedMesh | null; floor: FloorId; phase: number }[] = [];
+  /** 各楼层已建实例网格：用于 3F 整线告警染色（setLineAlarm） */
+  const floorMeshes: Record<FloorId, THREE.InstancedMesh[]> = { '1F': [], '2F': [], '3F': [] };
+  /** 告警材质缓存（按原材质 uuid）：只用于 3F 整线告警，不改共享 mats */
+  const alarmMatCache = new Map<string, THREE.MeshStandardMaterial>();
+  const alarmMatFor = (base: THREE.Material): THREE.Material => {
+    const hit = alarmMatCache.get(base.uuid);
+    if (hit) return hit;
+    const mat = (base as THREE.MeshStandardMaterial).clone() as THREE.MeshStandardMaterial;
+    mat.name = `${base.name || 'conv'}-line-alarm`;
+    mat.color = new THREE.Color('#c0392b');
+    mat.emissive = new THREE.Color('#7a1414');
+    mat.emissiveIntensity = 0.85;
+    mat.roughness = Math.max(0.35, mat.roughness ?? 0.5);
+    mat.needsUpdate = true;
+    alarmMatCache.set(base.uuid, mat);
+    return mat;
+  };
+  let lineAlarm = false;
 
   for (const floor of ['1F', '2F', '3F'] as FloorId[]) {
     const g = floorGroups[floor];
@@ -574,7 +598,7 @@ export function buildConveyors(
     addPick(buildInstanced(g, boxGeo, mats.chainSteel, chainWrap, { name: nm('chain-wrap') }), chainWrap);
     const sprocketMesh = buildInstanced(g, sprocketGeo, mats.sprocketSteel, sprockets, { name: nm('sprockets') });
     addPick(sprocketMesh, sprockets);
-    sprocketState.push({ specs: sprockets, mesh: sprocketMesh });
+    sprocketState.push({ specs: sprockets, mesh: sprocketMesh, floor, phase: 0 });
     addPick(buildInstanced(g, cylZ, mats.steelDark, sprocketHubs, { name: nm('sprocket-hubs'), cast: false }), sprocketHubs);
     addPick(buildInstanced(g, boxGeo, mats.convBlue, bearingPlates, { name: nm('bearing-plates') }), bearingPlates);
     addPick(buildInstanced(g, cylZ, mats.motorGray, motorBodies, { name: nm('motors') }), motorBodies);
@@ -600,12 +624,13 @@ export function buildConveyors(
   }
 
   /* ------------------------------- 动画 ------------------------------- */
-  let phase = 0;
   const dummy = new THREE.Object3D();
   const qYaw = new THREE.Quaternion();
   const qSpin = new THREE.Quaternion();
   const axisY = new THREE.Vector3(0, 1, 0);
   const axisZ = new THREE.Vector3(0, 0, 1);
+  /** 3F 网格原始材质（整线告警染色时换回用） */
+  let alarmMeshes: { mesh: THREE.InstancedMesh; base: THREE.Material | THREE.Material[] }[] | null = null;
   return {
     group,
     floorGroups,
@@ -613,23 +638,53 @@ export function buildConveyors(
     update(_t, dt, running) {
       // 链轮随运行状态转动：192 个实例/帧，写入代价可忽略；
       // 比旧版整张皮带滚动贴图更贴近现场（现场是链传动，没有皮带）。
-      const next = running ? phase + dt * 1.9 : phase;
-      if (Math.abs(next - phase) < 1e-4) return;
-      phase = next % (Math.PI * 2);
+      // running 支持布尔（全楼层）或按楼层 Partial<Record<FloorId, boolean>>；
+      // 真实整块采集模式下输送机运行字典未提供 → 3F 默认不转（running=false），等现场确认后再接。
+      const byFloor: Partial<Record<FloorId, boolean>> =
+        typeof running === 'boolean' ? { '1F': running, '2F': running, '3F': running } : running;
+      let changed = false;
       for (const entry of sprocketState) {
+        if (!byFloor[entry.floor]) continue;
         const mesh = entry.mesh;
         if (!mesh) continue;
+        const next = entry.phase + dt * 1.9;
+        if (Math.abs(next - entry.phase) < 1e-4) continue;
+        entry.phase = next % (Math.PI * 2);
+        changed = true;
         for (let i = 0; i < entry.specs.length; i++) {
           const s = entry.specs[i];
           dummy.position.set(s.p[0], s.p[1], s.p[2]);
           qYaw.setFromAxisAngle(axisY, s.yaw ?? 0);
-          qSpin.setFromAxisAngle(axisZ, phase);
+          qSpin.setFromAxisAngle(axisZ, entry.phase);
           dummy.quaternion.multiplyQuaternions(qYaw, qSpin);
           dummy.scale.set(s.s[0], s.s[1], s.s[2]);
           dummy.updateMatrix();
           mesh.setMatrixAt(i, dummy.matrix);
         }
         mesh.instanceMatrix.needsUpdate = true;
+      }
+      void changed;
+    },
+    setLineAlarm(alarm) {
+      if (alarm === lineAlarm) return;
+      lineAlarm = alarm;
+      if (!alarmMeshes) {
+        alarmMeshes = [];
+        floorGroups['3F'].traverse((obj) => {
+          const mesh = obj as THREE.InstancedMesh;
+          if ((mesh as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) {
+            alarmMeshes!.push({ mesh, base: mesh.material });
+          }
+        });
+      }
+      for (const item of alarmMeshes) {
+        if (alarm) {
+          item.mesh.material = Array.isArray(item.base)
+            ? item.base.map((m) => alarmMatFor(m))
+            : alarmMatFor(item.base);
+        } else {
+          item.mesh.material = item.base;
+        }
       }
     },
   };

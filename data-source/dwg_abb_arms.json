@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "source": "DWG YHQ0314-A1U (3F) copy 0 > 7x ABB 二期2G > ABB-Q1, bbox centres, registration dx=144668.9 dy=-11383.8",
+  "dwgBlock": "ABB-Q1",
+  "dwgParent": "ABB 二期2G",
+  "dwgSheet": "YHQ0314-A1U",
+  "note": "DWG 中真实机械臂块 ABB-Q1（六轴），3F 图框 YHQ0314-A1U 共 2 份拷贝，每份 7 台；copy1 与 copy0 重合（重复绘制）。坐标取 copy0 的 ABB-Q1 包围盒中心经统一配准换算。旧 8 台 PL31-PL38 为历史场景数据，已按用户要求以 DWG 真值替换。",
+  "arms": [
+    {
+      "id": "PL31",
+      "floor": "3F",
+      "x": 182.83,
+      "z": 115.67,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "dwg_abb_q1"
+    },
+    {
+      "id": "PL32",
+      "floor": "3F",
+      "x": 191.83,
+      "z": 115.67,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "dwg_abb_q1"
+    },
+    {
+      "id": "PL33",
+      "floor": "3F",
+      "x": 200.43,
+      "z": 115.67,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "dwg_abb_q1"
+    },
+    {
+      "id": "PL34",
+      "floor": "3F",
+      "x": 207.93,
+      "z": 115.67,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "dwg_abb_q1"
+    },
+    {
+      "id": "PL35",
+      "floor": "3F",
+      "x": 215.43,
+      "z": 115.67,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "dwg_abb_q1"
+    },
+    {
+      "id": "PL36",
+      "floor": "3F",
+      "x": 232.88,
+      "z": 115.67,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "dwg_abb_q1"
+    },
+    {
+      "id": "PL37",
+      "floor": "3F",
+      "x": 240.58,
+      "z": 115.67,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "dwg_abb_q1"
+    }
+  ]
+}

@@ -13,6 +13,7 @@
     "build:server": "node scripts/build.mjs",
     "start": "node server/dist/index.js",
     "gateway": "tsx gateway/index.ts",
+    "gateway:blocks": "tsx gateway/block-index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
     "test:server": "tsx --test server/tests/*.test.ts",
     "test:wcs": "node --test scripts/wcs-bridge-map.test.mjs",

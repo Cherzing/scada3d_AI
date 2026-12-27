@@ -102,15 +102,32 @@ export interface SiteMetrics {
   inboundToday: number;
   outboundToday: number;
   throughputPerHour: number;
-  craneRunning: number;
+  /** 已接入堆垛机遥测中处于运行态的数量；null 表示尚未接入遥测，并不等于 0 台运行。 */
+  craneRunning: number | null;
   craneTotal: number;
   agvActive: number;
   agvTotal: number;
-  armWorking: number;
+  /** 已接入机械臂遥测中处于运行态的数量；null 表示尚无遥测，并不等于 0 台运行。 */
+  armWorking: number | null;
   armTotal: number;
   conveyorRunning: number;
   conveyorTotal: number;
   alarmFreeMinutes: number;
+  /* ---- 整块采集补充口径（真实模式；演示模式为 0/空）---- */
+  /** 已接入的逐台输送机状态数（现场 36 台） */
+  conveyorReported?: number;
+  /** 已接入的逐台输送机在线数（commStatus === 0x7004） */
+  conveyorOnline?: number;
+  /** 已接入的逐台输送机异常数（isAbnormal） */
+  conveyorAbnormal?: number;
+  /** 逐线（CP32/CP33/CP34）整线告警汇总：任一 P/R 异常 → 整线 alarm */
+  conveyorLines?: Array<{ id: string; floor: FloorId; alarm: boolean; total: number; online: number; abnormal: number; running: boolean }>;
+  /** 已接入的逐台堆垛机状态数（现场 12 台） */
+  stackerReported?: number;
+  /** 堆垛机在线数（commStatus === 0x7004） */
+  stackerOnline?: number;
+  /** 堆垛机异常数（isException 或 deviceStatus === 3） */
+  stackerAlarm?: number;
 }
 
 /* --------------------------- 货位占用快照（WCS） --------------------------- */
@@ -252,6 +269,24 @@ export interface CraneTelemetry {
   velocity: number;
   state: 'running' | 'idle' | 'alarm';
   aisle: number;
+  /* ---- S7 DB1000 原始任务字段（整块网关派生，可选：只有现场模式才有） ---- */
+  /** 前/后工位载台有货（未合并的原始标志；load = loadFront || loadBack） */
+  loadFront?: boolean;
+  loadBack?: boolean;
+  /** 当前步：1 工位1取 / 2 工位2取 / 3 工位1放 / 4 工位2放 / 5 工位12同取 / 6 工位12同放 */
+  step?: number;
+  /** 前/后工位当前动作（旧 srmFormat 1–12） */
+  actionFront?: number;
+  actionBack?: number;
+  taskStart?: boolean;
+  taskFinish?: boolean;
+  /** 前/后工位容器码与取放货地址（原样透传，用于面板/任务定位） */
+  containerCodeFront?: string;
+  containerCodeBack?: string;
+  startPosFront?: string;
+  targetPosFront?: string;
+  startPosBack?: string;
+  targetPosBack?: string;
 }
 
 export interface AgvTelemetry {
@@ -274,23 +309,124 @@ export interface ArmTelemetry {
   cycles: number;
 }
 
+/**
+ * 提升机遥测的最小接入契约。当前现场没有点位表，因此默认不产生任何模拟值。
+ * carriageY 为载货台标高（场景 Y，米）；door 未接入时可省略。
+ */
+export interface LiftTelemetry {
+  id: string;
+  carriageY: number;
+  state: 'running' | 'idle' | 'alarm';
+  door?: 'open' | 'closed';
+}
+
 export interface ConveyorTelemetry {
   floor: FloorId;
   running: boolean;
   speed: number;
   /** 0..1 流速相位，用于驱动滚筒/货物动画 */
   phase: number;
+  /** 真实模式：CP32/CP33/CP34（3F 三条入库线）；演示模式缺省 */
+  id?: string;
+  /** 整线告警：该线任一 P/R 设备 isAbnormal（真实模式；演示模式缺省） */
+  alarm?: boolean;
+  /** 该线设备总数（真实模式；演示模式缺省） */
+  total?: number;
+  /** 该线在线设备数 */
+  online?: number;
+  /** 该线异常设备数 */
+  abnormal?: number;
+  ts?: string;
+}
+
+/**
+ * 堆垛机原始点位状态（S7 整块采集，DB1000 238 字节，每台独立 PLC）。
+ * 字段名与 `shared/s7-block.ts` 的 STACKER_FIELDS 解码输出一致；数值语义见
+ * STACKER_DEVICE_MODE_LABEL / STACKER_DEVICE_STATUS_LABEL 等字典。
+ */
+export interface StackerState {
+  id: string;
+  plcId?: string;
+  ts?: string;
+  /** commStatus === 0x7004 且最近一轮读取成功 */
+  online?: boolean;
+  plcName?: string;
+  deviceName?: string;
+  deviceMode?: number;
+  deviceStatus?: number;
+  xPos?: number;
+  yPos?: number;
+  zLongPosFront?: number;
+  zShortPosFront?: number;
+  zLongPosBack?: number;
+  zShortPosBack?: number;
+  commStatus?: number;
+  containerCodeFront?: string;
+  startPosFront?: string;
+  targetPosFront?: string;
+  containerCodeBack?: string;
+  startPosBack?: string;
+  targetPosBack?: string;
+  taskStart?: boolean;
+  taskFinish?: boolean;
+  currStep?: number;
+  currActionFront?: number;
+  currActionBack?: number;
+  isException?: boolean;
+  /** DTL 解码：YYYY-MM-DD HH:mm:ss.SSS（PLC 本地时间） */
+  exceptionTime?: string;
+  exceptionCode?: number;
+  exceptionDesc?: string;
+  forkLongStatusFront?: number;
+  forkShortStatusFront?: number;
+  forkLongStatusBack?: number;
+  forkShortStatusBack?: number;
+  platformHasGoodsFront?: boolean;
+  platformHasGoodsBack?: boolean;
+}
+
+/**
+ * 输送机原始点位状态（S7 整块采集，DB7000 每台 64 字节）。
+ * 注意：deviceMode / deviceStatus / motorDriver / abnormalDesc 的数值语义尚未获得现场字典，
+ * 前端只展示原始数值；running 当前不推导（见 shared/s7-block.ts deriveConveyorRunning）。
+ */
+export interface ConveyorState {
+  id: string;
+  plcId?: string;
+  ts?: string;
+  online?: boolean;
+  /** 所属线：CP32/CP33/CP34（3F） */
+  line?: string;
+  floor?: FloorId;
+  plcName?: string;
+  deviceName?: string;
+  deviceMode?: number;
+  deviceStatus?: number;
+  motorDriver?: number;
+  commStatus?: number;
+  /** 是否有托盘（TIA 注释） */
+  location?: boolean;
+  containerNo?: string;
+  isAbnormal?: boolean;
+  abnormalTime?: string;
+  abnormalCode?: number;
+  abnormalDesc?: number;
 }
 
 export interface TelemetrySnapshot {
   cranes: CraneTelemetry[];
   agvs: AgvTelemetry[];
   arms: ArmTelemetry[];
+  lifts?: LiftTelemetry[];
   conveyors: ConveyorTelemetry[];
   conveyorPhase: number;
   ts: string;
   /** 本轮遥测是否为演示动画（非真实现场） */
   synthetic: boolean;
+  /** S7 整块采集的逐台堆垛机原始状态（真实模式；演示模式缺省） */
+  stackerStates?: StackerState[];
+  /** S7 整块采集的逐台输送机原始状态（真实模式；演示模式缺省） */
+  conveyorStates?: ConveyorState[];
 }
 
 export interface AlarmEventMessage {

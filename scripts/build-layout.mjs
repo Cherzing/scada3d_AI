@@ -31,6 +31,25 @@ const round = (n, p = 3) => Math.round(n * 10 ** p) / 10 ** p;
 
 const truth = JSON.parse(fs.readFileSync(path.join(SRC, 'dwg_truth.json'), 'utf8'));
 const F = truth.floors;
+// 旧完整场景只保留历史围栏/操作台空数组（已无可用恢复项）；机械臂改用 DWG ABB-Q1。
+// 提升机不再从旧记录恢复：DWG 里 HT1/HT2 两台竖向提升机的 2F/3F 设备详图复用块 A$C0618425C。
+// 1F 同位匿名块原被错归 fixture，现由 lift 模型代表；见 data-source/dwg_lifts.json（平面位置唯一来源；不是遥测点表）。
+const restorePath = path.join(SRC, 'legacy_full_restore.json');
+const legacyRestore = fs.existsSync(restorePath) ? JSON.parse(fs.readFileSync(restorePath, 'utf8')) : null;
+// 2026-12-26: DWG 真值机械臂（ABB-Q1，3F YHQ0314-A1U 内 7 台）替换历史 8 台 PL31-PL38。
+const dwgArmsPath = path.join(SRC, 'dwg_abb_arms.json');
+const dwgArms = fs.existsSync(dwgArmsPath) ? JSON.parse(fs.readFileSync(dwgArmsPath, 'utf8')) : null;
+const arms = dwgArms?.arms ?? legacyRestore?.arms ?? [];
+const dwgLiftsPath = path.join(SRC, 'dwg_lifts.json');
+const dwgLifts = fs.existsSync(dwgLiftsPath) ? JSON.parse(fs.readFileSync(dwgLiftsPath, 'utf8')) : null;
+// 仅几何/溯源字段；不建台账、不接数据、不生成遥测状态。
+const staticLifts = (dwgLifts?.lifts ?? []).map((l) => ({
+  id: l.id, floor: l.floor, x: l.x, z: l.z, y: l.y, top: l.top, yaw: l.yaw,
+  width: l.width, depth: l.depth, modelHeight: l.modelHeight,
+  source: l.source, dwgBlock: l.dwgBlock, dwgSide: l.dwgSide, dwgHandles: l.dwgHandles, floorInstances: l.floorInstances,
+}));
+// 1F 设备详图在同柱位置用两个匿名块作占位（被上一版归入 fixture）；已由 HT1/HT2 的竖向模型替代，移除旧 fixture 残影。
+const LIFT_FIXTURE_BLOCKS = new Set(dwgLifts?.evidence?.liftFixtureBlocks ?? ['A$C4a1e9515', 'A$C09786945']);
 
 /* ------------------------------------------------------------------ */
 /* 0. 坐标映射                                                          */
@@ -313,6 +332,8 @@ const addAux = (floor, kind, u, patch = {}) => {
   const s = toScene(floor, u);
   // 详图块里混有库外图元（如 2F 在 x=-66 的牙叉落地机），只收详图范围内（含西侧空托盘垛附区）的图元
   if (s.x < -19 || s.x > 152.5 || s.z < 8 || s.z > 124) return;
+  // 1F 两个同柱匿名块是 HT1/HT2 提升机在 1F 设备详图中的简化占位；不保留为普通 fixture 残影。
+  if (floor === '1F' && LIFT_FIXTURE_BLOCKS.has(u.block)) return;
   aux.push({
     id: `AUX-${floor}-${String(++auxSeq).padStart(3, '0')}`,
     floor,
@@ -337,13 +358,9 @@ for (const u of detailUnits('1F', /^托盘顶升移栽$/)) addAux('1F', 'transfe
 for (const u of detailUnits('1F', /^托盘过渡滚筒机$/)) addAux('1F', 'roller', u);
 for (const u of detailUnits('1F', /^Farseer相机$/)) addAux('1F', 'camera', u);
 for (const u of detailUnits('1F', /^\*X7957$/)) addAux('1F', 'palletStack', u);
-for (const u of detailUnits('1F', /^(\*X7997|\*X7983|0417-q2|A\$C4a1e9515|A\$C09786945)$/)) addAux('1F', 'fixture', u);
+for (const u of detailUnits('1F', /^(\*X7997|\*X7983|0417-q2|A\$C4a1e9515|A\$C09786945)$/)) addAux('1F', 'fixture', u); // A$C4a1e9515/A$C09786945 由 addAux 内剔除（HT1/HT2 的旧底图占位）
 for (const u of detailUnits('1F', /^(RNYM05-1220-B-1|0522-1-y1)$/)) addAux('1F', 'guard', u);
-// 1F 充电桩 16 个（*X7958 / *X7996 = AGV + 充电桩，充电桩在 bbox 中心南侧 0.82 m）
-for (const u of detailUnits('1F', /^\*X(7958|7996)$/)) {
-  const s = toScene('1F', u);
-  addAux('1F', 'charger', u, { x: s.x, z: round(s.z + 0.82, 3), w: 0.52, d: 0.51 });
-}
+// 1F 充电桩 16 个改由 data-source/agv_spots.json 的 chargers 直接落位（见下方 AGV 段）
 
 /* ---- 2F：西端占位块（*X7914–7917，9 个）+ 东端牙叉落地机 / 移栽 ---- */
 for (const u of detailUnits('2F', /^\*X791[4-7]$/)) addAux('2F', 'placeholder', u);
@@ -354,7 +371,7 @@ for (const u of detailUnits('2F', /^托盘顶升移栽$/)) addAux('2F', 'transfe
         + 充电桩 6 + 牙叉落地机 / 移栽 ---- */
 for (const u of detailUnits('3F', /^\*X788[6-9]$/)) addAux('3F', 'placeholder', u);
 for (const u of detailUnits('3F', /^(\*X788[0-5]|\*X789[2-6])$/)) addAux('3F', 'placeholder', u);
-for (const u of detailUnits('3F', /^TUSK-E系列充电桩$/)) addAux('3F', 'charger', u, { w: 0.52, d: 0.51 });
+// 3F 充电桩 6 个改由 data-source/agv_spots.json 的 chargers 直接落位（见下方 AGV 段）
 for (const u of detailUnits('3F', /^牙叉落地机$/)) addAux('3F', 'forklift', u);
 for (const u of detailUnits('3F', /^托盘顶升移栽$/)) addAux('3F', 'transfer', u);
 
@@ -376,41 +393,44 @@ for (const floor of FLOOR_IDS) {
   });
 }
 
-/* ---- AGV 停车位（DWG 详图实测）----
- * 1F 西翼 56 台（31 个 *X7959 + 8 个 *X7958 + 8 个 *X7996 + 9 个 *X7991，E10D 静态符号，E10TC 车型）；
- * 3F 充电位 6 台（TUSK-E系列充电桩 6 个符号，C10）+ 3F 潜伏式 15 台（TUSK-潜伏式 5 处 × 3 个重复符号，C10）。
- * 车辆编号沿用旧台账车队编号（只用于设备联动 / 编号牌，DWG 图面本身无编号标注）。 */
-const AGV_IDS_1F = ['404', '405', '406', '407', '408', '409', '410', '414', '415', '416', '417', '418', '419', '426', '428', '429', '430', '431', '435', '436', '437', '438', '439', '440', '840', '873', '874', '910', '911', '912', '913', '914', '915', '916', '917', '918', '919', '920', '921', '922', '923', '924', '925', '926', '928', '929', '961', '962', '964', '968', '971', '974', '977', '987', '988', '995'];
-const AGV_IDS_3F_CHARGER = ['12101', '12106', '12112', '12151', '12163', '12236'];
-const AGV_IDS_3F_LATENT = ['900', '901', '903', '905', '906', '907', '908', '909', '980', '981', '996', '997', '998', '999', '902'];
-const pushAgv = (id, kind, floor, s) => {
+/* ---- AGV 车位与充电桩（DWG 重解析：data-source/agv_spots.json）----
+ * 数据来源：DWG《重庆恒安编号图纸.dwg》内层 AGV 符号的世界位姿（maiyulao-cad v12.2.0
+ *   query --instances）：TUSK-E10D-静态（E10 系列，叉尖 -Y）+ TUSK-潜伏式（C10，长轴 X），
+ *   按 0.6 m 容差合并重叠符号 → 102 个唯一车位（1F 48 / 2F 41 / 3F 13）；充电桩 52 符号 → 33 个唯一位置。
+ * 车型与编号按《设备ID设备类型所属楼层对应表.xlsx》（data-source/agv-fleet-real.json，146 台 / 5 个区域）：
+ *   1F 48 台 E10TC；2F 21 台 E10TC + 11 台 E10TH；3F 9 台 C10 + 4 台 E10TH（共 93 台；53 个编号因车位不足未摆放）。
+ * yaw 口径（GLB 前向 +X）：E10 符号 yaw = rot - 90°；潜伏式符号 yaw = rot（见 docs/AGV_PLACEMENT_GUIDE.md §2.5）。 */
+const agvData = JSON.parse(fs.readFileSync(path.join(SRC, 'agv_spots.json'), 'utf8'));
+for (const s of agvData.spots) {
+  if (!s.id) continue; // 空置车位（台账编号不足，留空不伪造）
   agvs.push({
-    id,
-    kind,
-    floor,
-    x: round(s.x, 3),
-    z: round(s.z, 3),
-    y: F[floor].elevation,
-    yaw: round(yawOf(s.rot), 4),
-    zone: 'CAD',
-    dwgBlock: s.block,
+    id: s.id,
+    kind: s.kind, // 'e10tc' | 'e10th' | 'c10'
+    floor: s.floor,
+    x: s.x,
+    z: s.z,
+    y: F[s.floor].elevation,
+    yaw: s.yaw,
+    zone: s.zone, // '1F-W' | '2F-W' | '2F-ROW' | '2F-S' | '3F-E1' | '3F-E2' | '3F-S'
+    spotId: s.spotId,
+    dwgBlock: s.dwgBlock,
+    hasCharger: !!s.charger,
   });
-};
-{
-  const list1 = [];
-  for (const u of detailUnits('1F', /^\*X(7959|7991)$/)) list1.push({ ...toScene('1F', u), rot: u.rot, block: u.block });
-  for (const u of detailUnits('1F', /^\*X(7958|7996)$/)) {
-    const s = toScene('1F', u);
-    list1.push({ ...s, z: round(s.z - 0.31, 3), rot: u.rot, block: u.block }); // AGV 在 bbox 中心北侧 0.31 m
-  }
-  list1.sort((a, b) => b.z - a.z || a.x - b.x);
-  list1.forEach((s, i) => pushAgv(AGV_IDS_1F[i] ?? `AGV-1F-${String(i + 1).padStart(3, '0')}`, 'e10tc', '1F', s));
-
-  const ch3 = detailUnits('3F', /^TUSK-E系列充电桩$/).map((u) => ({ ...toScene('3F', u), rot: u.rot, block: u.block }));
-  ch3.forEach((s, i) => pushAgv(AGV_IDS_3F_CHARGER[i] ?? `AGV-3F-${String(i + 1).padStart(3, '0')}`, 'c10', '3F', s));
-
-  const lat3 = detailUnits('3F', /^TUSK-潜伏式$/).map((u) => ({ ...toScene('3F', u), rot: u.rot, block: u.block }));
-  lat3.forEach((s, i) => pushAgv(AGV_IDS_3F_LATENT[i] ?? `AGV-3F-${String(6 + i + 1).padStart(3, '0')}`, 'c10', '3F', s));
+}
+// 充电桩（33 个唯一位置：1F 16 / 2F 11 / 3F 6），直接取 DWG 符号中心，不再用包装块 bbox 推算
+for (const c of agvData.chargers) {
+  aux.push({
+    id: `AUX-${c.floor}-${String(++auxSeq).padStart(3, '0')}`,
+    floor: c.floor,
+    kind: 'charger',
+    x: round(c.x, 3),
+    z: round(c.z, 3),
+    w: 0.506,
+    d: 0.515,
+    yaw: 0,
+    block: 'TUSK-E系列充电桩',
+    layer: 'TUSK--设备',
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -452,61 +472,80 @@ const rackZ0 = Math.min(...aisles.map((a) => a.centerZ)) - 2;
 const rackZ1 = Math.max(...aisles.map((a) => a.centerZ)) + 2;
 
 /* ------------------------------------------------------------------ */
-/* 5b. 立体库模式地面 / 2F·3F 承托平台（asrs-only）                      */
+/* 5b. 统一 ASRS 展示底面（2026-12-26 晚，按用户确认口径）                */
 /* ------------------------------------------------------------------ */
 
-// 1) 1F 地坪 = DWG 1F 立库详图外轮廓（x -12.15..151.55、z 34.25..122.25，163.7 × 88.0 m）。
-//    旧版按 1F 建筑平面（shell `1f`）轮廓裁剪到 [14,20,146,126]，漏掉西翼与东侧走廊，已废弃。
-// 2) 2F/3F 只铺设备承托平台（不铺整层楼板），按簇取包围盒：西端占位块 / 东端入库线+AGV / 北端缠膜机；
-//    平台必须挖掉货架矩形（货架通高 21.4 m 贯穿三层），避免楼板穿货架。
+// 用户确认：楼板口径只覆盖 ASRS 作业区的“统一展示底面”，三层同尺寸、以货架为中心对称。
+// 这是展示用底面（displayBase），不是 DWG 建筑楼板；不再把建筑轮廓/设备包络/历史机械臂混成“假楼板”。
+const allRackRows = aisles.flatMap((a) => a.rows);
+const rackMinX = Math.min(...allRackRows.map((r) => r.x0));
+const rackMaxX = Math.max(...allRackRows.map((r) => r.x1));
+const rackMinZ = Math.min(...allRackRows.map((r) => r.z - r.depth / 2));
+const rackMaxZ = Math.max(...allRackRows.map((r) => r.z + r.depth / 2));
+const rackCenterX = (rackMinX + rackMaxX) / 2;
+const rackCenterZ = (rackMinZ + rackMaxZ) / 2;
+let eqMinX = Infinity, eqMaxX = -Infinity, eqMinZ = Infinity, eqMaxZ = -Infinity;
+const growEq = (x0, z0, x1, z1) => {
+  eqMinX = Math.min(eqMinX, x0); eqMaxX = Math.max(eqMaxX, x1);
+  eqMinZ = Math.min(eqMinZ, z0); eqMaxZ = Math.max(eqMaxZ, z1);
+};
+for (const c of conveyors) growEq(c.x - c.length / 2, c.z - c.width / 2, c.x + c.length / 2, c.z + c.width / 2);
+for (const a of agvs) growEq(a.x - 0.9, a.z - 0.9, a.x + 0.9, a.z + 0.9);
+for (const a of aux) growEq(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2);
+for (const w of wrappers) growEq(w.x - (w.w ?? 3.5) / 2, w.z - (w.d ?? 3.2) / 2, w.x + (w.w ?? 3.5) / 2, w.z + (w.d ?? 3.2) / 2);
+for (const a of arms) growEq(a.x - 3, a.z - 3, a.x + 3, a.z + 3);
+// 展示底面覆盖：提升机实测外廓外留 0.2 m 视觉余量（仅用于底面覆盖，不改设备模型位置/尺寸）。
+for (const l of staticLifts) growEq(l.x - l.width / 2, l.z - l.depth / 2, l.x + l.width / 2, l.z + l.depth / 2);
+const halfBaseX = Math.max(rackCenterX - eqMinX, eqMaxX - rackCenterX);
+const halfBaseZ = Math.max(rackCenterZ - eqMinZ, eqMaxZ - rackCenterZ);
+const displayBase = [
+  round(rackCenterX - halfBaseX, 2), round(rackCenterZ - halfBaseZ, 2),
+  round(rackCenterX + halfBaseX, 2), round(rackCenterZ + halfBaseZ, 2),
+];
+
 const ground = {
   y: 0,
-  source: 'DWG 1F 立库详图外轮廓（x -12.15..151.55、z 34.25..122.25；西翼 + 货架大厅 + 东侧 3F 入库线走廊）',
-  // 西侧附区（x -18.3..-12.15）：空托盘垛 27 垛 + Farseer 相机 9 套（详图里画在西墙外侧）
-  rects: [[DETAIL_ENVELOPE.x0, DETAIL_ENVELOPE.z0, DETAIL_ENVELOPE.x1, DETAIL_ENVELOPE.z1], [-18.3, 40.5, DETAIL_ENVELOPE.x0, 117.0]],
+  source: 'ASRS 作业区统一展示底面（displayBase；非 DWG 建筑楼板）',
+  rects: [displayBase],
+  displayOnly: true,
 };
+const workDecks = ['2F', '3F'].map((f) => ({ floor: f, y: F[f].elevation, rects: [displayBase] }));
+structure.workDecks = workDecks;
+structure.displayBase = displayBase;
+// 货架贯穿区（高 21.4m 贯穿三层）：2F/3F 展示底面在此区域开洞，避免板穿货架。
+structure.rackHole = [round(rackMinX - 0.2, 2), round(rackMinZ - 0.2, 2), round(rackMaxX + 0.2, 2), round(rackMaxZ + 0.2, 2)];
+structure.supports = { columns: [], beams: [] };
 
-const rackAllRows = aisles.flatMap((a) => a.rows);
-const rackRowZ0 = Math.min(...rackAllRows.map((r) => r.z - r.depth / 2));
-const rackRowZ1 = Math.max(...rackAllRows.map((r) => r.z + r.depth / 2));
-const rackRowX0 = Math.min(...rackAllRows.map((r) => r.x0));
-const rackRowX1 = Math.max(...rackAllRows.map((r) => r.x1));
-const RACK_HOLE = [round(rackRowX0 - 0.05, 2), round(rackRowZ0 - 0.05, 2), round(rackRowX1 + 0.05, 2), round(rackRowZ1 + 0.05, 2)];
-
-function subtractRect(r, hole) {
-  if (r[2] <= hole[0] || r[0] >= hole[2] || r[3] <= hole[1] || r[1] >= hole[3]) return [r];
-  const out = [];
-  // 左 / 右 / 上 / 下 四块
-  if (r[0] < hole[0]) out.push([r[0], r[1], Math.min(r[2], hole[0]), r[3]]);
-  if (r[2] > hole[2]) out.push([Math.max(r[0], hole[2]), r[1], r[2], r[3]]);
-  const cx0 = Math.max(r[0], hole[0]), cx1 = Math.min(r[2], hole[2]);
-  if (r[1] < hole[1] && cx1 > cx0) out.push([cx0, r[1], cx1, Math.min(r[3], hole[1])]);
-  if (r[3] > hole[3] && cx1 > cx0) out.push([cx0, Math.max(r[1], hole[3]), cx1, r[3]]);
-  return out.filter((q) => q[2] - q[0] > 0.25 && q[3] - q[1] > 0.25);
-}
-
-const workDecks = [];
-for (const f of ['2F', '3F']) {
-  const clusters = new Map();
-  const add = (key, x, z, lx, lz) => {
-    const c = clusters.get(key) ?? { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
-    c.x0 = Math.min(c.x0, x - lx); c.x1 = Math.max(c.x1, x + lx);
-    c.z0 = Math.min(c.z0, z - lz); c.z1 = Math.max(c.z1, z + lz);
-    clusters.set(key, c);
-  };
-  const clusterOf = (x) => (x < 30 ? 'west' : x < 130 ? 'north' : 'east');
-  for (const c of conveyors) if (c.floor === f) add(clusterOf(c.x), c.x, c.z, c.length / 2, c.width / 2);
-  for (const a of agvs) if (a.floor === f) add(clusterOf(a.x), a.x, a.z, 0.9, 0.9);
-  for (const w of wrappers) if (w.floor === f) add(clusterOf(w.x), w.x, w.z, (w.w ?? 3.5) / 2, (w.d ?? 3.2) / 2);
-  for (const a of aux) if (a.floor === f) add(clusterOf(a.x), a.x, a.z, a.w / 2, a.d / 2);
-  const pads = [...clusters.values()].map((c) => [round(c.x0 - 1, 2), round(c.z0 - 1, 2), round(c.x1 + 1, 2), round(c.z1 + 1, 2)]);
-  if (pads.length) {
-    // 直接用精确矩形差集（不做栅格合并，避免把洞口边界重新盖回去）
-    const cut = pads.flatMap((p) => subtractRect(p, RACK_HOLE)).map((r) => r.map((v) => round(v, 2)));
-    workDecks.push({ floor: f, y: F[f].elevation, rects: cut });
+// 恢复 DWG 真实柱位：取 structure.floors[*].columns（DWG 建筑平面 COLU/砼柱 实测坐标）。
+// 只保留落在 ASRS 展示底面内、且不与货架排（含柱脚板余量）、堆垛机巷道扫掠范围、输送机重叠的柱；
+// 其余（配准后落进货架/巷道的）不渲染。柱高 DWG 平面图未给出：仅用楼层标高作示意。
+const rackHole = structure.rackHole;
+const inRackHole = (x, z) => x >= rackHole[0] && x <= rackHole[2] && z >= rackHole[1] && z <= rackHole[3];
+const dwgColumns = [];
+for (const f of FLOOR_IDS) {
+  const floorCols = structure.floors[f].columns;
+  const seen = new Set();
+  for (const c of floorCols) {
+    const key = `${Math.round(c.x * 100)}:${Math.round(c.z * 100)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (c.x < displayBase[0] || c.x > displayBase[2] || c.z < displayBase[1] || c.z > displayBase[3]) continue;
+    // 货架排 + 柱脚板余量（脚板外伸约 0.3m），并覆盖 1.3m 背靠背缝；同时避开堆垛机巷道扫掠（半深 0.69m + 柱半宽）
+    const inRack = allRackRows.some((r) => {
+      const pad = Math.max(c.w, c.d) / 2 + 0.35;
+      return c.x >= r.x0 - pad && c.x <= r.x1 + pad && c.z >= r.z - r.depth / 2 - pad && c.z <= r.z + r.depth / 2 + pad;
+    });
+    if (inRack) continue;
+    const inAisle = aisles.some((a) => c.z >= a.centerZ - 0.7 - c.d / 2 && c.z <= a.centerZ + 0.7 + c.d / 2 && c.x >= a.x0 - 0.4 && c.x <= a.x1 + 0.4);
+    if (inAisle) continue;
+    const hitConv = conveyors.some((k) => Math.abs(k.x - c.x) < k.length / 2 + c.w / 2 && Math.abs(k.z - c.z) < k.width / 2 + c.d / 2);
+    if (hitConv) continue;
+    // 2F/3F 展示底面在货架区开洞：柱必须落在开洞外仍有楼板的区域
+    if (f !== '1F' && inRackHole(c.x, c.z)) continue;
+    dwgColumns.push({ id: `COL-${f}-${dwgColumns.length + 1}`, floor: f, x: round(c.x, 2), z: round(c.z, 2), w: c.w, d: c.d });
   }
 }
-structure.workDecks = workDecks;
+structure.dwgColumns = dwgColumns;
 
 const zones = [
   { id: 'ASRS', label: '高架立体库', floor: 'all', x0: DETAIL_ENVELOPE.x0, x1: DETAIL_ENVELOPE.x1, z0: DETAIL_ENVELOPE.z0, z1: DETAIL_ENVELOPE.z1, tone: 'blue' },
@@ -542,6 +581,10 @@ const stats = {
   agvs: agvs.length,
   agvsByFloor: Object.fromEntries(FLOOR_IDS.map((f) => [f, agvs.filter((a) => a.floor === f).length])),
   wrappers: wrappers.length,
+  arms: arms.length,
+  lifts: staticLifts.length,
+  fences: legacyRestore?.fences?.length ?? 0,
+  controlCases: legacyRestore?.controlCases?.length ?? 0,
   aux: aux.length,
   auxByFloor: Object.fromEntries(FLOOR_IDS.map((f) => [f, aux.filter((a) => a.floor === f).length])),
   auxByKind: aux.reduce((m, a) => ((m[a.kind] = (m[a.kind] ?? 0) + 1), m), {}),
@@ -562,6 +605,7 @@ const out = {
     sources: [
       'DWG 重庆恒安编号图纸.dwg（AutoCAD AC1032）',
       'scripts/extract-dwg-truth.mjs（LibreDWG dwg2dxf → 块图展平 → data-source/dwg_truth.json）',
+      'data-source/dwg_abb_arms.json（DWG ABB-Q1 机械臂 7 台）+ data-source/dwg_lifts.json（DWG HT1/HT2 两台三层贯通提升机，2F/3F A$C0618425C 实例）；电控数据未接入',
     ],
     mapping: {
       formula: 'scene_x = (dwg_x + reg.dx)/1000 + OFF_X ; scene_z = OFF_Z - (dwg_y + reg.dy)/1000',
@@ -574,9 +618,11 @@ const out = {
       '货架/巷道/堆垛机：DWG 设备详图内 2400×1200 货位矩形聚类所得 48 排货架、12 条巷道，位置未做任何缩放；',
       '输送线：DWG 设备块内 04_Murata_cv 子块逐节实测外廓（1F 48 / 2F 3 / 3F 63）；',
       '西翼库前/库后区（1F x -12.15..17.15）：19 个出库/空托盘接驳口、7 条 13.2m 链式线、9 条 14.2m 双排托盘线、离线整形 2、移栽 6、过渡滚筒 3、Farseer 相机 18、空托盘垛 54、护栏/立柱 20 等，全部取自 1F 详图块；',
-      '2F/3F 端头：占位块 9+9+13（DWG 内为单矩形，场景做低模框架占位）、3F 充电桩 6、牙叉落地机 4、移栽 4；离线缠膜 4 台（1F 1 / 2F 1 / 3F 2）进 layout.wrappers；',
-      'AGV：1F 西翼 56 台（E10D 静态符号 → E10TC 车型）+ 3F 充电位 6 台 + 3F 潜伏式 15 台（C10），车辆编号沿用旧台账；',
-      '立体库模式（structure.mode = asrs-only）：不建墙/柱/屋面桁架/楼板等建筑构件；',
+      '2F/3F 端头：占位块 9+9+13（DWG 内为单矩形，场景做低模框架占位）、牙叉落地机 4、移栽 4；离线缠膜 4 台（1F 1 / 2F 1 / 3F 2）进 layout.wrappers；',
+      'AGV：DWG 内层符号重解析（TUSK-E10D-静态 108 + TUSK-潜伏式 51 = 159 个符号）按 0.6 m 合并重叠符号 → 102 个唯一车位（1F 48 / 2F 41 / 3F 13），见 data-source/agv_spots.json；按 Excel 台账（146 台）落位 93 台：1F 48 E10TC、2F 21 E10TC + 11 E10TH、3F 9 C10 + 4 E10TH，另有 53 个编号因车位不足未摆放、9 个 2F 车位空置；充电桩 52 符号 → 33 个唯一位置（1F 16 / 2F 11 / 3F 6）；',
+      'AGV yaw：E10 符号 yaw = rot − 90°（叉尖 −Y，GLB 前向 +X）；潜伏式符号 yaw = rot；详见 docs/AGV_PLACEMENT_GUIDE.md；',
+      '立体库模式（structure.mode = asrs-only）：不建墙/柱/屋面桁架等建筑构件；',
+      '机械臂 = DWG 3F YHQ0314-A1U 内 ABB-Q1 块 7 台（copy0，x 182.83–240.58, z 115.67，统一配准 dx=144668.9 dy=-11383.8）；提升机 = DWG HT1/HT2 两台（2F/3F设备详图同名复用 A$C0618425C；位于2#楼梯间旁，1F立库入口两侧；场景 x=5.28，z=116.712/39.641，沿三层贯通，1F平面旧匿名占位不再当 fixture）。没有电控遥测时，不生成运行/节拍假数据。',
       '地面 = DWG 1F 立库详图外轮廓（x -12.15..151.55、z 34.25..122.25，163.7 × 88.0 m）；',
       '防火墙 = DWG 1F 立库详图两道沿 X 通长的分区墙（z≈92.66 / z≈63.86，厚 150mm），分隔 A/B/C 三区；',
       '场景为立体库专用展示模型：货架 + 堆垛机 + 库端输送 + 库前/库后配套 + 2F/3F 端头配套。',
@@ -596,15 +642,15 @@ const out = {
   racks: aisles.flatMap((a) => a.rows.map((r) => ({ ...r, aisle: a.no, centreZ: a.centerZ, dwgBlock: base.equipBlock }))),
   cranes,
   rails,
-  lifts: [],
+  lifts: staticLifts.map((l) => ({ ...l })),
   conveyors,
   agvs,
   routeLines,
-  arms: [],
+  arms: arms.map((a) => ({ ...a })),
   wrappers,
   aux,
-  fences: [],
-  controlCases: [],
+  fences: legacyRestore?.fences?.map((f) => ({ ...f })) ?? [],
+  controlCases: legacyRestore?.controlCases?.map((c) => ({ ...c })) ?? [],
   structure: {
     // 立体库模式：场景只保留 立体库(货架/堆垛机) + 库端输送 + 输送机 + 1F 地面 + DWG 两道贯通防火墙
     mode: 'asrs-only',
@@ -612,12 +658,16 @@ const out = {
     bbox: structure.bbox,
     ground,
     workDecks,
+    displayBase,
+    rackHole: structure.rackHole,
     fireWalls,
+    dwgColumns: structure.dwgColumns,
     // 兼容旧字段
     westHall: { x0: BX0, x1: BX1, z0: BZ0, z1: BZ1, ground: 0, roof: 24.5 },
     eastHall: { x0: BX1, x1: BX1, z0: BZ0, z1: BZ1, ground: 0, roof: 19.0 },
     slabs: FLOOR_IDS.map((f) => ({ level: f, y: F[f].elevation, ...{ x0: structure.floors[f].bbox[0], x1: structure.floors[f].bbox[2], z0: structure.floors[f].bbox[1], z1: structure.floors[f].bbox[3] } })),
     decks: FLOOR_IDS.filter((f) => f !== '1F').flatMap((f) => structure.floors[f].rects.map((r, i) => ({ id: `${f}-R${i + 1}`, floor: f, y: F[f].elevation, x0: r[0], x1: r[2], z0: r[1], z1: r[3] }))),
+    supports: structure.supports,
     columnGrid: {
       x: [...new Set(structure.floors['1F'].columns.map((c) => round(c.x, 0)))].sort((a, b) => a - b),
       z: [...new Set(structure.floors['1F'].columns.map((c) => round(c.z, 0)))].sort((a, b) => a - b),

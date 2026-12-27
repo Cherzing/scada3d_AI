@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-25T09:12:53.809Z",
+  "kind": "legacy-full-layout geometry restore",
+  "source": "scada3d_new commit 2392a99（重构前完整场景）→ 48 排货架整体锚点平移",
+  "anchor": {
+    "dx": 16.602,
+    "dz": 68.236,
+    "method": "mean(delta x0),mean(delta z) over the 48 matching rack rows",
+    "maxResidualM": 0.08
+  },
+  "note": "历史备份（arms 仅供历史参考，当前布局已改用 DWG ABB-Q1 的 7 台机械臂）。旧提升机记录 D-LF01/D-LF02 已于 2026-12-27 删除：它们只是主平面井道占位，不代表设备台账或电控点表。当前提升机唯一来源是 data-source/dwg_lifts.json（DWG HT1/HT2 两台三层贯通提升机）；当前布局不读取本文件的 lifts。",
+  "arms": [
+    {
+      "id": "PL31",
+      "floor": "3F",
+      "x": 174.742,
+      "z": 129.166,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "legacy_full_layout_translated"
+    },
+    {
+      "id": "PL32",
+      "floor": "3F",
+      "x": 181.552,
+      "z": 129.166,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "legacy_full_layout_translated"
+    },
+    {
+      "id": "PL33",
+      "floor": "3F",
+      "x": 188.372,
+      "z": 129.166,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "legacy_full_layout_translated"
+    },
+    {
+      "id": "PL34",
+      "floor": "3F",
+      "x": 194.202,
+      "z": 129.166,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "legacy_full_layout_translated"
+    },
+    {
+      "id": "PL35",
+      "floor": "3F",
+      "x": 200.012,
+      "z": 129.166,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "legacy_full_layout_translated"
+    },
+    {
+      "id": "PL36",
+      "floor": "3F",
+      "x": 205.972,
+      "z": 129.166,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "legacy_full_layout_translated"
+    },
+    {
+      "id": "PL37",
+      "floor": "3F",
+      "x": 213.952,
+      "z": 129.166,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "legacy_full_layout_translated"
+    },
+    {
+      "id": "PL38",
+      "floor": "3F",
+      "x": 219.792,
+      "z": 129.166,
+      "y": 12,
+      "yaw": 0,
+      "telemetryStatus": "pending",
+      "source": "legacy_full_layout_translated"
+    }
+  ],
+  "lifts": [],
+  "fences": [],
+  "controlCases": [],
+  "liftsWithheld": [],
+  "withheldReason": "历史 D-LF01 / D-LF02 占位均为旧场景平移/主平面井道推断，未与 DWG HT1/HT2 提升机建立编号对应；已删除，不再作为当前布置来源。新静态源：data-source/dwg_lifts.json。"
+}

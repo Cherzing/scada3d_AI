@@ -19,6 +19,7 @@ import { buildProps } from './buildProps';
 import { buildAux } from './buildAux';
 import { buildEquipment, type EquipmentBuild } from './buildEquipment';
 import { buildLoads } from './buildLoads';
+import type { SlotPose } from '@shared/rack-slots';
 import { loadAllModels, type ModelMap } from './models';
 import { useAppStore, type SiteWithScenarios, type CameraIntent } from '@/lib/store';
 import type { AlarmRecord, DeviceConfig, FloorId, SiteInventory, TelemetrySnapshot } from '@shared/protocol';
@@ -442,6 +443,37 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   scene.add(loads.group);
 
   /**
+   * 堆垛机取/放货驱动的本地货位覆盖（PLC platformHasGoods 边沿 → pick/place）：
+   *  - 取货：源货位托盘隐藏（visible=false）；
+   *  - 放货：目标货位显示/动态放置托盘（visible=true）；
+   *  - WCS 库存快照刷新重建 racks/loads 时保留尚未被服务端快照追上的本地覆盖。
+   */
+  interface RackOverride {
+    visible: boolean;
+    pose: SlotPose;
+  }
+  const rackOverrides = new Map<string, RackOverride>();
+  function applyRackOverride(key: string, visible: boolean, pose: SlotPose): void {
+    rackOverrides.set(key, { visible, pose });
+    loads.applyOverride(key, visible, pose);
+  }
+  function syncRackOverridesAfterRebuild(): void {
+    for (const [key, ov] of [...rackOverrides.entries()]) {
+      // 新的基础占用已与本地期望一致：覆盖完成，交由库存真值接管
+      if (ov.visible === loads.hasBaseSlot(key)) {
+        rackOverrides.delete(key);
+        continue;
+      }
+      loads.applyOverride(key, ov.visible, ov.pose);
+    }
+  }
+  function drainCraneRackOps(): void {
+    for (const op of equipment.drainCraneRackOps()) {
+      applyRackOverride(op.slotKey, op.type === 'place', op.pose);
+    }
+  }
+
+  /**
    * 当前场景实际采用的占用签名（只看内容，不含 updatedAt）：仅当占用发生变化时才重建，
    * 避免每次 5 分钟定时刷新都重建 2 万多个托盘实例。
    */
@@ -480,6 +512,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     scene.add(nextLoads.group);
     racks = nextRacks;
     loads = nextLoads;
+    syncRackOverridesAfterRebuild();
     // 释放旧标牌（独占几何+材质+canvas 贴图）与旧货箱（独占几何+材质）；共享实例化资源不释放。
     for (const sign of oldRacks.signs) {
       sign.geometry.dispose();
@@ -563,7 +596,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     const node = sceneNodeOf(dev);
     const lift = layout.lifts.find((l) => l.id === node || l.id === dev.id);
     if (lift) {
-      staticAnchors.set(dev.id, { pos: [lift.x, 14.2, lift.z], floor: '1F', radius: 1.4, baseY: 0 });
+      staticAnchors.set(dev.id, { pos: [lift.x, lift.y + lift.modelHeight + 0.35, lift.z], floor: lift.floor, radius: 1.4, baseY: lift.y });
       continue;
     }
     const wrapper = layout.wrappers.find((w) => w.id === node || w.id === dev.id);
@@ -594,6 +627,12 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     }
     const st = staticAnchors.get(deviceId);
     if (st) return st;
+    // 静态机械臂 / HT1、HT2 提升机尚未登记进 devices.yaml（无电控数据），但场景中可点击、可双击聚焦。
+    // 锚点直接取布局坐标，避免“看得到却定位不到”。
+    const armSt = layout.arms.find((a) => a.id === deviceId);
+    if (armSt) return { pos: [armSt.x, armSt.y + 2.4, armSt.z], floor: '3F', radius: 1.8, baseY: armSt.y };
+    const liftSt = layout.lifts.find((l) => l.id === deviceId);
+    if (liftSt) return { pos: [liftSt.x, liftSt.y + liftSt.modelHeight / 2, liftSt.z], floor: 'ALL', radius: 1.5, baseY: liftSt.y };
     const dev = deviceById.get(deviceId);
     if (dev?.focus) {
       return { pos: [dev.focus[0], dev.focus[1] + 1.5, dev.focus[2]], floor: dev.floor, radius: 1.5, baseY: FLOOR_ELEV[dev.floor] };
@@ -795,7 +834,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     // 场景里有 146 台 AGV，只有 22 台登记为逻辑设备；未登记的按场景归属推断类型，保证双击也能用对应近景机位
     const type =
       dev?.type ??
-      (equipment.agvs.has(deviceId) ? 'agv' : equipment.cranes.has(deviceId) ? 'stacker' : equipment.arms.has(deviceId) ? 'arm' : 'conveyor');
+      (equipment.agvs.has(deviceId) ? 'agv' : equipment.cranes.has(deviceId) ? 'stacker' : equipment.arms.has(deviceId) ? 'arm' : layout.lifts.some((l) => l.id === deviceId) ? 'lift' : 'conveyor');
     const floorY = anchor.baseY;
     let pos: [number, number, number];
     let target: [number, number, number];
@@ -828,9 +867,12 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       pos = [x - 13, floorY + 8.5, z + 13];
       fov = 36;
     } else if (type === 'lift') {
-      target = [x, 7.2, z];
-      pos = [x - 17, 11, z + 19];
-      fov = 37;
+      const liftSt = layout.lifts.find((l) => l.id === deviceId);
+      if (!liftSt) return;
+      // 贯通三层：从西侧看去，保留整个竖井及各楼层标高（不仅取1F载货台）。
+      target = [x, liftSt.y + Math.min(5.6, liftSt.modelHeight * 0.5), z];
+      pos = [x - 13.8, liftSt.y + 9.4, z + 10.2];
+      fov = 42;
     } else if (type === 'wrapper') {
       target = [x, floorY + 1.4, z];
       pos = [x - 8.5, floorY + 5.6, z + 10.5];
@@ -884,10 +926,14 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       aux.floorGroups[f].visible = show;
       equipment.floorGroups[f].visible = show;
     }
-    // 3F 东区码垛工段在“全楼”西侧机位与 1F/2F 机位中会被高架库完全遮挡：
-    // 不参与本帧绘制，节省 8 台机械臂的 600+ draw calls。
-    for (const a of equipment.arms.values()) a.root.visible = filter === '3F';
+    // 恢复的 7 台机械臂在东侧后道 3F 平台；只在 3F 或全楼视图显示，1F/2F 下隐藏。
+    for (const a of equipment.arms.values()) a.root.visible = filter === '3F' || filter === 'all';
+    // HT1/HT2 贯穿 1F–3F：不能挂单个 floorGroup，任何楼层或全楼视图都必须保留。
+    props.group.traverse((o) => {
+      if (o.userData?.kind === 'lift' && o.userData?.staticModel) o.visible = true;
+    });
     // 隐藏不在当前楼层的堆垛机？堆垛机贯穿全楼，保留。3F 时不以 3F 之外的载货台为目标。
+    // 与堆垛机同理，HT1/HT2 的贯穿立柱/高架部分在三层任一视图保留；各层的输送、AGV、aux 仍按原楼层过滤。
     alarmSig = '\u0000force';
     rebuildAlarmVisuals();
   }
@@ -986,12 +1032,15 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     }
     if (!deviceId) return null;
     const active = useAppStore.getState().alarms.find((a) => a.deviceId === deviceId && (a.status === 'active' || a.status === 'acknowledged'));
-    // 代理盒上带 kind（agv / crane / arm / conveyor），供未登记设备在详情面板回退显示正确类型；
+    // 代理盒上带 kind（agv / crane / arm / conveyor）；静态提升机的 deviceId/kind 在组上，
+    // 命中合并后的子 Mesh 时需向上找，不能让未登记设备回退成“输送机”。
+    let kind = o.userData.kind as string | undefined;
+    for (let p: THREE.Object3D | null = o.parent; !kind && p; p = p.parent) kind = p.userData?.kind as string | undefined;
     // point 为射线命中的世界坐标（输送线聚焦到被点中的那一段用）
     return {
       deviceId,
       alarmId: active?.id,
-      kind: o.userData.kind as string | undefined,
+      kind,
       point: hit.point ? [hit.point.x, hit.point.y, hit.point.z] : undefined,
     };
   }
@@ -1166,6 +1215,28 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   renderer.domElement.style.touchAction = 'none';
 
   /* ------------------------------ 订阅状态 ------------------------------ */
+  /**
+   * S7 整块采集（真实模式）的 3D 语义：
+   *  - 输送机运行字典未提供 → 真实模式 3F 链轮默认不转（只按告警染色），不伪造运行态；
+   *  - 告警粒度是“整条线”：CP32/CP33/CP34 任一 P/R 设备 isAbnormal → 3F 整条线报红
+   *    （用户 2026-12-26 确认；P/R → CV3F 段逐段映射未提供，按整线处理）。
+   */
+  const conveyorLineAlarm = (t: TelemetrySnapshot | null): boolean => {
+    if (!t || t.synthetic) return false;
+    if ((t.conveyorStates?.length ?? 0) > 0) return t.conveyorStates!.some((s) => s.isAbnormal === true);
+    if ((t.conveyors?.length ?? 0) > 0) return t.conveyors.some((c) => c.floor === '3F' && c.alarm === true);
+    // 兜底：仅收到事件（如重放/单独事件）时，按 P/R 设备活跃告警判断
+    return useAppStore
+      .getState()
+      .alarms.some((a) => (a.status === 'active' || a.status === 'acknowledged') && /^(P3[234]\d{3}|R130[234]\d)$/.test(a.deviceId));
+  };
+  const conveyorFloorRunning = (t: TelemetrySnapshot | null): Partial<Record<FloorId, boolean>> => {
+    if (!t) return {};
+    if (t.synthetic) return { '1F': true, '2F': true, '3F': true };
+    const out: Partial<Record<FloorId, boolean>> = {};
+    for (const c of t.conveyors ?? []) if (c.running) out[c.floor] = true;
+    return out;
+  };
   let latestTelemetry: TelemetrySnapshot | null = useAppStore.getState().telemetry;
   let selectedDeviceId: string | null = useAppStore.getState().selectedDeviceId;
   const unsubscribe = useAppStore.subscribe((state, prev) => {
@@ -1191,6 +1262,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     }
     if (state.alarms !== prev.alarms) {
       rebuildAlarmVisuals();
+      conveyors.setLineAlarm(conveyorLineAlarm(latestTelemetry));
     }
     if (state.inventory !== prev.inventory) {
       const nextSig = inventorySignature(state.inventory);
@@ -1206,6 +1278,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   // 初始化
   applyFloorFilter(useAppStore.getState().floorFilter);
   rebuildAlarmVisuals();
+  conveyors.setLineAlarm(conveyorLineAlarm(latestTelemetry));
   if (useAppStore.getState().cameraIntent) handleCameraIntent(useAppStore.getState().cameraIntent);
   controls.autoRotate = useAppStore.getState().autoRotate;
 
@@ -1411,8 +1484,11 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     hall.update(t, dt);
     props.update(t, dt);
     aux.update(t, dt);
-    conveyors.update(t, dt, true);
+    // 真实整块采集：输送机运行字典未提供 → 不按真实 running 转动（默认停）；演示模式照旧全转。
+    conveyors.update(t, dt, conveyorFloorRunning(latestTelemetry));
+    conveyors.setLineAlarm(conveyorLineAlarm(latestTelemetry));
     equipment.update(t, dt, latestTelemetry, camera.position);
+    drainCraneRackOps();
     updateAlarmFx(dt);
     updateMarkers();
 
@@ -1492,7 +1568,8 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
   // 注意：首帧渲染前必须先跑一次设备更新，把代理盒实例矩阵写好——否则渲染管线会在矩阵还是单位阵时
   // 缓存 InstancedMesh 的包围球（落在原点、半径 0.9），后续射线拾取全部落空（点 AGV/堆垛机/机械臂无反应）。
   equipment.update(0, 0, latestTelemetry, camera.position);
-  conveyors.update(0, 0, true);
+  drainCraneRackOps();
+  conveyors.update(0, 0, conveyorFloorRunning(latestTelemetry));
   // 高 LOD AGV 组与机械臂默认不可见，首帧渲染不会碰到它们；这里临时打开让首帧顺带完成
   // 着色器编译与顶点缓冲上传，否则首次拉近到 AGV（触发 LOD 切换）或切到 3F 时现场做，实测卡顿 0.3~2 秒。
   const warmRestore: THREE.Object3D[] = [];

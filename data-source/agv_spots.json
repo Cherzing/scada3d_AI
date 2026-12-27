@@ -1,0 +1,2717 @@
+{
+ "source": "DWG 重庆恒安编号图纸.dwg（AutoCAD AC1032）→ maiyulao-cad v12.2.0 query --instances（分块 DXF）+ 设备ID设备类型所属楼层对应表.xlsx",
+ "generatedAt": "2026-12-26T13:26:15.966Z",
+ "units": "m",
+ "coordinateSystem": "three.js world: +X east, +Y up, +Z south（与 src/data/site-layout.json 一致）",
+ "mapping": {
+  "formula": "scene_x = (dwg_x + reg.dx)/1000 - 40 ; scene_z = 120 - (dwg_y + reg.dy)/1000",
+  "reg": {
+   "dx": 144668.9,
+   "dy": -11383.8
+  },
+  "floorDyRemoved": {
+   "1F": 0,
+   "2F": 270000,
+   "3F": 540000
+  },
+  "detailRootInsert": {
+   "1F": {
+    "block": "A$C13AE4415",
+    "x": -181566,
+    "y": 9200
+   },
+   "2F": {
+    "block": "A$C5D1E604B",
+    "x": -171987,
+    "y": 9200
+   },
+   "3F": {
+    "block": "A$C33A00683",
+    "x": -113229,
+    "y": 9200
+   },
+   "2F-east": {
+    "block": "2F设备",
+    "x": 174750,
+    "y": 0
+   },
+   "3F-east": {
+    "block": "3F设备",
+    "x": 174750,
+    "y": 0
+   }
+  }
+ },
+ "yawRule": {
+  "E10": "yaw = rot - 90deg（TUSK-E10D-静态：后板在 +Y、叉尖在 -Y；GLB 前向 +X）",
+  "latent": "yaw = rot（TUSK-潜伏式：长轴沿 X、左右对称；GLB 前向 +X）",
+  "rot": "DWG 世界旋转角（度，逆时针为正，query --instances 的 rotation_deg）"
+ },
+ "summary": {
+  "symbols": {
+   "E10D": 108,
+   "latent": 51,
+   "charger": 52
+  },
+  "spots": 102,
+  "spotsByFloor": {
+   "1F": 48,
+   "2F": 41,
+   "3F": 13
+  },
+  "chargers": 33,
+  "chargersByFloor": {
+   "1F": 16,
+   "2F": 11,
+   "3F": 6
+  },
+  "placed": 93,
+  "unplaced": 53,
+  "emptySpots": 9
+ },
+ "spots": [
+  {
+   "spotId": "S001",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "404",
+   "x": 8.47,
+   "z": 120.594,
+   "y": 0,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "289524(1F_detail)"
+   ],
+   "charger": {
+    "x": 8.47,
+    "z": 121.493
+   }
+  },
+  {
+   "spotId": "S002",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "414",
+   "x": 9.97,
+   "z": 120.593,
+   "y": 0,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "289524(1F_detail)"
+   ],
+   "charger": {
+    "x": 9.97,
+    "z": 121.492
+   }
+  },
+  {
+   "spotId": "S003",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "429",
+   "x": 11.47,
+   "z": 120.593,
+   "y": 0,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "289524(1F_detail)"
+   ],
+   "charger": {
+    "x": 11.47,
+    "z": 121.492
+   }
+  },
+  {
+   "spotId": "S004",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "440",
+   "x": 12.97,
+   "z": 120.593,
+   "y": 0,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "289524(1F_detail)"
+   ],
+   "charger": {
+    "x": 12.97,
+    "z": 121.492
+   }
+  },
+  {
+   "spotId": "S005",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "918",
+   "x": 15.137,
+   "z": 118.005,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "28952A(1F_detail)",
+    "2896E3(1F_detail)"
+   ],
+   "charger": {
+    "x": 16.036,
+    "z": 118.005
+   }
+  },
+  {
+   "spotId": "S006",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "962",
+   "x": -0.965,
+   "z": 111.228,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S007",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "988",
+   "x": 0.437,
+   "z": 111.228,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S008",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "405",
+   "x": 1.839,
+   "z": 111.228,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S009",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "406",
+   "x": 3.241,
+   "z": 111.228,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S010",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "407",
+   "x": 15.137,
+   "z": 110.709,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S011",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "408",
+   "x": 15.137,
+   "z": 108.809,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "28952A(1F_detail)",
+    "2896E3(1F_detail)"
+   ],
+   "charger": {
+    "x": 16.036,
+    "z": 108.809
+   }
+  },
+  {
+   "spotId": "S012",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "409",
+   "x": 15.137,
+   "z": 104.361,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "28952A(1F_detail)",
+    "2896E3(1F_detail)"
+   ],
+   "charger": {
+    "x": 16.036,
+    "z": 104.361
+   }
+  },
+  {
+   "spotId": "S013",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "410",
+   "x": 15.137,
+   "z": 100.02,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S014",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "415",
+   "x": -4.93,
+   "z": 96.745,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S015",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "416",
+   "x": -3.528,
+   "z": 96.745,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S016",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "417",
+   "x": -2.126,
+   "z": 96.745,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S017",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "418",
+   "x": -0.724,
+   "z": 96.744,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S018",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "419",
+   "x": 0.678,
+   "z": 96.745,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S019",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "426",
+   "x": 2.08,
+   "z": 96.745,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S020",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "428",
+   "x": 3.482,
+   "z": 96.745,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S021",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "430",
+   "x": 4.884,
+   "z": 96.745,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S022",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "431",
+   "x": 6.286,
+   "z": 96.746,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S023",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "435",
+   "x": 7.688,
+   "z": 96.746,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S024",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "436",
+   "x": 15.137,
+   "z": 93.903,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S025",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "437",
+   "x": 15.137,
+   "z": 88.599,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S026",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "438",
+   "x": 15.137,
+   "z": 86.163,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "28952A(1F_detail)",
+    "2896E3(1F_detail)"
+   ],
+   "charger": {
+    "x": 16.036,
+    "z": 86.163
+   }
+  },
+  {
+   "spotId": "S027",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "439",
+   "x": 15.137,
+   "z": 82.249,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "28952A(1F_detail)",
+    "2896E3(1F_detail)"
+   ],
+   "charger": {
+    "x": 16.036,
+    "z": 82.249
+   }
+  },
+  {
+   "spotId": "S028",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "840",
+   "x": 15.137,
+   "z": 77.799,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S029",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "873",
+   "x": 15.137,
+   "z": 71.112,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "28952A(1F_detail)",
+    "2896E3(1F_detail)"
+   ],
+   "charger": {
+    "x": 16.036,
+    "z": 71.112
+   }
+  },
+  {
+   "spotId": "S030",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "874",
+   "x": -4.934,
+   "z": 66.994,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2896B8(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S031",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "910",
+   "x": -3.532,
+   "z": 66.994,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2896B8(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S032",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "911",
+   "x": -1.165,
+   "z": 66.994,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2896B8(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S033",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "912",
+   "x": 0.237,
+   "z": 66.994,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2896B8(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S034",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "913",
+   "x": 1.639,
+   "z": 66.994,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2896B8(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S035",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "914",
+   "x": 3.041,
+   "z": 66.995,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2896B8(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S036",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "915",
+   "x": 4.443,
+   "z": 66.994,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2896B8(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S037",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "916",
+   "x": 5.845,
+   "z": 66.995,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2896B8(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S038",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "917",
+   "x": 8.27,
+   "z": 66.995,
+   "y": 0,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2896B8(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S039",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "919",
+   "x": 15.137,
+   "z": 66.974,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S040",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "920",
+   "x": 15.137,
+   "z": 56.028,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S041",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "921",
+   "x": 15.137,
+   "z": 52.199,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S042",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "922",
+   "x": 15.137,
+   "z": 50.096,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "28952A(1F_detail)",
+    "2896E3(1F_detail)"
+   ],
+   "charger": {
+    "x": 16.036,
+    "z": 50.096
+   }
+  },
+  {
+   "spotId": "S043",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "923",
+   "x": 15.137,
+   "z": 46.799,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "28952A(1F_detail)",
+    "2896E3(1F_detail)"
+   ],
+   "charger": {
+    "x": 16.037,
+    "z": 46.799
+   }
+  },
+  {
+   "spotId": "S044",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "924",
+   "x": 15.137,
+   "z": 44.899,
+   "y": 0,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "28952A(1F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S045",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "925",
+   "x": 8.47,
+   "z": 35.762,
+   "y": 0,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "289524(1F_detail)"
+   ],
+   "charger": {
+    "x": 8.47,
+    "z": 34.863
+   }
+  },
+  {
+   "spotId": "S046",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "926",
+   "x": 9.97,
+   "z": 35.763,
+   "y": 0,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "289524(1F_detail)"
+   ],
+   "charger": {
+    "x": 9.97,
+    "z": 34.864
+   }
+  },
+  {
+   "spotId": "S047",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "928",
+   "x": 11.47,
+   "z": 35.763,
+   "y": 0,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "289524(1F_detail)"
+   ],
+   "charger": {
+    "x": 11.47,
+    "z": 34.864
+   }
+  },
+  {
+   "spotId": "S048",
+   "floor": "1F",
+   "zone": "1F-W",
+   "kind": "e10tc",
+   "id": "929",
+   "x": 12.97,
+   "z": 35.763,
+   "y": 0,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "289524(1F_detail)"
+   ],
+   "charger": {
+    "x": 12.97,
+    "z": 34.864
+   }
+  },
+  {
+   "spotId": "S049",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "411",
+   "x": 0.552,
+   "z": 108.678,
+   "y": 6,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S050",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "412",
+   "x": 0.551,
+   "z": 105.694,
+   "y": 6,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S051",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "413",
+   "x": 0.551,
+   "z": 104.161,
+   "y": 6,
+   "rot": -180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S052",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "420",
+   "x": 0.552,
+   "z": 101.178,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S053",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "421",
+   "x": 0.552,
+   "z": 98.977,
+   "y": 6,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S054",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "422",
+   "x": 0.551,
+   "z": 95.994,
+   "y": 6,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S055",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "424",
+   "x": -5.031,
+   "z": 94.602,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2871AC(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S056",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "425",
+   "x": 0.551,
+   "z": 94.461,
+   "y": 6,
+   "rot": -180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S057",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "427",
+   "x": 0.552,
+   "z": 91.477,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S058",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "432",
+   "x": 0.552,
+   "z": 86.778,
+   "y": 6,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S059",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "433",
+   "x": 0.551,
+   "z": 83.794,
+   "y": 6,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S060",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "434",
+   "x": -5.031,
+   "z": 83.653,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2871AC(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S061",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "507",
+   "x": 0.551,
+   "z": 82.261,
+   "y": 6,
+   "rot": -180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S062",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "722",
+   "x": 0.552,
+   "z": 79.278,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S063",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "826",
+   "x": 0.551,
+   "z": 74.094,
+   "y": 6,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S064",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "827",
+   "x": -5.031,
+   "z": 72.703,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2871AC(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S065",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "830",
+   "x": 0.551,
+   "z": 72.561,
+   "y": 6,
+   "rot": -180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S066",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "899",
+   "x": 0.552,
+   "z": 69.578,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S067",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "927",
+   "x": 0.552,
+   "z": 64.878,
+   "y": 6,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S068",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "975",
+   "x": 0.551,
+   "z": 61.894,
+   "y": 6,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S069",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": "e10tc",
+   "id": "423",
+   "x": -5.031,
+   "z": 61.753,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2871A4(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S070",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": null,
+   "id": null,
+   "x": 0.551,
+   "z": 60.361,
+   "y": 6,
+   "rot": -180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S071",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": null,
+   "id": null,
+   "x": 0.552,
+   "z": 57.378,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S072",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": null,
+   "id": null,
+   "x": 0.552,
+   "z": 55.177,
+   "y": 6,
+   "rot": 90,
+   "yaw": 0,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S073",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": null,
+   "id": null,
+   "x": 0.551,
+   "z": 52.469,
+   "y": 6,
+   "rot": 180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S074",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": null,
+   "id": null,
+   "x": 0.551,
+   "z": 50.936,
+   "y": 6,
+   "rot": -180,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S075",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": null,
+   "id": null,
+   "x": -5.031,
+   "z": 50.802,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2871A4(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S076",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": null,
+   "id": null,
+   "x": 0.552,
+   "z": 47.953,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870F1(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S077",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": null,
+   "id": null,
+   "x": -1.281,
+   "z": 43.978,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2871A4(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S078",
+   "floor": "2F",
+   "zone": "2F-W",
+   "kind": null,
+   "id": null,
+   "x": 5.526,
+   "z": 43.978,
+   "y": 6,
+   "rot": -90,
+   "yaw": -3.1416,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2871A4(2F_detail)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S079",
+   "floor": "2F",
+   "zone": "2F-ROW",
+   "kind": "e10th",
+   "id": "505",
+   "x": 9.816,
+   "z": 120.594,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870D0(2F_detail)"
+   ],
+   "charger": {
+    "x": 9.816,
+    "z": 121.493
+   }
+  },
+  {
+   "spotId": "S080",
+   "floor": "2F",
+   "zone": "2F-ROW",
+   "kind": "e10th",
+   "id": "823",
+   "x": 11.218,
+   "z": 120.594,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870D0(2F_detail)"
+   ],
+   "charger": {
+    "x": 11.218,
+    "z": 121.493
+   }
+  },
+  {
+   "spotId": "S081",
+   "floor": "2F",
+   "zone": "2F-ROW",
+   "kind": "e10th",
+   "id": "898",
+   "x": 12.62,
+   "z": 120.593,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870D0(2F_detail)"
+   ],
+   "charger": {
+    "x": 12.62,
+    "z": 121.492
+   }
+  },
+  {
+   "spotId": "S082",
+   "floor": "2F",
+   "zone": "2F-ROW",
+   "kind": "e10th",
+   "id": "954",
+   "x": 14.022,
+   "z": 120.593,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870D0(2F_detail)"
+   ],
+   "charger": {
+    "x": 14.022,
+    "z": 121.492
+   }
+  },
+  {
+   "spotId": "S083",
+   "floor": "2F",
+   "zone": "2F-ROW",
+   "kind": "e10th",
+   "id": "958",
+   "x": 8.414,
+   "z": 35.761,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870D0(2F_detail)"
+   ],
+   "charger": {
+    "x": 8.414,
+    "z": 34.862
+   }
+  },
+  {
+   "spotId": "S084",
+   "floor": "2F",
+   "zone": "2F-ROW",
+   "kind": "e10th",
+   "id": "969",
+   "x": 9.816,
+   "z": 35.761,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870D0(2F_detail)"
+   ],
+   "charger": {
+    "x": 9.816,
+    "z": 34.862
+   }
+  },
+  {
+   "spotId": "S085",
+   "floor": "2F",
+   "zone": "2F-ROW",
+   "kind": "e10th",
+   "id": "970",
+   "x": 11.218,
+   "z": 35.762,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870D0(2F_detail)"
+   ],
+   "charger": {
+    "x": 11.218,
+    "z": 34.863
+   }
+  },
+  {
+   "spotId": "S086",
+   "floor": "2F",
+   "zone": "2F-ROW",
+   "kind": "e10th",
+   "id": "973",
+   "x": 12.62,
+   "z": 35.762,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 1,
+   "handles": [
+    "2870D0(2F_detail)"
+   ],
+   "charger": {
+    "x": 12.62,
+    "z": 34.863
+   }
+  },
+  {
+   "spotId": "S087",
+   "floor": "2F",
+   "zone": "2F-S",
+   "kind": "e10th",
+   "id": "976",
+   "x": 107.773,
+   "z": 12.894,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "2871B0(2F_detail)",
+    "3DE02(2F_east)"
+   ],
+   "charger": {
+    "x": 107.773,
+    "z": 13.793
+   }
+  },
+  {
+   "spotId": "S088",
+   "floor": "2F",
+   "zone": "2F-S",
+   "kind": "e10th",
+   "id": "982",
+   "x": 109.175,
+   "z": 12.894,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "2871B0(2F_detail)",
+    "3DE02(2F_east)"
+   ],
+   "charger": {
+    "x": 109.175,
+    "z": 13.792
+   }
+  },
+  {
+   "spotId": "S089",
+   "floor": "2F",
+   "zone": "2F-S",
+   "kind": "e10th",
+   "id": "983",
+   "x": 110.577,
+   "z": 12.893,
+   "y": 6,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "2871B0(2F_detail)",
+    "3DE02(2F_east)"
+   ],
+   "charger": {
+    "x": 110.577,
+    "z": 13.792
+   }
+  },
+  {
+   "spotId": "S090",
+   "floor": "3F",
+   "zone": "3F-E1",
+   "kind": "c10",
+   "id": "12101",
+   "x": 147.189,
+   "z": 117.543,
+   "y": 12,
+   "rot": 90,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-潜伏式",
+   "copies": 7,
+   "handles": [
+    "27A0B9(3F_detail)",
+    "27A0DB(3F_detail)",
+    "27A0FD(3F_detail)",
+    "20892B(3F_east)",
+    "20A26D(3F_east)",
+    "20BBAD(3F_east)",
+    "20D4EC(3F_east)"
+   ],
+   "charger": {
+    "x": 147.189,
+    "z": 118.292
+   }
+  },
+  {
+   "spotId": "S091",
+   "floor": "3F",
+   "zone": "3F-E1",
+   "kind": "c10",
+   "id": "12106",
+   "x": 148.489,
+   "z": 117.543,
+   "y": 12,
+   "rot": 90,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-潜伏式",
+   "copies": 7,
+   "handles": [
+    "27A0B6(3F_detail)",
+    "27A0D8(3F_detail)",
+    "27A0FA(3F_detail)",
+    "208928(3F_east)",
+    "20A26A(3F_east)",
+    "20BBAA(3F_east)",
+    "20D4E9(3F_east)"
+   ],
+   "charger": {
+    "x": 148.489,
+    "z": 118.292
+   }
+  },
+  {
+   "spotId": "S092",
+   "floor": "3F",
+   "zone": "3F-E1",
+   "kind": "c10",
+   "id": "12112",
+   "x": 147.189,
+   "z": 98.257,
+   "y": 12,
+   "rot": 90,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-潜伏式",
+   "copies": 7,
+   "handles": [
+    "27A0B2(3F_detail)",
+    "27A0D4(3F_detail)",
+    "27A0F6(3F_detail)",
+    "207135(3F_east)",
+    "208A76(3F_east)",
+    "20A3B7(3F_east)",
+    "20BCF6(3F_east)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S093",
+   "floor": "3F",
+   "zone": "3F-E1",
+   "kind": "c10",
+   "id": "12151",
+   "x": 148.489,
+   "z": 98.257,
+   "y": 12,
+   "rot": 90,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-潜伏式",
+   "copies": 7,
+   "handles": [
+    "27A0B0(3F_detail)",
+    "27A0D2(3F_detail)",
+    "27A0F4(3F_detail)",
+    "207133(3F_east)",
+    "208A74(3F_east)",
+    "20A3B5(3F_east)",
+    "20BCF4(3F_east)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S094",
+   "floor": "3F",
+   "zone": "3F-E1",
+   "kind": "c10",
+   "id": "12163",
+   "x": 149.789,
+   "z": 98.257,
+   "y": 12,
+   "rot": 90,
+   "yaw": 1.5708,
+   "dwgBlock": "TUSK-潜伏式",
+   "copies": 7,
+   "handles": [
+    "27A0AE(3F_detail)",
+    "27A0D0(3F_detail)",
+    "27A0F2(3F_detail)",
+    "207131(3F_east)",
+    "208A72(3F_east)",
+    "20A3B3(3F_east)",
+    "20BCF2(3F_east)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S095",
+   "floor": "3F",
+   "zone": "3F-E2",
+   "kind": "c10",
+   "id": "12236",
+   "x": 201.249,
+   "z": 104.009,
+   "y": 12,
+   "rot": 0,
+   "yaw": 0,
+   "dwgBlock": "TUSK-潜伏式",
+   "copies": 4,
+   "handles": [
+    "20712F(3F_east)",
+    "208A70(3F_east)",
+    "20A3B1(3F_east)",
+    "20BCF0(3F_east)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S096",
+   "floor": "3F",
+   "zone": "3F-E2",
+   "kind": "c10",
+   "id": "12102",
+   "x": 201.249,
+   "z": 102.709,
+   "y": 12,
+   "rot": 0,
+   "yaw": 0,
+   "dwgBlock": "TUSK-潜伏式",
+   "copies": 4,
+   "handles": [
+    "207128(3F_east)",
+    "208A69(3F_east)",
+    "20A3AA(3F_east)",
+    "20BCE9(3F_east)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S097",
+   "floor": "3F",
+   "zone": "3F-E2",
+   "kind": "c10",
+   "id": "12103",
+   "x": 201.249,
+   "z": 101.409,
+   "y": 12,
+   "rot": 0,
+   "yaw": 0,
+   "dwgBlock": "TUSK-潜伏式",
+   "copies": 4,
+   "handles": [
+    "20712A(3F_east)",
+    "208A6B(3F_east)",
+    "20A3AC(3F_east)",
+    "20BCEB(3F_east)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S098",
+   "floor": "3F",
+   "zone": "3F-E2",
+   "kind": "c10",
+   "id": "12104",
+   "x": 201.249,
+   "z": 100.109,
+   "y": 12,
+   "rot": 0,
+   "yaw": 0,
+   "dwgBlock": "TUSK-潜伏式",
+   "copies": 4,
+   "handles": [
+    "20712C(3F_east)",
+    "208A6D(3F_east)",
+    "20A3AE(3F_east)",
+    "20BCED(3F_east)"
+   ],
+   "charger": null
+  },
+  {
+   "spotId": "S099",
+   "floor": "3F",
+   "zone": "3F-S",
+   "kind": "e10th",
+   "id": "901",
+   "x": 106.372,
+   "z": 12.887,
+   "y": 12,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "279FFB(3F_detail)",
+    "1D5B04(3F_east)"
+   ],
+   "charger": {
+    "x": 106.372,
+    "z": 13.786
+   }
+  },
+  {
+   "spotId": "S100",
+   "floor": "3F",
+   "zone": "3F-S",
+   "kind": "e10th",
+   "id": "909",
+   "x": 107.774,
+   "z": 12.887,
+   "y": 12,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "279FFB(3F_detail)",
+    "1D5B04(3F_east)"
+   ],
+   "charger": {
+    "x": 107.774,
+    "z": 13.786
+   }
+  },
+  {
+   "spotId": "S101",
+   "floor": "3F",
+   "zone": "3F-S",
+   "kind": "e10th",
+   "id": "999",
+   "x": 109.176,
+   "z": 12.886,
+   "y": 12,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "279FFB(3F_detail)",
+    "1D5B04(3F_east)"
+   ],
+   "charger": {
+    "x": 109.176,
+    "z": 13.785
+   }
+  },
+  {
+   "spotId": "S102",
+   "floor": "3F",
+   "zone": "3F-S",
+   "kind": "e10th",
+   "id": "900",
+   "x": 110.577,
+   "z": 12.886,
+   "y": 12,
+   "rot": 0,
+   "yaw": -1.5708,
+   "dwgBlock": "TUSK-E10D-静态",
+   "copies": 2,
+   "handles": [
+    "279FFB(3F_detail)",
+    "1D5B04(3F_east)"
+   ],
+   "charger": {
+    "x": 110.577,
+    "z": 13.785
+   }
+  }
+ ],
+ "chargers": [
+  {
+   "floor": "1F",
+   "x": 8.47,
+   "z": 121.493,
+   "y": 0,
+   "rot": -90,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 9.97,
+   "z": 121.492,
+   "y": 0,
+   "rot": -90,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 11.47,
+   "z": 121.492,
+   "y": 0,
+   "rot": -90,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 12.97,
+   "z": 121.492,
+   "y": 0,
+   "rot": -90,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 16.036,
+   "z": 118.005,
+   "y": 0,
+   "rot": 0,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 16.036,
+   "z": 108.809,
+   "y": 0,
+   "rot": 0,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 16.036,
+   "z": 104.361,
+   "y": 0,
+   "rot": 0,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 16.036,
+   "z": 86.163,
+   "y": 0,
+   "rot": 0,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 16.036,
+   "z": 82.249,
+   "y": 0,
+   "rot": 0,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 16.036,
+   "z": 71.112,
+   "y": 0,
+   "rot": 0,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 16.036,
+   "z": 50.096,
+   "y": 0,
+   "rot": 0,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 16.037,
+   "z": 46.799,
+   "y": 0,
+   "rot": 0,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 9.97,
+   "z": 34.864,
+   "y": 0,
+   "rot": 90,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 11.47,
+   "z": 34.864,
+   "y": 0,
+   "rot": 90,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 12.97,
+   "z": 34.864,
+   "y": 0,
+   "rot": 90,
+   "copies": 1
+  },
+  {
+   "floor": "1F",
+   "x": 8.47,
+   "z": 34.863,
+   "y": 0,
+   "rot": 90,
+   "copies": 1
+  },
+  {
+   "floor": "2F",
+   "x": 9.816,
+   "z": 121.493,
+   "y": 6,
+   "rot": -90,
+   "copies": 1
+  },
+  {
+   "floor": "2F",
+   "x": 11.218,
+   "z": 121.493,
+   "y": 6,
+   "rot": -90,
+   "copies": 1
+  },
+  {
+   "floor": "2F",
+   "x": 12.62,
+   "z": 121.492,
+   "y": 6,
+   "rot": -90,
+   "copies": 1
+  },
+  {
+   "floor": "2F",
+   "x": 14.022,
+   "z": 121.492,
+   "y": 6,
+   "rot": -90,
+   "copies": 1
+  },
+  {
+   "floor": "2F",
+   "x": 11.218,
+   "z": 34.863,
+   "y": 6,
+   "rot": 90,
+   "copies": 1
+  },
+  {
+   "floor": "2F",
+   "x": 12.62,
+   "z": 34.863,
+   "y": 6,
+   "rot": 90,
+   "copies": 1
+  },
+  {
+   "floor": "2F",
+   "x": 8.414,
+   "z": 34.862,
+   "y": 6,
+   "rot": 90,
+   "copies": 1
+  },
+  {
+   "floor": "2F",
+   "x": 9.816,
+   "z": 34.862,
+   "y": 6,
+   "rot": 90,
+   "copies": 1
+  },
+  {
+   "floor": "2F",
+   "x": 107.773,
+   "z": 13.793,
+   "y": 6,
+   "rot": -90,
+   "copies": 2
+  },
+  {
+   "floor": "2F",
+   "x": 109.175,
+   "z": 13.793,
+   "y": 6,
+   "rot": -90,
+   "copies": 2
+  },
+  {
+   "floor": "2F",
+   "x": 110.577,
+   "z": 13.792,
+   "y": 6,
+   "rot": -90,
+   "copies": 2
+  },
+  {
+   "floor": "3F",
+   "x": 147.189,
+   "z": 118.292,
+   "y": 12,
+   "rot": -90,
+   "copies": 7
+  },
+  {
+   "floor": "3F",
+   "x": 148.489,
+   "z": 118.292,
+   "y": 12,
+   "rot": -90,
+   "copies": 7
+  },
+  {
+   "floor": "3F",
+   "x": 106.372,
+   "z": 13.786,
+   "y": 12,
+   "rot": -90,
+   "copies": 2
+  },
+  {
+   "floor": "3F",
+   "x": 107.774,
+   "z": 13.786,
+   "y": 12,
+   "rot": -90,
+   "copies": 2
+  },
+  {
+   "floor": "3F",
+   "x": 109.176,
+   "z": 13.785,
+   "y": 12,
+   "rot": -90,
+   "copies": 2
+  },
+  {
+   "floor": "3F",
+   "x": 110.577,
+   "z": 13.785,
+   "y": 12,
+   "rot": -90,
+   "copies": 2
+  }
+ ],
+ "unplaced": [
+  {
+   "id": "961",
+   "kind": "e10tc",
+   "floor": "1F",
+   "area": "一楼成品出库（APR）"
+  },
+  {
+   "id": "964",
+   "kind": "e10tc",
+   "floor": "1F",
+   "area": "一楼成品出库（APR）"
+  },
+  {
+   "id": "968",
+   "kind": "e10tc",
+   "floor": "1F",
+   "area": "一楼成品出库（APR）"
+  },
+  {
+   "id": "971",
+   "kind": "e10tc",
+   "floor": "1F",
+   "area": "一楼成品出库（APR）"
+  },
+  {
+   "id": "974",
+   "kind": "e10tc",
+   "floor": "1F",
+   "area": "一楼成品出库（APR）"
+  },
+  {
+   "id": "977",
+   "kind": "e10tc",
+   "floor": "1F",
+   "area": "一楼成品出库（APR）"
+  },
+  {
+   "id": "987",
+   "kind": "e10tc",
+   "floor": "1F",
+   "area": "一楼成品出库（APR）"
+  },
+  {
+   "id": "995",
+   "kind": "e10tc",
+   "floor": "1F",
+   "area": "一楼成品出库（APR）"
+  },
+  {
+   "id": "959",
+   "kind": "e10th",
+   "floor": "2F",
+   "area": "二楼辅助车间"
+  },
+  {
+   "id": "12105",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12107",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12108",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12109",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12110",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12111",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12113",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12114",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12116",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12117",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12118",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12119",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12120",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12152",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12153",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12154",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12155",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12156",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12157",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12158",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12159",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12160",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12161",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12162",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12164",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12165",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12166",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12231",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12232",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12233",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12234",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "12235",
+   "kind": "c10",
+   "floor": "3F",
+   "area": "3楼成品入库"
+  },
+  {
+   "id": "903",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "905",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "906",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "907",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "908",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "980",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "981",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "996",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "997",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "998",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "902",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  },
+  {
+   "id": "904",
+   "kind": "e10th",
+   "floor": "3F",
+   "area": "三楼辅助车间"
+  }
+ ],
+ "emptySpots": [
+  {
+   "spotId": "S070",
+   "floor": "2F",
+   "zone": "2F-W",
+   "x": 0.551,
+   "z": 60.361
+  },
+  {
+   "spotId": "S071",
+   "floor": "2F",
+   "zone": "2F-W",
+   "x": 0.552,
+   "z": 57.378
+  },
+  {
+   "spotId": "S072",
+   "floor": "2F",
+   "zone": "2F-W",
+   "x": 0.552,
+   "z": 55.177
+  },
+  {
+   "spotId": "S073",
+   "floor": "2F",
+   "zone": "2F-W",
+   "x": 0.551,
+   "z": 52.469
+  },
+  {
+   "spotId": "S074",
+   "floor": "2F",
+   "zone": "2F-W",
+   "x": 0.551,
+   "z": 50.936
+  },
+  {
+   "spotId": "S075",
+   "floor": "2F",
+   "zone": "2F-W",
+   "x": -5.031,
+   "z": 50.802
+  },
+  {
+   "spotId": "S076",
+   "floor": "2F",
+   "zone": "2F-W",
+   "x": 0.552,
+   "z": 47.953
+  },
+  {
+   "spotId": "S077",
+   "floor": "2F",
+   "zone": "2F-W",
+   "x": -1.281,
+   "z": 43.978
+  },
+  {
+   "spotId": "S078",
+   "floor": "2F",
+   "zone": "2F-W",
+   "x": 5.526,
+   "z": 43.978
+  }
+ ]
+}

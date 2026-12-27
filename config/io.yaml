@@ -1,0 +1,268 @@
+# =============================================================================
+#  恒安重庆三期 · S7 整块采集配置（config/io.yaml）
+# -----------------------------------------------------------------------------
+#  由 scripts/gen-io-config.py 生成；现场改了 host 之后请把 generated 改成 false，
+#  防止再次运行生成脚本覆盖手改。
+#
+#  规模：15 台 PLC / 48 台设备 = 12 台堆垛机（UL01–UL12，各一台独立 PLC）
+#        + 36 台输送机（CP32:13 / CP33:11 / CP34:12，3 台 PLC，全部 3F）
+#  DB：堆垛机 DB1000（238 B/台）；输送机 DB7000（64 B/台，offset = 64 × 序号）
+#  IP：来自 t_bas_equipment.host_name（UL → 172.16.15.x；CP32/33/34 → 172.16.13.51/.101/.151）
+#  端口：S7comm TCP 102（t_bas_equipment.port=2000 是 WCS 自己的端口，不是 S7 端口）
+#  rack/slot：S7-1200/1500 默认 0 / 1，按 TIA 实际组态确认
+#
+#  ⚠ 明确未知（代码只透传原值，不猜语义）：
+#    - 输送机 deviceMode / deviceStatus / motorDriver 的数值字典；
+#    - 输送机 abnormalCode 故障码表（告警侧用 CONV-<raw> 兜底码）；
+#    - 输送机 abnormalDesc 的 int 语义（1/2 各代表一种含义，表未提供）；
+#    - P/R 设备 → 3D CV3F 段的逐段映射（用户确认按“整线报红”处理：任一 P/R 异常 → 整条 CP32/33/34 红）。
+#
+#  ⚠ TIA 侧必须：① 允许来自远程对象的 PUT/GET 通信访问；② DB1000/DB7000 关闭“优化的块访问”；
+#     ③ 允许新增并行 S7 连接（旧 BatchCoreTest 可继续跑）。详见 docs/GATEWAY_S7.md 第 7 节。
+# =============================================================================
+version: 1
+generated: true
+generatedBy: scripts/gen-io-config.py
+defaults:
+  pollMs: 200
+  timeoutMs: 3000
+  debouncePolls: 2
+  failThreshold: 3
+  backoffBaseMs: 500
+  backoffMaxMs: 30000
+  statePushMs: 500
+plcs:
+  # ------------------------------ 堆垛机 UL01（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL01
+    host: 172.16.15.11
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL01, offset: 0 }
+  # ------------------------------ 堆垛机 UL02（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL02
+    host: 172.16.15.21
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL02, offset: 0 }
+  # ------------------------------ 堆垛机 UL03（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL03
+    host: 172.16.15.31
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL03, offset: 0 }
+  # ------------------------------ 堆垛机 UL04（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL04
+    host: 172.16.15.41
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL04, offset: 0 }
+  # ------------------------------ 堆垛机 UL05（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL05
+    host: 172.16.15.51
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL05, offset: 0 }
+  # ------------------------------ 堆垛机 UL06（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL06
+    host: 172.16.15.61
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL06, offset: 0 }
+  # ------------------------------ 堆垛机 UL07（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL07
+    host: 172.16.15.71
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL07, offset: 0 }
+  # ------------------------------ 堆垛机 UL08（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL08
+    host: 172.16.15.81
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL08, offset: 0 }
+  # ------------------------------ 堆垛机 UL09（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL09
+    host: 172.16.15.91
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL09, offset: 0 }
+  # ------------------------------ 堆垛机 UL10（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL10
+    host: 172.16.15.101
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL10, offset: 0 }
+  # ------------------------------ 堆垛机 UL11（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL11
+    host: 172.16.15.111
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL11, offset: 0 }
+  # ------------------------------ 堆垛机 UL12（独立 PLC，DB1000，238 B） ------------------------------
+  - id: PLC-UL12
+    host: 172.16.15.121
+    rack: 0
+    slot: 1
+    cpu: CPU 1214C DC/DC/DC
+    kind: stacker
+    db: 1000
+    blockBytes: 238
+    pollMs: 200
+    timeoutMs: 3000
+    devices:
+      - { id: UL12, offset: 0 }
+
+  # ------------------------------ 输送机 CP32（CPU 1513-1 PN，DB7000，13 台 × 64 B = 832 B） ------------------------------
+  - id: PLC-CP32
+    host: 172.16.13.51
+    rack: 0
+    slot: 1
+    cpu: CPU 1513-1 PN
+    kind: conveyor
+    db: 7000
+    blockBytes: 832
+    pollMs: 200
+    timeoutMs: 3000
+    floor: 3F
+    devices:
+      - { id: P32001, offset: 0 }
+      - { id: R13021, offset: 64 }
+      - { id: P32003, offset: 128 }
+      - { id: P32004, offset: 192 }
+      - { id: P32005, offset: 256 }
+      - { id: R13022, offset: 320 }
+      - { id: P32007, offset: 384 }
+      - { id: P32008, offset: 448 }
+      - { id: P32009, offset: 512 }
+      - { id: P32010, offset: 576 }
+      - { id: P32011, offset: 640 }
+      - { id: P32012, offset: 704 }
+      - { id: P32013, offset: 768 }
+
+  # ------------------------------ 输送机 CP33（CPU 1510SP-1 PN，DB7000，11 台 × 64 B = 704 B） ------------------------------
+  - id: PLC-CP33
+    host: 172.16.13.101
+    rack: 0
+    slot: 1
+    cpu: CPU 1510SP-1 PN
+    kind: conveyor
+    db: 7000
+    blockBytes: 704
+    pollMs: 200
+    timeoutMs: 3000
+    floor: 3F
+    devices:
+      - { id: P33001, offset: 0 }
+      - { id: R13031, offset: 64 }
+      - { id: P33003, offset: 128 }
+      - { id: P33004, offset: 192 }
+      - { id: P33005, offset: 256 }
+      - { id: R13032, offset: 320 }
+      - { id: P33007, offset: 384 }
+      - { id: P33008, offset: 448 }
+      - { id: P33009, offset: 512 }
+      - { id: P33010, offset: 576 }
+      - { id: P33011, offset: 640 }
+
+  # ------------------------------ 输送机 CP34（CPU 1510SP-1 PN，DB7000，12 台 × 64 B = 768 B） ------------------------------
+  - id: PLC-CP34
+    host: 172.16.13.151
+    rack: 0
+    slot: 1
+    cpu: CPU 1510SP-1 PN
+    kind: conveyor
+    db: 7000
+    blockBytes: 768
+    pollMs: 200
+    timeoutMs: 3000
+    floor: 3F
+    devices:
+      - { id: P34001, offset: 0 }
+      - { id: R13041, offset: 64 }
+      - { id: P34003, offset: 128 }
+      - { id: P34004, offset: 192 }
+      - { id: P34005, offset: 256 }
+      - { id: R13042, offset: 320 }
+      - { id: P34007, offset: 384 }
+      - { id: P34008, offset: 448 }
+      - { id: P34009, offset: 512 }
+      - { id: P34010, offset: 576 }
+      - { id: P34011, offset: 640 }
+      - { id: P34012, offset: 704 }

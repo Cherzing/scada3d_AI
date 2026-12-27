@@ -353,7 +353,7 @@ test('ADMIN_TOKEN：/api/admin/reload 与 /api/demo/* 需管理令牌；ingest �
   assert.equal(reload.status, 200);
   const rdata = reload.body.data;
   assert.equal(rdata.configVersionBefore, rdata.configVersion);
-  assert.equal(rdata.devices, 34);
+  assert.equal(rdata.devices, 70);
   assert.equal(rdata.scenarios, 5);
   assert.deepEqual(rdata.restartRequired, []);
   assert.deepEqual(rdata.applied, []);

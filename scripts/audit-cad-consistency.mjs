@@ -66,8 +66,8 @@ for (const w of fw) for (const r of L.racks) if (Math.abs(r.z - w.z) < r.depth /
 chk('firewalls clear of rack rows', fwHit === 0, `hits ${fwHit}`);
 
 // ---- ground envelope ----
-chk('ground envelope == detail (x -12.15..151.55, z 34.25..122.25)', JSON.stringify(L.structure.ground.rects[0]) === JSON.stringify([-12.15, 34.25, 151.55, 122.25]), JSON.stringify(L.structure.ground.rects[0]));
-chk('ground west annex for pallet stacks', L.structure.ground.rects.some((r) => r[0] < -18 && r[2] === -12.15));
+chk('1F ground = unified ASRS display base (same as 2F/3F, not DWG building slab)', L.structure.ground.rects.length === 1 && L.structure.ground.rects[0][0] <= -12.15 && L.structure.ground.rects[0][1] <= 34.25 && L.structure.ground.rects[0][2] >= 151.55 && L.structure.ground.rects[0][3] >= 122.25, JSON.stringify(L.structure.ground.rects[0]));
+chk('2F/3F same display base + DWG real columns restored + no hand-made supports', L.structure.workDecks.length === 2 && L.structure.workDecks.every((w) => w.rects.length === 1 && JSON.stringify(w.rects[0]) === JSON.stringify(L.structure.ground.rects[0])) && Array.isArray(L.structure.dwgColumns) && L.structure.dwgColumns.length > 0 && L.structure.supports.columns.length === 0 && L.structure.supports.beams.length === 0);
 
 // ---- detail equipment (aux / wrappers / AGVs) ----
 const reg = T.floors['1F'].registration;
@@ -104,11 +104,27 @@ chk('camera 18 == DWG', L.aux.filter((a) => a.kind === 'camera').length === camD
 const stackDwg = units('1F', /^\*X7957$/);
 chk('palletStack 54 == DWG', L.aux.filter((a) => a.kind === 'palletStack').length === stackDwg.length);
 
-// AGVs: 1F 56 (E10D static symbols) + 3F 6 chargers + 3F 15 latent
-const agv1Dwg = units('1F', /^\*X(7959|7991|7958|7996)$/);
-const agv3Dwg = units('3F', /^(TUSK-E系列充电桩|TUSK-潜伏式)$/);
-chk('AGV 1F 56 == DWG', L.agvs.filter((a) => a.floor === '1F').length === agv1Dwg.length && agv1Dwg.length === 56, `${L.agvs.filter((a) => a.floor === '1F').length} vs ${agv1Dwg.length}`);
-chk('AGV 3F 21 == DWG', L.agvs.filter((a) => a.floor === '3F').length === agv3Dwg.length && agv3Dwg.length === 21, `${L.agvs.filter((a) => a.floor === '3F').length} vs ${agv3Dwg.length}`);
+// AGVs：DWG 重解析（data-source/agv_spots.json）102 个唯一车位（1F 48 / 2F 41 / 3F 13），
+// 按 Excel 台账落位 93 台（E10TC 69 / E10TH 15 / C10 9），充电桩 33 个（1F 16 / 2F 11 / 3F 6）。
+const S = JSON.parse(fs.readFileSync(`${ROOT}/data-source/agv_spots.json`, 'utf8'));
+const agvFloor = (f) => L.agvs.filter((a) => a.floor === f).length;
+chk('AGV spots 102 == DWG unique (1F 48 / 2F 41 / 3F 13)',
+  S.spots.length === 102 && S.spots.filter((s) => s.floor === '1F').length === 48 && S.spots.filter((s) => s.floor === '2F').length === 41 && S.spots.filter((s) => s.floor === '3F').length === 13,
+  `${S.spots.length} spots`);
+chk('AGV placed 93 == layout.agvs', L.agvs.length === S.spots.filter((s) => s.id).length && L.agvs.length === 93, `layout ${L.agvs.length} vs spots ${S.spots.filter((s) => s.id).length}`);
+chk('AGV by floor 48/32/13', agvFloor('1F') === 48 && agvFloor('2F') === 32 && agvFloor('3F') === 13, `${agvFloor('1F')}/${agvFloor('2F')}/${agvFloor('3F')}`);
+chk('AGV kinds E10TC 69 / E10TH 15 / C10 9',
+  L.agvs.filter((a) => a.kind === 'e10tc').length === 69 && L.agvs.filter((a) => a.kind === 'e10th').length === 15 && L.agvs.filter((a) => a.kind === 'c10').length === 9,
+  JSON.stringify(L.agvs.reduce((m, a) => ((m[a.kind] = (m[a.kind] || 0) + 1), m), {})));
+chk('AGV positions/yaw == agv_spots.json (<=1mm / 2e-4 rad)',
+  L.agvs.every((a) => { const s = S.spots.find((x) => x.spotId === a.spotId); return s && Math.abs(s.x - a.x) < 0.001 && Math.abs(s.z - a.z) < 0.001 && Math.abs(s.yaw - a.yaw) < 0.0002; }));
+chk('AGV no stacked spots', new Set(L.agvs.map((a) => `${a.floor}:${a.x.toFixed(2)}:${a.z.toFixed(2)}`)).size === L.agvs.length);
+const auxCh = L.aux.filter((a) => a.kind === 'charger');
+chk('chargers 33 == agv_spots.json (1F 16 / 2F 11 / 3F 6)',
+  auxCh.length === 33 && S.chargers.length === 33 && ['1F', '2F', '3F'].every((f) => auxCh.filter((a) => a.floor === f).length === S.chargers.filter((c) => c.floor === f).length),
+  `${auxCh.length} vs ${S.chargers.length}`);
+chk('chargers positions == agv_spots.json (<=1mm)',
+  auxCh.every((a) => S.chargers.some((c) => c.floor === a.floor && Math.abs(c.x - a.x) < 0.001 && Math.abs(c.z - a.z) < 0.001)));
 
 // wrappers: 3 离线缠膜
 const wrapDwg = ['1F', '2F', '3F'].flatMap((f) => units(f, /^离线缠膜$/));
@@ -125,9 +141,28 @@ const ids = new Set([
 ]);
 const devIds = [...yaml.matchAll(/^\s*- (?:id: |\{ id: )'?([^',\s}]+)'?/gm)].map((x) => x[1]);
 const devNodes = [...yaml.matchAll(/sceneNode: '?([^',\s}]+)'?/g)].map((x) => x[1]);
+// 36 台 3F 输送机（S7 整块采集，P/R 编号）在 devices.yaml 里 enabled:false 且无 sceneNode：
+// P/R → CV3F 段的逐段映射未提供，3D 按“整线告警”处理，不参与场景节点绑定。
+const disabledCount = (yaml.match(/enabled: false/g) || []).length;
 // 设备场景节点：优先 sceneNode，缺省用 id；AGV/缠膜/堆垛机按 id 解析、输送线按 sceneNode 解析
 const missing = devNodes.filter((id) => !ids.has(id));
-chk('devices.yaml sceneNode all resolve in layout', missing.length === 0 && devIds.length === devNodes.length, missing.length ? `missing: ${missing.join(',')}` : `${devIds.length} devices / ${devNodes.length} sceneNodes`);
+chk(
+  'devices.yaml sceneNode all resolve in layout',
+  missing.length === 0 && devIds.length - disabledCount === devNodes.length,
+  missing.length ? `missing: ${missing.join(',')}` : `${devIds.length} devices (${disabledCount} enabled:false) / ${devNodes.length} sceneNodes`,
+);
+
+// ---- 提升机：DWG HT1/HT2 两台三层贯通（设备详图 A$C0618425C 实例，纯静态） ----
+const liftCount = L.lifts?.length;
+chk('lifts = 2 DWG HT1/HT2 三层贯通提升机', liftCount === 2 && L.stats.lifts === 2, `scene ${liftCount} stats ${L.stats.lifts}`);
+chk('old D-LF01/02 shaft + wrong CL-2F continuous lifts removed',
+  !L.lifts.some((l) => ['D-LF01', 'D-LF02', 'CL-2F-01', 'CL-2F-02', 'CL-2F-03'].includes(l.id) || Math.hypot(l.x - 12.33, l.z + 0.55) < 0.05 || Math.hypot(l.x - 245.151, l.z - 96.3) < 25));
+chk('HT1/HT2 at 1F–3F west-wing entrance with DWG evidence',
+  L.lifts.every((l) => l.floor === '1F' && Math.abs(l.y) < 1e-9 && Math.abs(l.top - 13.1) < 1e-9 && l.source === 'dwg_ht2_device_lift' && l.dwgBlock === 'A$C0618425C' && Math.abs(l.width - 2.3) < 0.001 && Math.abs(l.depth - 2.3) < 0.001) &&
+  [['HT1', 116.712], ['HT2', 39.641]].every(([id, z], i) => L.lifts[i].id === id && L.lifts[i].dwgSide === id && Math.abs(L.lifts[i].x - 5.28) < 0.002 && Math.abs(L.lifts[i].z - z) < 0.002),
+  L.lifts.map((l) => `${l.id}@${l.x},${l.z} ${l.y}–${l.top} m`).join(' | '));
+chk('lifts geometry only (no telemetry fields)', L.lifts.every((l) => !('telemetryStatus' in l) && !('state' in l) && !('carriageY' in l)));
+chk('1F old lift-placeholder fixture blocks removed', !L.aux.some((a) => ['A$C4a1e9515', 'A$C09786945'].includes(a.block)));
 
 console.log('=== PASS ===');
 for (const s of ok) console.log(' ' + s);

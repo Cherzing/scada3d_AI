@@ -19,7 +19,7 @@ const layoutStats = SITE_LAYOUT.stats as {
   agvsByFloor?: Record<string, number>;
   conveyorsByFloor?: Record<string, number>;
 };
-// 立体库模式（asrs-only，完整立库）下场景：12 台堆垛机、77 台 AGV（1F 56 + 3F 21）、114 段 Murata 输送机（无码垛设备）。
+// 立体库模式（asrs-only）：12 台堆垛机、93 台 AGV（1F 48 + 2F 32 + 3F 13，DWG 102 个唯一车位落位 93 台）、114 段 Murata 输送机、7 台机械臂（遥测未接入）。
 const SCENE_TOTALS = {
   crane: layoutStats.cranes ?? 12,
   agv: layoutStats.agvs ?? 0,
@@ -51,7 +51,7 @@ export function LeftRail() {
 
   // 立体库模式（asrs-only）：设备编队按「场景内实际建出的数量」统计（来自 site-layout.stats），
   // 活跃数由服务端台账口径按同比例折算到场景规模；整厂台账（146 AGV / 740 段）不再直接展示。
-  const scaleActive = (active: number | undefined, ledgerTotal: number | undefined, sceneTotal: number) => {
+  const scaleActive = (active: number | null | undefined, ledgerTotal: number | undefined, sceneTotal: number) => {
     if (active == null || !ledgerTotal) return undefined;
     return Math.min(sceneTotal, Math.round((active / ledgerTotal) * sceneTotal));
   };
@@ -66,18 +66,30 @@ export function LeftRail() {
       total: SCENE_TOTALS.agv, active: scaleActive(s?.agvActive, s?.agvTotal, SCENE_TOTALS.agv), unit: '台',
       note: '1F 56 · 3F 21',
     },
-    // 立体库模式未建码垛设备 → total=0 的行不显示（避免 0/0）
+    // 机械臂已恢复模型；电控遥测未接入，运行数由服务端置 null → 界面显示 —，不是 0 台运行。
     ...(SCENE_TOTALS.arm > 0
       ? [{
           key: 'arm', label: '码垛设备', en: 'PALLETIZING', icon: <Bot size={15} />,
           total: SCENE_TOTALS.arm, active: scaleActive(s?.armWorking, s?.armTotal, SCENE_TOTALS.arm), unit: '台',
-          note: '3F 后道码垛工段',
+          note: '3F 后道 · 遥测待接入',
         }]
       : []),
     {
       key: 'conveyor', label: '输送线', en: 'CONVEYORS', icon: <Waypoints size={15} />,
-      total: SCENE_TOTALS.conveyor, active: scaleActive(s?.conveyorRunning, s?.conveyorTotal, SCENE_TOTALS.conveyor), unit: '段',
-      note: '1F 48 库端 · 2F 3 · 3F 63',
+      // 整块采集（S7 36 台）模式下：运行字典未提供 → 运行数未知，显示 —；改为展示在线/异常台数。
+      // 演示模式（无 conveyorReported）保持原有按楼层折算的运行段数。
+      total: SCENE_TOTALS.conveyor,
+      active:
+        s?.conveyorReported != null && s.conveyorReported > 0
+          ? s.conveyorRunning > 0
+            ? scaleActive(s.conveyorRunning, s.conveyorTotal, SCENE_TOTALS.conveyor)
+            : undefined
+          : scaleActive(s?.conveyorRunning, s?.conveyorTotal, SCENE_TOTALS.conveyor),
+      unit: '段',
+      note:
+        s?.conveyorReported != null && s.conveyorReported > 0
+          ? `S7 整块采集 ${s.conveyorOnline ?? 0}/${s.conveyorReported} 在线 · 异常 ${s.conveyorAbnormal ?? 0} 台（运行字典待现场提供）`
+          : '1F 48 库端 · 2F 3 · 3F 63',
     },
   ];
 
@@ -123,7 +135,7 @@ export function LeftRail() {
             );
           })}
         </div>
-        <div className="fleet-note" title={`运行/活跃数为已接入 ${devices.length} 台样本统计；立体库场景共 ${SCENE_TOTALS.crane} 台堆垛机、${SCENE_TOTALS.agv} 台 AGV、${SCENE_TOTALS.conveyor} 段输送机（${SCENE_TOTALS.arm} 台码垛设备，立体库模式下未建）。`}>
+        <div className="fleet-note" title={`运行/活跃数为已接入 ${devices.length} 台样本统计；立体库场景共 ${SCENE_TOTALS.crane} 台堆垛机、${SCENE_TOTALS.agv} 台 AGV、${SCENE_TOTALS.conveyor} 段输送机、${SCENE_TOTALS.arm} 台机械臂（模型已恢复，电控遥测未接入，运行数显示 —）。`}>
           统计基于已接入 {devices.length} 台样本 · 场景 {SCENE_TOTALS.agv} AGV / {SCENE_TOTALS.conveyor} 段
         </div>
       </section>
@@ -247,6 +259,15 @@ export function LeftRail() {
             );
           })}
         </div>
+        {s?.conveyorReported != null && s.conveyorReported > 0 ? (
+          <div className="fleet-s7note">
+            S7 整块采集 · 输送机 {s.conveyorOnline ?? 0}/{s.conveyorReported} 在线 · 异常 {s.conveyorAbnormal ?? 0} 台
+            {(s.conveyorLines ?? []).filter((l) => l.alarm).length > 0
+              ? ` · 整线告警 ${(s.conveyorLines ?? []).filter((l) => l.alarm).map((l) => l.id).join('/')}`
+              : ''}
+            <span className="fleet-s7note__hint">运行字典待现场提供，运行数显示 —</span>
+          </div>
+        ) : null}
       </section>
 
       <button className={`link-strip ${wsStatus === 'live' ? 'is-live' : 'is-warn'}`} onClick={() => setOverlay('link')}>

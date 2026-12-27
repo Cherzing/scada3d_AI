@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import SITE_LAYOUT from '../data/site-layout.json';
 import type {
   AlarmEventMessage,
   AlarmMetrics,
@@ -325,7 +326,11 @@ export const useAppStore = create<AppState>((set, get) => ({
           : null;
     set((s) => {
       const dev = s.devices.find((d) => d.id === id);
-      const keepFloor = dev?.type === 'stacker' || dev?.type === 'lift';
+      const keepFloor = dev?.type === 'stacker' || dev?.type === 'lift' || (opts.kind === 'lift' && SITE_LAYOUT.lifts.some((l) => l.id === id));
+      // 未登记设备：机械臂按布局 3F；HT1/HT2 贯穿三层，在1F/2F/3F 视图都保留，不强行切到某一层。
+      const sceneFloor: FloorId | undefined = opts.kind === 'arm'
+        ? (SITE_LAYOUT.arms.find((a) => a.id === id)?.floor as FloorId | undefined)
+        : undefined;
       return {
       selectedDeviceId: id,
       selectedDeviceKind: opts.kind ?? null,
@@ -339,7 +344,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         ? s.cameraIntent
         : { kind: 'device', id, nonce: (s.cameraIntent?.nonce ?? 0) + 1, focus: opts.focus ?? null },
       activePreset: opts.fromScene ? s.activePreset : 'device',
-      floorFilter: opts.fromScene || keepFloor ? s.floorFilter : (dev?.floor ?? s.floorFilter),
+      floorFilter: opts.fromScene || keepFloor ? s.floorFilter : (dev?.floor ?? sceneFloor ?? s.floorFilter),
       };
     });
   },

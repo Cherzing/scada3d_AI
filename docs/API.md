@@ -128,7 +128,7 @@ curl -s http://127.0.0.1:8787/api/health
   "activeIds": ["<未恢复告警 id>", "…"],
   "metrics": {
     "alarms": { "active":2, "critical":1, "warning":1, "info":0, "acknowledged":0, "clearedToday":0, "raisedToday":2, "mttrSeconds":0 },
-    "site":   { "positionsTotal":42336, "palletsStored":13820, "occupancyPct":32.6, "inboundToday":1260, "outboundToday":1120, "throughputPerHour":86, "craneRunning":10, "craneTotal":12, "agvActive":20, "agvTotal":146, "armWorking":7, "armTotal":8, "conveyorRunning":620, "conveyorTotal":740, "alarmFreeMinutes":0 },
+    "site":   { "positionsTotal":42336, "palletsStored":13820, "occupancyPct":32.6, "inboundToday":1260, "outboundToday":1120, "throughputPerHour":86, "craneRunning":null, "craneTotal":12, "agvActive":20, "agvTotal":146, "armWorking":null, "armTotal":7, "conveyorRunning":620, "conveyorTotal":740, "alarmFreeMinutes":0 },
     "link":   { "connected":true, "mode":"simulator", "transportLabel":"内置演练模拟器", "edgeLatencyMs":12, "eventsPerMinute":2, "lastEventAt":"…", "lastSeq":29, "duplicatesDropped":0, "outOfOrderHandled":0, "replayedEvents":0, "wsClients":0, "uptimeSeconds":42, "bufferDepth":2, "bufferCapacity":4000, "paused":false }
   },
   "telemetry": { "cranes":[…], "agvs":[…], "arms":[…], "conveyors":[…], "conveyorPhase":0.31, "ts":"…", "synthetic":true },
@@ -144,7 +144,7 @@ curl -s http://127.0.0.1:8787/api/health
 - `alarms`：**当前未恢复**告警（`status` 为 `active` 或 `acknowledged`）；不包含 `cleared` 历史。`/api/alarms?status=all` 才包含历史。
 - `activeIds`：与 `alarms` 一一对应的 id 列表（未恢复告警 id；用于大屏快速高亮）。
 - `metrics.alarms`：`active` = 未恢复总数（= `active + acknowledged` 口径）；`critical/warning/info` 为未恢复中按 severity 分组；`acknowledged` 是未恢复中已确认数量；`raisedToday` = 今日新建实例数；`clearedToday` = 今日已恢复（当前仍为 cleared 且 clearedAt 在今日）；`mttrSeconds` = 今日已恢复实例平均 (clearedAt−raisedAt) 秒（一位小数）。按站点时区（`site.timezone`，默认 Asia/Shanghai）计算「今日」。
-- `metrics.site`：总量与三维布局一致：`positionsTotal=42336`、`craneTotal=12`、`armTotal=8`、`agvTotal=146`、`conveyorTotal=740`。`palletsStored` 初始约 13784，`occupancyPct = round(palletsStored / positionsTotal × 100, 1)`（约 32.6，动态；原 21,600 分母已按 DWG 货架尺寸修正）。演示模式：`craneRunning∈[8,11]`、`armWorking∈[6,8]`、`agvActive∈[12,24]`、`conveyorRunning∈[580,660]`，由当前遥测/波动驱动；`inboundToday`≈1248、`outboundToday`≈1106、`throughputPerHour`≈86（小幅波动，演示估算）。真实模式：running 数为 ingest 遥测中 running 的已接入设备数；库存/出入库/吞吐仍为演示估算（未接 WMS）。`alarmFreeMinutes`：有活跃告警时为 0；否则为距最近一次 cleared（无则距进程启动）的整分钟数。
+- `metrics.site`：总量与三维布局一致：`positionsTotal=42336`、`craneTotal=12`、`armTotal=8`、`agvTotal=146`、`conveyorTotal=740`。`palletsStored` 初始约 13784，`occupancyPct = round(palletsStored / positionsTotal × 100, 1)`（约 32.6，动态；原 21,600 分母已按 DWG 货架尺寸修正）。演示模式：`craneRunning=null`、`armWorking=null`（堆垛机/机械臂遥测未接入，不伪造）、`agvActive∈[12,24]`、`conveyorRunning∈[580,660]`，由当前遥测/波动驱动；`inboundToday`≈1248、`outboundToday`≈1106、`throughputPerHour`≈86（小幅波动，演示估算）。真实模式：running 数为 ingest 遥测中 running 的已接入设备数（未接入 `cranes`/`arms` 时对应字段为 `null`）；库存/出入库/吞吐仍为演示估算（未接 WMS）。`alarmFreeMinutes`：有活跃告警时为 0；否则为距最近一次 cleared（无则距进程启动）的整分钟数。
 - `telemetry`：见 §3.6。
 - `seq`：本次响应对应的当前全局序号（不是新的 WS 消息，不分配 seq）；`serverTime` 为响应时间。
 - 首屏之后前端只需 WS；重连/超界时用新的 `snapshot` 或重新 bootstrap 重建。
@@ -191,14 +191,14 @@ curl -s http://127.0.0.1:8787/api/bootstrap | jq '.data | {alarms:(.alarms|lengt
 }
 ```
 
-- **演示（simulator）模式**：`synthetic=true`；由 `devices.yaml` 生成确定性运动：
-  - `cranes`：12 台（`devices.yaml` 的 stacker）。`x ∈ [8.2, 61.4]` m 往返、`lift ∈ [1.0, 17.5]` m、`fork ∈ [-0.9, 0.9]` m、`load/moving/velocity/state/aisle`；`state='alarm'` 当该设备有活跃告警（此时 `moving=false, velocity=0`）；在行程两端约 30% 时间 idle（`state='idle'`）。
-  - `agvs`：22 台（`devices.yaml` 的 agv）。每台在安全走廊内**锚点附近小幅往返**（不跨整层）：1F `x∈[-18.4,-3.6] / z∈[-65.6,-13.1]`；2F `x∈[-20.5,-11.5] / z∈[-63.7,58.8]`；3F `x∈[131.6,196.4] / z∈[44.8,57.2]`（均在约定安全范围 1F x[-20,-2],z[-70,-8]；2F x[-22,-10],z[-75,60]；3F x[126,202],z[44,58] 内）。**`y` = 楼面标高 0 / 6 / 12**（不含模型贴地偏移；前端若用布局楼层放置应忽略 y 或直接使用）。z 为固定车道，不交叉。`state∈running|idle|charging|alarm`；告警时 `alarm`。
-  - `arms`：8 台；`phase∈[0,1)` 循环；**`cycles` = 今日循环数**：按 `site.timezone` 当日 00:00 起从 0 递增（不是 Unix 纪元累计）；`state='alarm'` 当告警。
+- **演示（simulator）模式**：`synthetic=true`；由 `devices.yaml` 生成确定性演示数据（不伪造未接入设备的运动）：
+  - `cranes`：**恒为空数组**。堆垛机演示运动已删除；无现场遥测时 3D 模型保持静态，只有整块采集网关 / `POST /api/ingest/telemetry` 推送真实 `cranes` 后才驱动行走/起升/货叉。
+  - `agvs`：16 台（`devices.yaml` 的 agv）。停在固定车位，不再小幅摆动（`speed=0`、`battery=-1` 未知、`state` 仅 `idle|alarm`）；**`y` = 楼面标高 0 / 6 / 12**（不含模型贴地偏移）。
+  - `arms`：**空数组**（机械臂电控点表未提供，不生成假数据）。
   - `conveyors`：按楼层汇总（1F/2F/3F 各一条）：某楼层有输送机活跃告警时该层 `running=false, speed=0`；否则波动速度/相位。
 - **非 simulator 模式**：不生成演示运动；返回 `POST /api/ingest/telemetry` 的最新覆盖（`synthetic=false`），未收到时各数组为空、`conveyorPhase=0`。`/api/ingest/telemetry` 支持只传部分数组（未传数组沿用上次覆盖值）；`ts`/`conveyorPhase` 可选。simulator 模式下覆盖会被保存但**不生效**（`applied=false`），切到真实模式后可用。
 - WS `telemetry` 消息的 `delta` 字段承载**全量紧凑快照**（每次包含全部 cranes/agvs/arms/conveyors；名字沿用协议 `delta`），前端整体替换即可。推送频率 `push.telemetryHz`（默认 4Hz）。
-- `metrics.site` 的 running/active 数：演示模式由遥测状态驱动并约束在上述区间；真实模式直接统计覆盖中 running 的已接入设备。`link.wsClients` 仅统计 WS（不含 SSE）。
+- `metrics.site` 的 running/active 数：演示模式 AGV/输送机由遥测状态驱动并约束在区间；`craneRunning`、`armWorking` 在未接入对应遥测时为 `null`（界面显示 `—`），不显示假的 8~11 / 7 台运行；真实模式直接统计覆盖中 running 的已接入设备。`link.wsClients` 仅统计 WS（不含 SSE）。
 
 ### 3.7 `GET /api/alarms`
 

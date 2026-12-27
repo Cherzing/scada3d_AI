@@ -134,16 +134,21 @@ export class AlarmCatalog {
     if (device) {
       const floor = device.floor;
       const zone = device.zone || UNKNOWN_ZONE;
+      // 输送机（S7 整块采集）故障码表尚未提供：边缘网关把原始 abnormalCode 兜底成 CONV-<raw>。
+      // 这里明确告知是“原始码”，而不是笼统的未登记，避免现场误以为码表已配。
+      const isRawConveyorCode = device.type === 'conveyor' && /^CONV-\d+$/.test(code) && !item;
       return {
         deviceName: device.name || deviceId,
         deviceType: device.type,
         floor,
         zone,
-        label: trimmedLabel ?? item?.label ?? `未登记告警 ${code}`,
+        label: trimmedLabel ?? item?.label ?? (isRawConveyorCode ? `输送机异常（原始码 ${code.slice(5)}）` : `未登记告警 ${code}`),
         severity: item?.severity ?? (code.startsWith('LINK-') ? 'warning' : 'warning'),
         advice:
           item?.advice ??
-          '该告警码未在设备告警字典中登记，请核对 PLC 告警码映射或设备告警手册，并联系运维人员确认。',
+          (isRawConveyorCode
+            ? '输送机故障码表尚未提供，此处为 PLC 原始 abnormalCode（CONV-<原始码> 兜底），仅表示“有异常”，不代表具体故障含义；请对照现场故障码表或联系电控确认。'
+            : '该告警码未在设备告警字典中登记，请核对 PLC 告警码映射或设备告警手册，并联系运维人员确认。'),
         location: `${FLOOR_LABEL[floor] ?? floor} · ${zone}`,
       };
     }

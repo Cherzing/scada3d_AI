@@ -11,25 +11,25 @@
 2. 地坪 = DWG 1F 立库详图**外轮廓** `x -12.15..151.55、z 34.25..122.25`（163.7 × 88.0 m，西翼出库/空托盘/缠膜区 + 货架大厅 + 东侧 3F 入库线走廊），外加西侧空托盘垛附区 `x -18.3..-12.15、z 40.5..117`（详图里 27 垛空托盘与 9 套 Farseer 相机画在西墙外侧）。旧版按建筑平面轮廓裁剪的 6 块拼块已废弃。
 3. 保留 DWG 立库详图里**两道沿 X 通长的防火分区墙**（厚 150 mm、高 22.4 m）：`z=92.655`（A|B）与 `z=63.855`（B|C），x 17.15..150.87 / 151.35，把 12 条巷道分成 **A（UL01–04 南 4 巷）/ B（UL05–08 中 4 巷）/ C（UL09–12 北 4 巷）**。旧版从 1F 建筑平面（shell `1f`）取的 `x≈78.38 / z≈110.95` 两道墙会穿货架，已废弃。墙体材质为独立 `fireWall`（赭红）。
 4. 托盘**不抽样**：数量/位置由 `buildRacks` 的 `slots` 逐货位决定；未接入 WCS 库存时用 `shared/demo-occupancy.ts` 的确定性演示占用（**27,833 / 42,336 = 65.7%**），服务端 KPI「在库托盘」同源取值（修复了此前画面 65.4% vs KPI 32.6% 的不一致）；货架内货物为纯色长方体占位（1.12 × 1.26 × 0.98 m，`rack-load-box`）。
-5. 楼层过滤保留：1F 48 段 Murata 库端输送 + 西翼配套（19 接驳口 / 7 条 13.2 m 链式线 / 9 条 14.2 m 双排托盘线 / 离线整形 2 / 移栽 6 / 过渡滚筒 3 / 相机 18 / 空托盘垛 54 / 护栏 10 / 立柱操作台 10 / 充电桩 16）+ AGV 56；2F 3 段输送 + 西端占位块 9 + 离线缠膜 1 + 牙叉落地机 2 + 移栽 2；3F 63 段输送 + 东端占位块 13 + 西端占位块 9 + 充电桩 6 + AGV 21 + 牙叉落地机 2 + 移栽 2；离线缠膜共 3 台（F1-WRAP1 / F2-WRAP1 / F3-WRAP1）。2F/3F 只铺**设备承托平台**（不铺整层楼板，且挖掉货架矩形，避免楼板穿货架）。
+5. 楼层过滤保留：1F 48 段 Murata 库端输送 + 西翼配套（19 接驳口 / 7 条 13.2 m 链式线 / 9 条 14.2 m 双排托盘线 / 离线整形 2 / 移栽 6 / 过渡滚筒 3 / 相机 18 / 空托盘垛 54 / 护栏 10 / 立柱操作台 10 / 充电桩 16）+ AGV 48（E10TC）；2F 3 段输送 + 西端占位块 9 + 离线缠膜 1 + 牙叉落地机 2 + 移栽 2 + AGV 32（E10TC 21 + E10TH 11）+ 充电桩 11；3F 63 段输送 + 东端占位块 13 + 西端占位块 9 + AGV 13（C10 9 + E10TH 4）+ 牙叉落地机 2 + 移栽 2 + 充电桩 6；离线缠膜共 3 台（F1-WRAP1 / F2-WRAP1 / F3-WRAP1）。2026-12-26 起改为三层各一块**完整矩形楼板**（DWG 建筑轮廓 ∪ 设备详图包络），不再按设备簇拼垫板、不再挖货架矩形。
 
 ### 0.1 数据落点（`scripts/build-layout.mjs`）
 
 - `structure.mode = 'asrs-only'`；
 - `structure.ground = { y: 0, rects: [[-12.15,34.25,151.55,122.25], [-18.3,40.5,-12.15,117]] }`；
-- `structure.workDecks = [{ floor: '2F', y: 6, rects: [...] }, { floor: '3F', y: 12, rects: [...] }]`（按西端占位块 / 东端入库线+AGV / 北端缠膜机三簇取包围盒并挖掉货架矩形）；
+- `structure.workDecks = [{ floor: '2F', y: 6, rects: [...] }, { floor: '3F', y: 12, rects: [...] }]`（2026-12-26 起每层一块完整矩形楼板；旧“三簇包围盒垫板”已删除）；
 - `structure.fireWalls = [{ id:'FW-AB', axis:'x', z:92.655, segments:[[17.15,150.87]], thickness:0.15, height:22.4 }, { id:'FW-BC', axis:'x', z:63.855, segments:[[17.15,151.35]], ... }]`（数据取自 `dwg_asrs_racks.json.wallsLocalMm.horizontal` 的 y=29606.8 / 58406.8 双线墙）；
-- `layout.aux`：199 个详图配套（station 19 / chain 7 / palletLine 9 / shaper 2 / transfer 10 / roller 3 / camera 18 / palletStack 54 / fixture 10 / guard 10 / charger 22 / placeholder 31 / forklift 4），全部按详图块 bbox 中心与尺寸落位（场景坐标与 DWG 误差 < 1 cm，`scripts/audit-cad-consistency.mjs` 校验）；
+- `layout.aux`：206 个详图配套（station 19 / chain 7 / palletLine 9 / shaper 2 / transfer 10 / roller 3 / camera 18 / palletStack 54 / fixture 6 / guard 10 / charger 33 / placeholder 31 / forklift 4；其中 4 个 1F 匿名块旧提升机占位已由 HT1/HT2 模型代替），其中 177 个按详图块 bbox 中心与尺寸落位（场景坐标与 DWG 误差 < 1 cm），33 个充电桩取自 `data-source/agv_spots.json.chargers`（DWG 充电桩符号中心，1F 16 / 2F 11 / 3F 6）；`scripts/audit-cad-consistency.mjs` 校验；
 - `layout.wrappers`：3 台离线缠膜机（含 DWG 外廓 6.9×4.2 m，`buildAux.ts` 建转盘+膜架+上下料辊道）；
-- `layout.agvs`：77 台（1F 西翼 56 台 E10D 静态符号 → E10TC 车型；3F 充电位 6 台 + 潜伏式 15 台 → C10），编号沿用旧台账车队编号；
+- `layout.agvs`：**93 台**（2026-12-27 AGV 重解析）：`data-source/agv_spots.json` 的 102 个 DWG 唯一车位（内层 `TUSK-E10D-静态` 108 符号 + `TUSK-潜伏式` 51 符号按 0.6 m 合并重叠符号）中，按 Excel 台账落位 93 台：1F 48 台 E10TC、2F 21 台 E10TC + 11 台 E10TH、3F 9 台 C10 + 4 台 E10TH；1 车位 1 台不堆叠；另有 53 个台账编号因图纸车位不足未摆放、9 个 2F 车位空置（详见 `docs/AGV_PLACEMENT_GUIDE.md`）；
 - `structure.floors[*]`（footprint/columns/walls）等整厂建筑数据仍保留在 JSON 里作为溯源，但**不再参与建模**。
 
 ### 0.2 已知取舍
 
 - **2F/3F 占位块是空矩形**：DWG 2F/3F 端头 31 个 4.5~5.5 × 5.3 m 占位块在图纸里只有一条闭合多段线、无内部设备几何，场景做**低模框架占位**（底座 + 四立柱 + 顶框 + 腰梁 + 标牌），不伪造设备细节；类型需现场确认。
-- **2F/3F 设备偏东 / 北**：设备详图配准沿用 1F 的 `registration(dx=144668.9, dy=-11383.8)`，3F 输送线 x 140.7..148.7、z 13.1..115.9 位于 3F 建筑轮廓（x≤135.7）之外；地面按 1F 详图外轮廓，另在设备下方铺承托平台（`workDecks`），不移动设备。3F 入库线北段（z 13.1..34.25）与 2F/3F 缠膜机（z≈12.5）落在详图外轮廓以北，承托平台呈独立小平台/长条，这是“不铺整层楼板”的必然结果。
-- **西翼 56 台 AGV 编号**：DWG 图面只有静态 AGV 符号、无编号，场景沿用旧台账 1F 车队编号（404/414/429/440/918/962/988 等）仅用于设备联动与编号牌；`devices.yaml` 只登记其中 16 台（1F 7 + 3F 9），其余 61 台未登记为逻辑设备（双击仍可聚焦）。
-- **设备清单与台账**：`devices.yaml` 已按场景对齐为 **34 台**（12 堆垛机 + 3 逻辑输送线 CP11/CP32/CP41 + 3 离线缠膜机 + 16 AGV），不再保留场景中不存在的 8 机械臂 / 2 提升机 / 2F AGV / CP33–35 / CP42 / F3-WRAP2（原 42 个孤儿 sceneNode 清零，`audit-cad-consistency.mjs` 校验）；`plcs.yaml` 同步清理为 8 台 PLC / 18 台点位设备；`site.yaml` 演练场景 5 条（crane-fork / agv-estop / conveyor-jam / wrapper-film / comm-loss）。`server/telemetry.ts` 的整厂台账总量（146 AGV / 740 段 / 8 码垛设备）保持不变，左侧「设备编队」卡片按 `site-layout.stats` 的场景实际数量展示（12 堆垛机 / 77 AGV / 114 段，码垛设备 0 时不显示）。
+- **2F/3F 设备偏东 / 北**：设备详图配准沿用 1F 的 `registration(dx=144668.9, dy=-11383.8)`，3F 输送线 x 140.7..148.7、z 13.1..115.9 位于 3F 建筑轮廓（x≤135.7）之外；地面按 1F 详图外轮廓，2026-12-26 起改为三层完整矩形楼板（`workDecks` 每层仅一块矩形），不再出现独立小平台。
+- **AGV 编号与车型**：DWG 图面只有静态 AGV 符号、无编号，车型也不区分 E10TC/E10TH（同为 `TUSK-E10D-静态`）；场景按《设备ID设备类型所属楼层对应表.xlsx》落车型与编号（E10D → E10TC/E10TH，`TUSK-潜伏式` → C10），`devices.yaml` 只登记 16 台（1F 7 + 3F 9），其余 77 台未登记为逻辑设备（双击仍可聚焦）。2F 车型分区（2F-W 成品拣选 E10TC；2F-ROW/2F-S 辅助车间 E10TH）为按「有无充电桩 + 位置」的推断，待现场确认。
+- **设备清单与台账**：`devices.yaml` 已按场景对齐为 **34 台**（12 堆垛机 + 3 逻辑输送线 CP11/CP32/CP41 + 3 离线缠膜机 + 16 AGV），不再保留场景中不存在的 8 机械臂 / 2 提升机 / 2F AGV / CP33–35 / CP42 / F3-WRAP2（原 42 个孤儿 sceneNode 清零，`audit-cad-consistency.mjs` 校验）；`plcs.yaml` 同步清理为 8 台 PLC / 18 台点位设备；`site.yaml` 演练场景 5 条（crane-fork / agv-estop / conveyor-jam / wrapper-film / comm-loss）。`server/telemetry.ts` 的整厂台账总量（146 AGV / 740 段 / 8 码垛设备）保持不变，左侧「设备编队」卡片按 `site-layout.stats` 的场景实际数量展示（12 堆垛机 / 93 AGV / 114 段，码垛设备 0 时不显示）。
 - **相机**：`config/site.yaml` 六个机位按新范围重标（overview 西南俯瞰 −118,92,208 → 58,7,84；asrs −30,46,78 → 80,9,78；picking 2F 东端；inbound 3F 东南 174,34,122 → 144,12,100；agv 1F 西翼 −16,18,130 → 6,0.5,80；top 66,268,78 俯视）。
 
 ## 1. 我们真的读了 DWG
@@ -86,7 +86,7 @@
 | 围栏/控制柜 | 1F：81 片围栏、12 台控制柜；2F/3F 数据里的 81+ 围栏是同一现场设施的复制，不重复采集 |
 | 缠膜机 | `F2-WRAP1`(2F)、`F3-WRAP1`、`F3-WRAP2`(3F) 各保留一台/层；Y 按楼层 6/12 |
 | 机械臂 | `PL31..PL38`，X 158.14 / 164.95 / 171.77 / 177.60 / 183.41 / 189.37 / 197.35 / 203.19，原 CAD 的 Z=60.93、Y=13.5；场景中**基座下移到 3F 楼面 Y=12**，并沿 Z 向南移至 **Z=65.2**（避让输送线），前向绕 Y +90° 面向 −Z（输送线在南侧 z≈59–63） |
-| AGV | 保留全部 146 台现场编号/锚点：1F 404–995（56，E10TC）、2F 411–975（21，E10TC）+ 505–983（12，E10TH）、3F 12101–12236（41，C10）+ 900–999（16，E10TH）；车型按 Excel 列名绑定，不按编号猜 |
+| AGV | 2026-12-27 起按 DWG 重解析：内层符号 159 个 → 102 个唯一车位（1F 48 / 2F 41 / 3F 13），按 Excel 台账（146 台）落位 93 台（1F 48 E10TC；2F 21 E10TC + 11 E10TH；3F 9 C10 + 4 E10TH），1 车位 1 台；53 个编号因车位不足未摆放、9 个 2F 车位空置；车型按 Excel 列名绑定（E10D → E10TC/E10TH，`TUSK-潜伏式` → C10），不按编号猜。旧版「146 台全部落位」的口径已废弃（详见 `docs/AGV_PLACEMENT_GUIDE.md`） |
 | 统计 | 12 巷道、48 排货架（4 排/巷道）、42,336 货位、12 堆垛机、146 AGV、8 机械臂、740 输送段（282+273+185）、2 提升机、3 缠膜机、81 围栏、12 控制柜 |
 
 ### 为什么 3F 只保留东侧后道车间？
@@ -137,3 +137,101 @@ npm run build
 ```
 
 脚本：`scripts/build-layout.mjs`（布局归一/统计/审计）、`blender/build_assets.py`（模型/贴图/预览/校验）；数据源 `data-source/`。完整 DWG 不随项目分发（115 MB，保留在原 `tutorial/AGV/`）。
+
+## 机械臂 / 提升机恢复与电控接入边界（2026-12-25）
+
+- 用户提供的 `tutorial/重庆恒安编号图纸.dwg` 与历史图字节级相同（SHA-256 `CBD45D5F…`）；LibreDWG 0.15 重新生成的 DXF 与旧缓存一致。原始 DWG 直读（MCP v12.1 / CLI v12.2）仍因 `ExpansionBudgetExceeded u64::MAX` 失败，不能宣称已完整直读该 DWG。
+- （已被 2026-12-26 晚第二轮取代，见文末：现为 DWG ABB-Q1 7 台）原 8 台机械臂 `PL31–PL38` 来自重构前完整场景 `2392a99` 的静态位置，经 48 排货架锚点整体平移 `dx=16.602, dz=68.236` 后落在 3F 东侧平台（`z≈129.166`）。这一段不再沿用 asrs-only 时期的固定 `ARM_Z=65.2`，3F 完整楼板覆盖到机械臂围栏范围。机械臂的**模型存在 ≠ 电控已接入**：没有机械臂点表时保持静态姿态，不播放模拟循环、不输出假运行数。
+- （已被 2026-12-26 晚第二轮取代，见文末：现为 DWG 井道中心 12.33,-0.55）原提升机 `D-LF02`（`x≈9.202,z≈-6.754`）已恢复，并补一条 1F 承托垫衔接主地坪；提升机 `D-LF01` 经平移后与新版 DWG 的 AGV `920` 车位（`x≈8.27,z≈66.995`）重叠，故未放入布局，记录在 `data-source/legacy_full_restore.json` 的 `liftsWithheld` 中等待现场定位，不编造。
+- 机械臂安全围栏与安全光栅由 `src/three/buildEquipment.ts` 按恢复后的机械臂坐标生成（后侧网片 + 前后立柱/光栅），受楼层 / 全楼过滤控制。原先 1F `fences` 的 81 段旧围栏在当前新版布局存在多处与 aux/AGV 的重叠，未恢复，避免错位。
+- 电控接入：`POST /api/ingest/telemetry` 支持 `arms: [{ id, phase, state, cycles }]` 与 `lifts: [{ id, carriageY, state, door? }]`，`x-edge-token` 鉴权；`lifts` 为新增可选通道。`config/equipment-integration.example.yaml` 仅提供空字段模板，不填厂家型号、真实 PLC/DB 地址或点位。`config/devices.yaml` 尚未加入无电控依据的机械臂/提升机登记。
+- 指标：`metrics.site.armWorking = null` 表示“没有接入机械臂遥测”；界面设备编队显示 `— / 8 台`，不显示 0 台或伪造的 6/8。设备面板同样显示“遥测待接入”。
+
+## 三层完整楼板（2026-12-26 用户要求：完整地面、以 DWG 为准、不捏造支柱）
+
+- `scripts/build-layout.mjs` 的 `ground` 与 `workDecks` 改为**每层一块完整矩形楼板**：
+  `slabBounds[f] = DWG 建筑平面轮廓(structure.floors[f].bbox) ∪ DWG 设备详图包络（含已恢复的机械臂/提升机占地）`。
+  - 1F：`[-40.3,-72.34,151.55,122.25]`；2F：`[-58.92,-72.34,151.62,120.66]`；3F：`[-40.3,-73.23,222.79,132.17]`。
+  - 删除旧的“设备簇包围盒垫板”、`subtractRect`、`RACK_HOLE`、`workDecks` 多矩形碎片。
+- 删除全部手写支撑：`supportColumns`、`supportBeams`、`footings`、`structure.supports` 现为空数组 `{columns:[],beams:[]}`；
+  `buildHall.ts` 不再生成 `arm-deck-support-*` 或 1F 柱脚垫板；旧 `work-deck-*` 网格改名 `floor-slab-*`。
+- 已知遗留（待下一步处理）：
+  - 货架高 21.4m 贯穿三层，2F/3F 整块楼板会与货架体积相交；DWG 3F 有 `板洞边线` 图层（7 个约 2.5×2.5m 洞口，配准后 z≈97.7..100.2），可用于后续真实开洞。
+  - `structure.floors[*].columns`（1F 604 / 2F 428 / 3F 312 根）仍是 DWG 真实柱位，但当前配准下 203 根大厅柱有 142 根落在货架排内，直接渲染会穿货架；因此暂未渲染，也不再用手写柱替代。
+  - 2F/3F 设备详图与建筑平面的配准仍有偏差：按现有 `registration(dx=144668.9, dy=-11383.8)`，2F/3F 多数设备中心在 DWG 建筑轮廓外（楼板已按设备包络外扩覆盖）。
+
+## 2026-12-26 晚：统一 ASRS 展示底面 + 恢复 DWG 真实柱位 + 删除纯视觉捏造件
+
+用户确认口径：楼板只覆盖 ASRS 作业区的统一展示底面（三层同尺寸、以货架为中心对称），不再当“DWG 建筑楼板”；
+8 台机械臂与 D-LF02 保留在场景中；恢复 DWG 真实柱位但不添加轴网线；删除纯视觉捏造件。
+
+- `scripts/build-layout.mjs`：`displayBase = 以货架 bbox 中心对称、覆盖三层全部设备（含机械臂/提升机）的统一矩形`
+  → `[-60.98,-9.25,222.79,165.76]`（283.77 × 175.01 m）；`ground.rects` 与 `workDecks`（2F/3F）全部改用同一矩形；
+  `ground.displayOnly=true`，`ground.source` 明确写“ASRS 作业区统一展示底面（非 DWG 建筑楼板）”。
+  新增 `structure.rackHole=[21.47,35.67,140.35,120.84]`（货架贯穿区）；`structure.dwgColumns` 为 DWG 建筑平面真实柱位筛选结果。
+- `src/three/buildHall.ts`：2F/3F 展示底面在 `rackHole` 处开洞（外轮廓仍同 1F 一致）；按 `dwgColumns` 恢复真实柱位
+  （1F 144 / 2F 92 / 3F 70，共 306 根；柱高平面图未给，按楼层标高作示意高度并到上一层板底）。
+- `src/three/buildRacks.ts`：删除 DWG 中不存在的 192 个 `rack-guards`、21,168 个 `rack-labels`、12 块 `aisle-sign-*` 及其支架。
+- `src/three/buildAux.ts`：`placeholder`（31 个）改为只画地面轮廓线（不再立柱/顶框/腰梁/标牌）；
+  `fixture`/`guard` 改为中性地面轮廓（不再假控制柜/假光栅）；`palletLine` 删除随机放置的纸箱。
+- `src/three/buildEquipment.ts`：AGV 初始不再随机偏移/随机角度；`battery=-1` 表示未知；`state='idle'` 初始不冒充运行中。
+- 审计/测试：`layout-apron.test.ts` 与 `audit-cad-consistency.mjs` 改为校验“三层同展示底面、货架区开洞、DWG 真实柱位、无手写柱”。
+
+## 2026-12-26 晚（第二轮，按用户新截图与指示）
+
+- **去掉柱子**：`buildHall.ts` 不再渲染 `dwg-columns-*`（DWG 建筑平面柱位与已配准设备不在同一坐标系，属未配准柱网；已从画面移除，`structure.dwgColumns` 仅留作溯源数据，不参与渲染）。
+- **机械臂改为 DWG 真值**：DWG 中真实机械臂块为 `ABB-Q1`（嵌在 `ABB 二期2G` → `YHQ0314-A1U`，3F，7 台，2 份拷贝重合）。以 copy0 的 ABB-Q1 包围盒中心经统一配准（dx=144668.9, dy=-11383.8）换算：
+  `PL31..PL37` → 场景 x = 182.83 / 191.83 / 200.43 / 207.93 / 215.43 / 232.88 / 240.58，z = 115.67，y = 12；数据源 `data-source/dwg_abb_arms.json`。
+  旧的 8 台 `PL31–PL38`（来自 `legacy_full_restore.json`，x 174.74–219.79, z 129.17）**已替换**；`stats.arms` / `LAYOUT_DEVICE_TOTALS.arm` 同步为 7。
+- **提升机改到 DWG 井道中心**：DWG 主平面 `1f/2F/3F` 的“提升机”文字与 1F 井道墙矩形（x 49527.7..55127.7, y 117630..123470 mm → 场景 x 9.53..15.13, z -3.47..2.37）给出井道中心 **(12.33, -0.55)**；D-LF02 从旧 (9.202, -6.754) 移至 (12.33, -0.55)，source 改为 `dwg_main_plan_lift_shaft_center`。
+- **AGV 演示遥测删除**：`server/telemetry.ts` 的 `generateAgvs` 不再生成演示电量/演示状态/小幅正弦摆动；无真实遥测时 `battery=-1`（未知）、`state='idle'`（仅告警时 alarm）、`speed=0`，坐标用真实车位锚点（或固定车位）。
+- 统一展示底面随设备包络重算为 `[-81.76,-3.05,243.58,159.56]`（仍以货架中心对称、三层同矩形；2F/3F 在货架区开洞）。
+- 说明：DWG 建筑平面柱位与设备详图（已配准）仍不同坐标系（registration 为手工视觉锚点，无独立校核），所以柱网不渲染。
+
+## 2026-12-27（已由下节勘误取代）：删除错误提升机占位，按 DWG `2F设备` 的连续提升机重建（该判断有误，仅保留历史）
+
+- **删除旧占位**：旧 `D-LF02` 把建筑主平面“提升机”井道中心当成现场设备位置（`x=12.33, z=-0.55, y=0, top=12.6`，`legacy_full_restore.json.lifts`），与已配准设备相距约 35 m，画面无衔接设备；旧 `D-LF01` 是历史平移推测，与 AGV 920 冲突。两者均已从布局与旧备份中删除（`lifts:[]`、`liftsWithheld:[]`），不再作为布局来源。别再把建筑主平面井道坐标当作提升机落位，也别把旧台账编号 `D-LF01/02` 绑定到新模型。
+- **真实设备块**：全量块图（LibreDWG 0.15 的 `geom-all.json`）中 `2F设备`（根 INSERT x=174750、y=270000）顶层直接引用 `连续提升机_2` 3 个主实例。只在 `2F设备` 有；`3F设备` 与三个 `A$C…` 设备详图内无同名块。`*X2747` 内 3 个同名副本是同位的轮廓镜像（偏移 <0.001 mm），不另计。`A$C…` 三个建筑平面详图的 HT1/HT2 属其他楼栋平面，也不映射到本库区，未采用。
+- **解析证据**：用 CAD MCP `query --instances --block 连续提升机_2` 读自包含的 `2F设备` 中间 DXF（根块仅平移至 2F 归一化 Y=0），3 个主实例句柄为 `1C699C` / `1C699D` / `1C699F`，原始（2F Y 去 270000 后）包围盒中心为 x=140482.363、y=27419.001 / 35076.341 / 41372.664 mm，X 范围 139699.363..141265.363、每台 Y 深 1200；统一配准 dx=144668.9、dy=-11383.8 后场景 **2F：x=245.151，z=103.965 / 96.307 / 90.011**，尺寸 1.566 × 1.200 m。以 `2F设备` 内 3 个 `TUSK-E10D-静态`（同样经统一配准得到场景 x 107.773/109.175/110.577、z≈12.894）作交叉校验，证明该块确实使用同一 `registration`。数据归档 `data-source/dwg_continuous_lifts.json`，由 `scripts/build-layout.mjs` 读取。
+- **模型口径**：`lifts` 现为 `CL-2F-01/02/03`（`floor:'2F', y:6, yaw:0`），由 `buildProps.ts` 建**纯静态低模**（按 DWG 1.566×1.200 外廓落位到 2F 平面；静止载货台、简单立框，无逐帧动画）。DWG 是 2D 平面块：`modelHeight=2.8` 仅为低模展示高度，**不是实测/额定高度**，也未沿用旧 12.6 m 三层贯通的假设；提升机在 `floorGroups['2F']`，仅 2F/全楼可见（不再全楼固定挂 1F 可见组）。
+- **不接数据**：新 ID 未登记进 `devices.yaml`、`plcs.yaml` 或 `site.yaml`，没有提升机演练场景。`server/telemetry.ts` 的 `lifts` 在默认/模拟仍恒为 `[]`（API 测试增加跨遥测 tick 与无台账断言）。静态模型可单击/双击查看“静态模型 · 未接入电控数据”，不显示运行状态或载货台数值，不照搬旧告警字典 ID。
+- **布局连带变化**：旧占位删除与新提升机纳入 `growEq` 后，统一 `displayBase` 由 `[-81.76,-3.05,243.58,159.56]` 变为 `[-84.32,10.38,246.13,146.13]`（以货架中心对称、三层同矩形）；其他 48 排/12 巷/12 堆垛机/93 AGV/114 输送/210 aux/7 机械臂数值未变，`stats.lifts=3`。
+- **验证**：`node scripts/audit-cad-consistency.mjs` → 43 pass / 0 diff（新增提升机唯一性/旧占位/新坐标/纯几何断言）；`npx tsx --test server/tests/layout-apron.test.ts` → 4/4；`npm run test:server` → 86/86；`npm run typecheck` → 通过；`npm run build` → 通过；浏览器验收 `node scripts/qa-tools/lift-static-check.mjs` → 13/13（新构建的 8787 生产包；开发预览若一直运行旧 Vite 进程，会缓存修改前的 layout，需重启或刷新该进程）。
+- **浏览器验收发现并修正**：点击静态提升机时，合并后的 Mesh 没有 `kind`，right panel 会把未登记模型回退成“输送机”；已让拾取从父链继承 `kind`，并为未登记静态提升机显示“静态模型 · 未接数据 / 未接入电控数据”，不显示运行状态、载货台高度、电量等。（上一轮截图 02-2F-three-lifts / 03-lift-panel-selected / 04-1F-no-lift 已因对象错误删除，新截图见本节下方及 `deliverables/lift-fix/`。）
+
+## 2026-12-27 勘误与替代：上一节 3 台 CL-2F 是误选，当前模型改为 HT1/HT2 两台三层贯通提升机
+
+> 上一节“2026-12-27：删除错误提升机占位，按 DWG `2F设备` 的真实连续提升机重建”的记录保留作历史，但其中把 `连续提升机_2` 认作目标提升机的对象判断错误，已由本节取代。
+
+- **用户截图纠偏**：截图中红框立式机械位于 `2#楼梯间`、`HT2` 右侧的 `提升机` 房间，带多色导向架和轮系。它对应的设备详图嵌套块是 `A$C0618425C`，不是 `2F设备` 包里的 `连续提升机_2`。上一版混淆了两类同名/相近的输送设备，3 台 `CL-2F-01..03` 全是误加，已删除其来源 `data-source/dwg_continuous_lifts.json`、布局记录及模型；模型不再位于 2F 东端（x≈245.15）。
+- **两台位置（HT1 / HT2）**：同一套建筑详图 `A$C58A23EE0`（2F）/ `A$C373F2444`（1F）/ `A$C3E0405D9`（3F）中，同一建筑平面在两端分别标有 `HT1`（1# 楼梯间侧）和 `HT2`（2# 楼梯间侧），均紧邻 `提升机` 文字及相应方形/矩形井道轮廓。由 2F/3F 设备详图 `A$C5D1E604B` / `A$C33A00683` 的 `A$C0618425C` 主实例经 CAD MCP 提取并沿用场景统一配准（dx=144668.9、dy=-11383.8），得到当前场景坐标：
+  - `HT1`：x = **5.28 m**，z = **116.712 m**（1F 大 z 端，位于 1#楼梯间侧）
+  - `HT2`：x = **5.28 m**，z = **39.641 m**（1F 小 z 端，位于 2#楼梯间侧）
+  - 平面外廓均 **2.300 × 2.300 m**（`A$C0618425C` 展开实例 bbox 2300×2300 mm）。
+- **「贯穿三层」的图纸依据与模型做法**：2F/3F 的两处同竖向实例在楼层归零后平面坐标完全一致；1F 设备详图 `A$C13AE4415` 的同一井道位置用 `A$C4a1e9515`、`A$C09786945` 两个简化匿名块占位（此前被错归 `fixture`）。本次将 `1F` 这 4 条占位从 `layout.aux` 移除，改由 `layout.lifts` 的 HT1、HT2 表示：每台为一个贯穿 1F–3F 的静态模型（1F 地面起，三维贯到 2F y=6、3F y=12，模型展示 `modelHeight=13.1`，不是 DWG 实测额定高度），三层中任一楼层视图都显示（挂在 props 根组，不是只挂 `floorGroups['1F']`）。
+- **数据与接入**：`layout.lifts` 现为 `HT1`、`HT2`，`source='dwg_ht2_device_lift'`、`dwgBlock='A$C0618425C'`，只保留几何/溯源；`data-source/dwg_lifts.json` 是来源记录。仍**未登记** `devices.yaml`、`plcs.yaml`、`site.yaml`，没有提升机演练场景，模拟器 `telemetry.lifts` 仍恒为 `[]`；点击显示“静态模型 · 未接数据”“静态模型 · 未接入电控数据”，不伪造状态、载货台高度、动画、指示灯；右键面板楼层显示 `1F–3F`。模型为静态低轮廓（框架、立向导轨、静止载货台、每层示意门框），并非厂家机构的逐零件复刻。
+- **排除项**：2F/3F 设备详图除 HT1/HT2 外还有同名 `A$C0618425C` 实例在远端，未纳入；2F 建筑详图正上方另见「排烟机房」等，不能把同名块都当提升机。`*X2747` 中的 `连续提升机_2` 是重影，也不再采用。
+- **统计变化**：`stats.lifts=2`；`aux` 210→206（fixture 10→6，1F 154→150；其他 205 项不变）。统一 `displayBase` 为 `[-81.76, 10.38, 243.58, 146.13]`（上一轮向东外扩到 246.13 的边消失，其余货架/AGV/输送/机械臂不变）；`dwgColumns` 等底面派生筛选由重建脚本按新底面重算。
+- **验收**：`node scripts/audit-cad-consistency.mjs` → 44 pass / 0 diff；`npx tsx --test server/tests/layout-apron.test.ts` → 4/4；`npm run test:server` → 86/86；`npm run typecheck` → 通过；`npm run build` → 通过；`node scripts/qa-tools/lift-static-check.mjs` → 19/19（场景仅 HT1/HT2、中心坐标、跨度 0–13.1 m、楼层过滤三层都可见、2F/3F 展示楼板在两井道处开孔、HT2 面板显示提升机/1F–3F/静态模型·未接数据、`telemetry.lifts=[]`、无设备台账登记、无浏览器错误）。截图：`deliverables/lift-fix/01-two-lifts-overview.png`、`02-HT2-three-floor-shaft.png`、`03-HT1-three-floor-shaft.png`、`04-HT2-panel-selected.png`；结果 `deliverables/lift-fix/ui-check-results.json`。
+- **注意**：2F/3F 展示楼板在 HT1/HT2 处按 2.3×2.3 m 设备外廓留出贯通孔；这是为了三维看清贯通井道的展示处理，不是实测结构开洞。
+
+## 2026-12-27：删除堆垛机演示运动（与 AGV/机械臂口径统一）
+
+- **背景**：堆垛机现场数据尚未接入（`config/pipeline.yaml` 仍为 `source.mode: simulator`，`stackerStates=0`），但 3D 场景里的 12 台堆垛机仍在动：`server/telemetry.ts` 的 `generateCranes()` 按时间用正弦函数伪造 x/lift/fork/moving/state。
+- **改动**：
+  - 删除 `generateCranes()`；模拟器 `generateSimulated()` 的 `cranes` 恒为 `[]`（与 `arms`/`lifts` 相同，不再伪造位置、运动、载重或状态）。
+  - `metrics.site.craneRunning` 改为 `number | null`：未收到任何 `cranes` 遥测时为 `null`（界面显示 `—`），不再 `clamp(..., 8, 11)` 伪造 8~11 台运行；收到真实遥测后才统计 `state='running'` 的台数。
+  - 设备面板：堆垛机无 `crane` 遥测时显示“尚未接入现场数据，保持静态”，顶部状态为“遥测待接入”（有活跃告警时仍显示告警状态）。
+  - 3D 前端 `equipment.update()` 未改：它本来就只在收到 `telemetry.cranes` 时更新目标位置；无遥测时 12 台模型保持静态初始位姿，接入 S7 整块网关后按真实 `xPos/yPos` 移动。
+- **验证**：`npm run typecheck`、`npm run test:server`、`scripts/smoke.ts` 与浏览器实测 `/api/state`（`mode=simulator` 时 `telemetry.cranes=[]`、`craneRunning=null`；http 模式正常接收真实 cranes）。
+
+## 2026-12-27：堆垛机 PLC 数据完整透传 + 取放货托盘动画
+
+- **数据链路**：`shared/s7-map.ts` 的 `stackerToCraneTelemetry()` 在 `cranes[]` 中新增透传 DB1000 任务字段：`loadFront/loadBack`、`step`、`actionFront/actionBack`、`taskStart/taskFinish`、`containerCodeFront/Back`、`startPos*/targetPos*`；`shared/protocol.ts` 与 `server/telemetry.ts` 校验同步支持（原始 `stackerStates[]` 仍全量保留）。
+- **环境变量**：`server/config.ts` 支持 `PIPELINE_SOURCE_MODE` 覆盖 `source.mode`（仍须重启）；`gateway/block-index.ts` 解析 `/api/ingest/state` 返回的 `applied/mode`，后端仍为 simulator 时明确报错提示 `applied=false`。
+- **3D 取放货**：`buildEquipment.ts` 每台堆垛机增加载荷托盘，依据 PLC `load`（`platformHasGoodsFront||Back`）边沿：
+  - `false→true`（取货完成）：按停靠的 `x/lift` + 货叉方向反推内排货位（`shared/rack-slots.ts`），发出 `pick` 事件隐藏源货位托盘；载荷托盘随货叉伸出/收回与载货台升降/行走移动；
+  - `true→false`（放货完成）：按停靠位置反推目标货位，发出 `place` 事件在目标货位显示/动态放置托盘，载荷托盘消失。
+  - `buildLoads.ts` 增加货位动态显隐（零缩放隐藏静态实例）+ 512 容量动态放置层；`WarehouseScene.ts` 维护本地货位覆盖并在 WCS 库存快照重建 `racks/loads` 时保留直至服务端数据追上。
+- **验证**：`npm run typecheck`、`npm run test:server`（87/87，新增 `crane-rack-slots.test.ts` 与透传断言）、`npm run build`；临时启动 `PIPELINE_SOURCE_MODE=http` 服务并用无头 Edge 注入 PLC 状态序列：UL01 行走到 R-R01-2 bay5/level3 → 货叉 +Z 伸出 → `platformHasGoodsFront=true` 取货（源货位隐藏、托盘上叉）→ 收叉 → 载货台移动到 R-R01-3 bay10/level1 → 货叉 -Z 伸出 → `platformHasGoodsFront=false` 放货（目标空货位动态出现托盘）→ 收叉，全程控制台 0 报错。
+

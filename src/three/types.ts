@@ -134,13 +134,30 @@ export interface AuxItem {
   layer?: string;
 }
 
+/**
+ * 纯静态提升机展示件：DWG 的 HT1 / HT2 两台三层贯通提升机。
+ * 平面依据为 2F/3F 设备详图的 A$C0618425C 实例；1F 为对应井道的简化匿名块。
+ * 不是设备台账、不是电控测点，无 telemetryStatus/state。
+ */
 export interface Lift {
-  id: string;
+  id: 'HT1' | 'HT2';
+  floor: FloorId;
   x: number;
   z: number;
   y: number;
   top: number;
   yaw: number;
+  /** DWG 平面外廓（m）：沿 X / 沿 Z */
+  width: number;
+  depth: number;
+  /** 低模展示贯通高度（m）；按三层展示面拟合，不是 DWG 实测额定值 */
+  modelHeight: number;
+  /** 模型占地中心口径：x/z 为 DWG 块世界包围盒中心 */
+  source: 'dwg_ht2_device_lift';
+  dwgBlock: 'A$C0618425C';
+  dwgSide: 'HT1' | 'HT2';
+  dwgHandles: string[];
+  floorInstances: Record<FloorId, string>;
 }
 
 export interface Fence {

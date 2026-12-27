@@ -302,6 +302,12 @@ export interface EdgeEngineOptions {
   logger?: EdgeLogger;
   /** 启动时间（默认 Date.now；测试可注入）。 */
   startAtMs?: number;
+  /**
+   * 未命中告警字典时的兜底编码生成器（返回 undefined 则用 ALM-<raw>）。
+   * 整块采集的输送机原始 abnormalCode 是数字，若直接 ALM-<raw> 会与堆垛机数字码
+   * 在服务端全局 codeIndex 里撞车，因此输送机返回 `CONV-<raw>` 前缀。
+   */
+  fallbackCode?: (deviceId: string, raw: string) => string | undefined;
 }
 
 export const LINK_LOSS_CODE = 'LINK-001';
@@ -315,6 +321,7 @@ export class EdgeEngine {
   private readonly debouncePolls: number;
   private readonly heartbeatTimeoutMs: number;
   private readonly logger: EdgeLogger;
+  private readonly fallbackCode?: (deviceId: string, raw: string) => string | undefined;
   private seq: number;
 
   constructor(options: EdgeEngineOptions) {
@@ -322,6 +329,7 @@ export class EdgeEngine {
     this.debouncePolls = Math.max(1, Math.floor(options.debouncePolls ?? 2));
     this.heartbeatTimeoutMs = Math.max(100, Math.floor(options.heartbeatTimeoutMs ?? 3000));
     this.logger = options.logger ?? {};
+    this.fallbackCode = options.fallbackCode;
     this.seq = 0;
     const startAt = options.startAtMs ?? Date.now();
 
@@ -480,6 +488,8 @@ export class EdgeEngine {
     if (raw === '') return 'ALM-UNKNOWN';
     const mapped = this.codeMaps.get(deviceId)?.get(raw);
     if (mapped) return mapped;
+    const fallback = this.fallbackCode?.(deviceId, raw);
+    if (fallback) return fallback.slice(0, 64);
     return `ALM-${raw}`.slice(0, 64);
   }
 

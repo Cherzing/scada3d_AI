@@ -26,7 +26,7 @@ function mulberry32(a: number) {
 
 /**
  * 把 props 里的静态 mesh 按材质合批（每层每种材质一个 draw call）。
- * 跳过 lift/wrapper 等可拾取组与 InstancedMesh；合批失败的分桶保留原对象。
+ * 跳过有 deviceId 的静态拾取组（如提升机/缠膜机）与 InstancedMesh；合批失败的分桶保留原对象。
  */
 function mergeStaticProps(floorGroups: Record<FloorId, THREE.Group>) {
   for (const fg of Object.values(floorGroups)) {
@@ -56,10 +56,7 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
     group.add(floorGroups[f]);
   }
   const pickables: THREE.Object3D[] = [];
-  // 立体库模式：不建围栏/控制柜/缠膜机/提升机/空托盘堆/锥桶/灭火器/地面标字等场景道具。
-  if ((layout.structure as unknown as { mode?: string }).mode === 'asrs-only') {
-    return { group, floorGroups, pickables, update() {} };
-  }
+  const lightweight = (layout.structure as unknown as { mode?: string }).mode === 'asrs-only';
   const railPosts: BoxSpec[] = [];
   const railBars: BoxSpec[] = [];
   const fencePanels: THREE.Mesh[] = [];
@@ -127,58 +124,74 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
     addBox(sub, mats.emissiveAmber, [0.055, 0.12, 0.055], [0.33, 2.17, 0.08], { cast: false, receive: false });
   }
 
-  /* ---------------- 提升机（2 台） ---------------- */
+  /* ---------------- 提升机：HT1 / HT2（DWG A$C0618425C，两台贯穿 1F–3F，纯静态） ----------------
+   * DWG 两层设备详图给出平面外廓 2.300 × 2.300 m，并给出 1F/2F/3F 同一竖井的重复实例。
+   * 这里建一个连续的低模框架（贯穿三个展示层），不再用 2F 东端「连续提升机_2」的尺寸。
+   * 门架、导轨、静止载货台只是静态说明轮廓；不表示已确认的驱动/层门细节，也不绑定遥测。 */
   for (const l of layout.lifts) {
     const sub = new THREE.Group();
+    const halfW = l.width / 2;
+    const halfD = l.depth / 2;
+    const H = l.modelHeight;
     sub.name = `lift-${l.id}`;
-    sub.position.set(l.x, 0, l.z);
+    sub.position.set(l.x, l.y, l.z);
+    sub.rotation.y = l.yaw;
     sub.userData.deviceId = l.id;
-    group.add(sub);
-    // 四角立柱
-    for (const dx of [-1.12, 1.12]) for (const dz of [-1.0, 1.0]) {
-      addBox(sub, mats.steelDark, [0.13, 12.9, 0.13], [dx, 6.45, dz]);
+    sub.userData.kind = 'lift';
+    sub.userData.staticModel = true;
+    sub.userData.servedFloors = ['1F', '2F', '3F'];
+    group.add(sub); // 贯穿三层：挂在 props 根组，不能只挂 floorGroups['1F']；楼层过滤时由 WarehouseScene 显式控制
+    const floorBands = [{ id: '1F', elev: 0 }, { id: '2F', elev: 6 }, { id: '3F', elev: 12 }];
+    // 只给1F建底座/地沟警示边框，2F/3F 是贯通井道不重复做底
+    addBox(sub, mats.steelDark, [l.width, 0.08, l.depth], [0, 0.04, 0], { name: 'lift-base' });
+    addBox(sub, mats.hazard, [l.width - 0.12, 0.012, l.depth - 0.12], [0, 0.086, 0], { cast: false, receive: false, name: 'lift-base-hazard' });
+    // 连续四角立柱；每个楼层标高做一圈导向横梁和门架（保留三层贯通的视觉分段）。
+    for (const dx of [-halfW + 0.07, halfW - 0.07]) for (const dz of [-halfD + 0.07, halfD - 0.07]) {
+      addBox(sub, mats.steelDark, [0.11, H - 0.12, 0.11], [dx, 0.08 + (H - 0.12) / 2, dz], { name: 'lift-post' });
     }
-    // 横撑
-    for (const y of [0.2, 4.2, 8.2, 12.5]) {
-      addBox(sub, mats.structureMid, [2.35, 0.12, 0.1], [0, y, -1.02]);
-      addBox(sub, mats.structureMid, [2.35, 0.12, 0.1], [0, y, 1.02]);
-      addBox(sub, mats.structureMid, [0.1, 0.12, 2.1], [-1.12, y, 0]);
-      addBox(sub, mats.structureMid, [0.1, 0.12, 2.1], [1.12, y, 0]);
+    for (const fl of floorBands) {
+      const yy = fl.elev + 2.86;
+      // 顶部/层间横梁
+      for (const dz of [-halfD + 0.07, halfD - 0.07]) addBox(sub, mats.structureMid, [l.width - 0.14, 0.085, 0.1], [0, yy, dz], { name: 'lift-chord' });
+      for (const dx of [-halfW + 0.07, halfW - 0.07]) addBox(sub, mats.structureMid, [0.1, 0.085, l.depth - 0.14], [dx, yy, 0], { name: 'lift-chord' });
+      for (const dz of [-1, 1]) addBox(sub, mats.steelLight, [l.width - 0.3, 0.05, 0.065], [0, fl.elev + 0.25, dz * (halfD - 0.3)], { name: 'lift-level-sill' });
+      // 每层一个简化的黄色门框（非真实门数/层门的实测复刻，仅展示停靠楼层）
+      addBox(sub, mats.safetyYellow, [1.28, 0.09, 0.065], [0, fl.elev + 2.31, halfD + 0.014], { name: 'lift-landing-frame' });
+      for (const dx of [-0.685, 0.685]) addBox(sub, mats.safetyYellow, [0.09, 2.3, 0.065], [dx, fl.elev + 1.19, halfD + 0.014], { name: 'lift-landing-frame' });
     }
-    // 顶部驱动
-    addBox(sub, mats.steelLight, [1.2, 0.55, 1.0], [0, 13.25, -0.2]);
-    addBox(sub, mats.emissiveAmber, [0.1, 0.1, 0.1], [0.8, 13.6, 0.45], { cast: false, receive: false });
-    // 前侧网片
-    for (const z of [-1.04, 1.04]) {
-      const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.16, 11.5), mats.fence);
-      panel.position.set(0, 6.3, z);
-      if (z < 0) panel.rotation.y = Math.PI;
-      sub.add(panel);
+    // 竖向主导向轨（左右两侧、两深向）
+    for (const dx of [-halfW + 0.31, halfW - 0.31]) for (const dz of [-0.52, 0.52]) {
+      addBox(sub, mats.steelLight, [0.055, H - 0.45, 0.055], [dx, 0.115 + (H - 0.45) / 2, dz], { cast: false, name: 'lift-guide-rail' });
     }
-    // 载货台 + 托盘
+    // 顶部驱动与承重梁：只是静止视形，不亮灯。
+    addBox(sub, mats.structureMid, [l.width - 0.14, 0.16, 0.24], [0, H - 0.2, -0.28], { name: 'lift-top-carrier' });
+    addBox(sub, mats.steelLight, [0.62, 0.38, 0.52], [0, H - 0.52, -0.34], { name: 'lift-drive' });
+    // 背面安全网（1F 至 3F 连续），还有层间操作侧中立柱。
+    const meshH = H - 0.7;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(l.width - 0.28, meshH), mats.fence);
+    mesh.position.set(0, 0.08 + meshH / 2, -halfD + 0.06);
+    mesh.name = 'lift-rear-guard';
+    mesh.castShadow = false;
+    sub.add(mesh);
+    // 静止载货台：固定在 1F 低位，不绑定任何遥测或逐帧位移。
     const carriage = new THREE.Group();
     carriage.name = 'lift-carriage';
-    carriage.position.y = 2.6;
+    carriage.position.y = 0.44;
     sub.add(carriage);
-    addBox(carriage, mats.safetyYellow, [2.1, 0.16, 1.9], [0, 0, 0]);
-    addBox(carriage, mats.steelDark, [2.2, 0.1, 0.16], [0, 0.14, -0.92]);
-    addBox(carriage, mats.steelDark, [2.2, 0.1, 0.16], [0, 0.14, 0.92]);
-    addBox(carriage, mats.steel, [0.13, 0.9, 0.13], [-0.72, 0.55, 0.68], { cast: false });
-    addBox(carriage, mats.steel, [0.13, 0.9, 0.13], [0.72, 0.55, 0.68], { cast: false });
-    // 站台层门框
-    for (const y of [0.0, 6.0, 12.0]) {
-      addBox(sub, mats.safetyYellow, [2.48, 0.12, 0.14], [0, y + 2.55, 1.13]);
-      addBox(sub, mats.safetyYellow, [0.12, 2.55, 0.14], [-1.17, y + 1.28, 1.13]);
-      addBox(sub, mats.safetyYellow, [0.12, 2.55, 0.14], [1.17, y + 1.28, 1.13]);
-    }
-    // 地面警示垫
-    const haz = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.4), mats.hazard);
-    haz.rotation.x = -Math.PI / 2;
-    haz.position.set(l.x, 0.024, l.z);
-    group.add(haz);
-    // 提升机静态框架按材质合并（~35 个盒体 → 个位数 draw call；子组保留 deviceId 供拾取）
+    addBox(carriage, mats.safetyYellow, [l.width - 0.58, 0.12, l.depth - 0.68], [0, 0, 0], { name: 'lift-carriage-deck' });
+    for (const dz of [-1, 1]) addBox(carriage, mats.steelDark, [l.width - 0.56, 0.15, 0.09], [0, 0.05, dz * (halfD - 0.38)], { name: 'lift-carriage-lip' });
+    for (const dx of [-1, 1]) addBox(carriage, mats.steelDark, [0.08, 0.15, l.depth - 0.84], [dx * (halfW - 0.32), 0.05, 0], { name: 'lift-carriage-lip' });
+    for (const dx of [-0.62, 0.62]) for (const dz of [-0.42, 0.42]) addBox(carriage, mats.steel, [0.085, 0.38, 0.085], [dx, 0.24, dz], { name: 'lift-carriage-guide-roller' });
+    // 静态框架按材质合批；子组保留 deviceId 供单击/双击查看静态模型。
     mergeStaticMeshes(sub);
     pickables.push(sub);
+  }
+
+  // asrs-only 只启用静态提升机；缠膜机由 buildAux 建、地面标注也由 buildAux 建，
+  // 其他道具（空托盘垛/锥桶/灭火器/拣选工位）仍保持不建，不引入无关的演示装饰。
+  if (lightweight) {
+    mergeStaticProps(floorGroups);
+    return { group, floorGroups, pickables, update() {} };
   }
 
   /* ---------------- 缠膜机（3 台） ---------------- */
@@ -280,7 +293,7 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
   for (const a of layout.arms) occupiedByFloor['3F'].push({ x: a.x, z: a.z, r: 4.2 });
   for (const f of layout.fences) occupiedByFloor[f.floor].push({ x: f.x, z: f.z, r: 0.9 });
   for (const w of layout.wrappers) occupiedByFloor[w.floor].push({ x: w.x, z: w.z, r: 4.1 });
-  for (const l of layout.lifts) occupiedByFloor['1F'].push({ x: l.x, z: l.z, r: 3.0 });
+  for (const l of layout.lifts) for (const f of ['1F', '2F', '3F'] as FloorId[]) occupiedByFloor[f].push({ x: l.x, z: l.z, r: Math.max(l.width, l.depth) / 2 + 0.2 });
 
   const isClear = (floor: FloorId, x: number, z: number, r: number) => {
     for (const o of occupiedByFloor[floor]) {

@@ -691,6 +691,11 @@ function envNumber(value: string | undefined): number | undefined {
 /** 只覆盖“部署/测试隔离”相关的安全字段；端口与主机在 index.ts 中读取 PORT/HOST。 */
 function applyEnvOverrides(pipeline: PipelineConfig, env: EnvMap): PipelineConfig {
   const next: PipelineConfig = JSON.parse(JSON.stringify(pipeline)) as PipelineConfig;
+  const sourceMode = env.PIPELINE_SOURCE_MODE?.trim();
+  if (sourceMode) {
+    const parsed = sourceModeSchema.safeParse(sourceMode);
+    if (parsed.success) next.source.mode = parsed.data;
+  }
   if (env.EDGE_TOKEN && env.EDGE_TOKEN.trim() !== '') next.source.edgeToken = env.EDGE_TOKEN.trim();
   if (env.PIPELINE_STORAGE_DIR && env.PIPELINE_STORAGE_DIR.trim() !== '') {
     next.storage.dir = env.PIPELINE_STORAGE_DIR.trim();

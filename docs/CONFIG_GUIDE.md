@@ -287,9 +287,20 @@ scenarios:
 - `FloorId`: `1F | 2F | 3F`
 - `AlarmRecord` 关键字段：`id, eventId, deviceId, deviceName, deviceType, floor, zone, code, label, severity, status(active|acknowledged|cleared|suppressed), raisedAt, updatedAt, clearedAt, ackedAt, source, advice, location, repeatCount, seq`
 - `TelemetrySnapshot`: `cranes[{id,x,lift,fork,load,...}]`, `agvs[{id,x,z,yaw,load,state,battery,speed}]`, `arms[{id,phase,state,cycles}]`, `conveyors[{floor,running,speed,phase}]`, `conveyorPhase`（**全量快照**，4Hz；前端不依赖其做告警判定）
-- `metrics.site`：`positionsTotal(42336), palletsStored, occupancyPct, inboundToday, outboundToday, throughputPerHour, craneRunning/Total, agvActive/Total, armWorking/Total, conveyorRunning/Total, alarmFreeMinutes`（演示模式下除总量外为模拟值）
+- `metrics.site`：`positionsTotal(42336), palletsStored, occupancyPct, inboundToday, outboundToday, throughputPerHour, craneRunning/Total, agvActive/Total, armWorking/Total, conveyorRunning/Total, alarmFreeMinutes`（演示模式下除总量外为模拟值；`craneRunning`/`armWorking` 未接入遥测时为 `null`，界面显示 `—`）
 - WS：`hello → snapshot`（首连）/ `hello → 重放`（lastSeq 有效）/ `alarm`（增量）/ `telemetry`（4Hz 全量）/ `metrics`（1Hz）/ `pong`；详见 `docs/API.md` §6。
 
 ---
 
 **安全清单（上线前逐项确认）**：`edgeToken` 已换强随机；`ADMIN_TOKEN` 已设；`site.demo=false`；`autoSimulate=false`；`allowAck` 按管理制度；`plcs.yaml` 无演示 IP；反代 TLS + IP 白名单；`data/runtime` 备份/保留期；`source.mode=http` 等重启生效项已核对。
+
+### 机械臂 / 提升机遥测（未提供电控数据时默认空）
+
+`POST /api/ingest/telemetry`（需要 `x-edge-token`）现在可接收可选 `lifts` 数组。当前模拟器不生成 `cranes`、`arms`、`lifts` 假数据；`metrics.site.craneRunning` 与 `metrics.site.armWorking` 在未接入对应遥测时为 `null`（界面显示 `—`），接入后才为运行数。`config/equipment-integration.example.yaml` 提供空的字段映射模板，不绑定真实 PLC/IP/型号。
+
+```json
+{
+  "arms": [{ "id": "PL31", "phase": 0.25, "state": "running", "cycles": 120 }],
+  "lifts": [{ "id": "D-LF02", "carriageY": 6.2, "state": "idle", "door": "closed" }]
+}
+```

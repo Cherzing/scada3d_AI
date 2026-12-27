@@ -47,8 +47,9 @@ function mulberry32(a: number) {
 /**
  * 立体库详图配套设备（2026-12-25 起）：
  *  - 1F 西翼库前/库后区：19 个出库/空托盘接驳口、7 条 13.2m 链式线、9 条 14.2m 双排托盘线、
- *    离线整形 2、顶升移栽 6、过渡滚筒 3、Farseer 相机 18、空托盘垛 54、护栏/光栅 10、立柱/操作台 10、充电桩 16；
- *  - 2F/3F 端头：31 个低模占位框架（DWG 内为单矩形）、3F 充电桩 6、牙叉落地机 4、移栽 4；
+ *    离线整形 2、顶升移栽 6、过渡滚筒 3、Farseer 相机 18、空托盘垛 54、护栏/光栅 10、立柱/操作台 10；
+ *  - 2F/3F 端头：31 个低模占位框架（DWG 内为单矩形）、牙叉落地机 4、移栽 4；
+ *  - 充电桩 33 个（1F 16 / 2F 11 / 3F 6，来自 data-source/agv_spots.json.chargers，DWG 符号中心直落）；
  *  - 离线缠膜机 3 台（layout.wrappers，F1-WRAP1 / F2-WRAP1 / F3-WRAP1，转盘缓慢旋转）；
  *  - 1F 地面标注（成品出库口 / 空托盘入库口 / 空托盘跺）。
  * 全部走实例化盒合批，挂 floorGroups 以支持楼层过滤。
@@ -188,16 +189,12 @@ function buildItem(B: BoxBucket, mats: SceneMaterials, it: AuxItem, y0: number) 
         for (const sz of [-1, 1]) B.add(mats.steelDark, [px, y0 + 0.31, z + sz * (hd - 0.2)], [0.09, 0.62, 0.09]);
       }
       const rows = d >= 4 ? [-1.45, 1.45] : [0];
-      const rnd = mulberry32(Math.floor(x * 31 + z * 17));
       for (const rz of rows) {
         for (let i = 0; i < bays; i++) {
           const px = x - hw + 0.65 + i * ((w - 1.3) / Math.max(1, bays - 1));
           const pz = z + rz;
           B.add(mats.wood, [px, y0 + 0.8, pz], [1.02, 0.14, 1.02]);
-          if (rnd() < 0.72) {
-            const h = 0.72 + rnd() * 0.2;
-            B.add(mats.boxTissueBlue, [px, y0 + 0.87 + h / 2, pz], [0.92, h, 0.92]);
-          }
+          // 2026-12-26：DWG 无随机纸箱依据，删除随机放置的纸箱。
         }
       }
       break;
@@ -254,25 +251,21 @@ function buildItem(B: BoxBucket, mats: SceneMaterials, it: AuxItem, y0: number) 
       break;
     }
     case 'fixture': {
-      // 操作台 / 控制柜 / 小设备：底座 + 柜体 + 顶盖 + 指示
-      const big = w > 1.5 || d > 1.5;
-      const h = big ? 1.35 : 1.0;
-      B.add(mats.steelDark, [x, y0 + 0.05, z], [w - 0.1, 0.1, d - 0.1]);
-      B.add(mats.steelLight, [x, y0 + 0.1 + (h - 0.1) / 2, z], [w - 0.24, h - 0.1, d - 0.24]);
-      B.add(mats.steelDark, [x, y0 + h + 0.02, z], [w - 0.16, 0.06, d - 0.16]);
-      B.add(mats.emissiveGreen, [x, y0 + h + 0.09, z + (d - 0.24) / 2], [0.1, 0.05, 0.04]);
+      // DWG 匿名小件（无文字证明是控制柜/操作台）：只画中性地面轮廓，不画假柜体/绿灯。
+      const t2 = 0.05;
+      B.add(mats.steelLight, [x, y0 + 0.015, z - hd], [w, 0.03, t2]);
+      B.add(mats.steelLight, [x, y0 + 0.015, z + hd], [w, 0.03, t2]);
+      B.add(mats.steelLight, [x - hw, y0 + 0.015, z], [t2, 0.03, d]);
+      B.add(mats.steelLight, [x + hw, y0 + 0.015, z], [t2, 0.03, d]);
       break;
     }
     case 'guard': {
-      // 安全光栅 / 护栏：长条 → 光栅面板；短条 → 立柱
-      if (w >= 0.8) {
-        for (const sx of [-1, 1]) B.add(mats.steelDark, [x + sx * (hw - 0.04), y0 + 0.62, z], [0.07, 1.24, 0.07]);
-        B.add(mats.safetyYellow, [x, y0 + 0.72, z], [w - 0.16, 0.96, 0.035]);
-        B.add(mats.emissiveAmber, [x - hw + 0.04, y0 + 1.28, z], [0.05, 0.05, 0.05]);
-      } else {
-        B.add(mats.steelDark, [x, y0 + 0.55, z], [Math.max(0.1, w), 1.1, Math.max(0.1, d)]);
-        B.add(mats.safetyYellow, [x, y0 + 0.86, z], [Math.max(0.1, w) + 0.02, 0.08, Math.max(0.1, d) + 0.02]);
-      }
+      // DWG 匿名小件（块名无光栅/护栏文字依据）：只画中性地面轮廓，不画假光栅/黄面板。
+      const t3 = 0.05;
+      B.add(mats.steelLight, [x, y0 + 0.015, z - hd], [w, 0.03, t3]);
+      B.add(mats.steelLight, [x, y0 + 0.015, z + hd], [w, 0.03, t3]);
+      B.add(mats.steelLight, [x - hw, y0 + 0.015, z], [t3, 0.03, d]);
+      B.add(mats.steelLight, [x + hw, y0 + 0.015, z], [t3, 0.03, d]);
       break;
     }
     case 'charger': {
@@ -284,16 +277,13 @@ function buildItem(B: BoxBucket, mats: SceneMaterials, it: AuxItem, y0: number) 
       break;
     }
     case 'placeholder': {
-      // 2F/3F 端头占位块（DWG 仅空矩形）：底座 + 四角立柱 + 顶框 + 腰梁 + 标牌
-      B.add(mats.concreteDeck, [x, y0 + 0.035, z], [w, 0.07, d]);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        B.add(mats.steelDark, [x + sx * (hw - 0.12), y0 + 1.15, z + sz * (hd - 0.12)], [0.14, 2.2, 0.14]);
-      }
-      for (const sz of [-1, 1]) B.add(mats.steelDark, [x, y0 + 2.24, z + sz * (hd - 0.12)], [w, 0.14, 0.14]);
-      for (const sx of [-1, 1]) B.add(mats.steelDark, [x + sx * (hw - 0.12), y0 + 2.24, z], [0.14, 0.14, d]);
-      for (const sz of [-1, 1]) B.add(mats.steel, [x, y0 + 1.1, z + sz * (hd - 0.12)], [w - 0.2, 0.09, 0.09]);
-      for (const sx of [-1, 1]) B.add(mats.steel, [x + sx * (hw - 0.12), y0 + 1.1, z], [0.09, 0.09, d - 0.2]);
-      B.add(mats.safetyYellow, [x, y0 + 2.42, z - hd + 0.12], [Math.min(1.6, w * 0.5), 0.3, 0.05]);
+      // DWG 中这些块只有一条空矩形多段线（无内部设备细节，类型待现场确认）。
+      // 诚实占位：只画地面轮廓描边（4 条细边线），不生成立柱/顶框/腰梁/标牌，避免被误认为真实设备。
+      const t = 0.06;
+      B.add(mats.steelLight, [x, y0 + 0.015, z - hd], [w, 0.03, t]);
+      B.add(mats.steelLight, [x, y0 + 0.015, z + hd], [w, 0.03, t]);
+      B.add(mats.steelLight, [x - hw, y0 + 0.015, z], [t, 0.03, d]);
+      B.add(mats.steelLight, [x + hw, y0 + 0.015, z], [t, 0.03, d]);
       break;
     }
     case 'forklift': {

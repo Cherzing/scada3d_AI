@@ -27,6 +27,13 @@ import { elapsedSince, fmtDateTime, fmtTimeOnly, SEVERITY_LABEL, typeLabel } fro
 import { useAlarmAction, useCopy, useNow } from '@/lib/hooks';
 import { TYPE_LABEL } from '@shared/protocol';
 import type { AlarmRecord, DeviceType } from '@shared/protocol';
+import {
+  STACKER_DEVICE_MODE_LABEL,
+  STACKER_DEVICE_STATUS_LABEL,
+  STACKER_STEP_LABEL,
+  STACKER_ACTION_LABEL,
+  FORK_STATUS_LABEL,
+} from '@shared/s7-block';
 import { SITE_LAYOUT } from '@/three/WarehouseScene';
 
 const TYPE_EN: Record<DeviceType, string> = {
@@ -89,11 +96,23 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
   const crane = telemetry?.cranes?.find((c) => c.id === device.id);
   const agv = telemetry?.agvs?.find((a) => a.id === device.id);
   const arm = telemetry?.arms?.find((a) => a.id === device.id);
+  const lift = telemetry?.lifts?.find((l) => l.id === device.id);
+  const stackerState = telemetry?.stackerStates?.find((s) => s.id === device.id);
+  const conveyorState = telemetry?.conveyorStates?.find((s) => s.id === device.id);
   const floorElev = device.type === 'stacker' || device.type === 'lift' ? 0 : device.type === 'arm' ? 12 : undefined;
 
   if (device.type === 'stacker') {
-    if (!crane) return <div className="telemetry-empty">等待遥测数据…</div>;
+    if (!crane) return <div className="telemetry-empty">堆垛机模型已就位；尚未接入现场数据（S7 整块采集），保持静态，不显示演示位置与运行状态。</div>;
     const load = crane.load;
+    // S7 整块采集：堆垛机原始字段（DB1000，238B，每台独立 PLC）。
+    // 字典来自 TIA 注释 / 旧 srmFormat；exceptionCode 1–128 单工位，UL05–08 双工位 1001–1128。
+    const s = stackerState;
+    const modeLabel = s?.deviceMode !== undefined ? STACKER_DEVICE_MODE_LABEL[s.deviceMode] ?? '未启动' : undefined;
+    const statusLabel = s?.deviceStatus !== undefined ? STACKER_DEVICE_STATUS_LABEL[s.deviceStatus] : undefined;
+    const stepLabel = s?.currStep !== undefined ? STACKER_STEP_LABEL[s.currStep] : undefined;
+    const frontAction = s?.currActionFront !== undefined ? STACKER_ACTION_LABEL[s.currActionFront] : undefined;
+    const backAction = s?.currActionBack !== undefined ? STACKER_ACTION_LABEL[s.currActionBack] : undefined;
+    const forkLabel = (v: number | undefined) => (v === undefined ? '—' : `${FORK_STATUS_LABEL[v] ?? '未知'}（${v}）`);
     return (
       <div className="telemetry">
         <div className="mini-grid">
@@ -107,6 +126,40 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
           <RangeRow label="起升高度 · Y" value={crane.lift} min={1.2} max={18.6} unit="m" />
           <RangeRow label="货叉伸出 · Z" value={crane.fork} min={-1.1} max={1.1} unit="m" format={(v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`} />
         </div>
+        {s ? (
+          <div className="raw-table">
+            <div className="raw-table__head">
+              <span>S7 整块采集 · DB1000（238 B）</span>
+              <span className={`raw-badge ${s.online ? 'raw-badge--ok' : 'raw-badge--bad'}`}>{s.online ? '在线 0x7004' : `离线 commStatus=${s.commStatus ?? '—'}`}</span>
+            </div>
+            <div className="raw-grid">
+              <div><span>设备模式</span><b>{s.deviceMode ?? '—'} · {modeLabel ?? '—'}</b></div>
+              <div><span>设备状态</span><b>{s.deviceStatus ?? '—'} · {statusLabel ?? '—'}</b></div>
+              <div><span>原始位置 xPos / yPos</span><b>{s.xPos ?? '—'} / {s.yPos ?? '—'}</b></div>
+              <div><span>通讯状态 commStatus</span><b>{s.commStatus ?? '—'}{s.commStatus === 0x7004 ? '（在线）' : '（离线）'}</b></div>
+              <div><span>是否异常 isException</span><b className={s.isException ? 'raw-bad' : undefined}>{s.isException ? '是' : '否'}</b></div>
+              <div><span>异常代码 exceptionCode</span><b>{s.exceptionCode ?? '—'}</b></div>
+              <div className="raw-grid__wide"><span>异常描述 exceptionDesc</span><b>{s.exceptionDesc ? s.exceptionDesc : '—'}</b></div>
+              <div className="raw-grid__wide"><span>异常时间 exceptionTime（DTL，PLC 本地时间）</span><b>{s.exceptionTime || '—'}</b></div>
+              <div><span>当前步 currStep</span><b>{s.currStep ?? '—'} · {stepLabel ?? '—'}</b></div>
+              <div><span>前工位动作 currActionFront</span><b>{s.currActionFront ?? '—'} · {frontAction ?? '—'}</b></div>
+              <div><span>后工位动作 currActionBack</span><b>{s.currActionBack ?? '—'} · {backAction ?? '—'}</b></div>
+              <div><span>任务开始 / 结束</span><b>{s.taskStart ? '开始' : '—'} / {s.taskFinish ? '结束' : '—'}</b></div>
+              <div><span>前容器码 containerCodeFront</span><b>{s.containerCodeFront || '—'}</b></div>
+              <div><span>后容器码 containerCodeBack</span><b>{s.containerCodeBack || '—'}</b></div>
+              <div><span>前取货地址 startPosFront</span><b>{s.startPosFront || '—'}</b></div>
+              <div><span>前放货地址 targetPosFront</span><b>{s.targetPosFront || '—'}</b></div>
+              <div><span>后取货地址 startPosBack</span><b>{s.startPosBack || '—'}</b></div>
+              <div><span>后放货地址 targetPosBack</span><b>{s.targetPosBack || '—'}</b></div>
+              <div><span>前长/短货叉状态</span><b>{forkLabel(s.forkLongStatusFront)} / {forkLabel(s.forkShortStatusFront)}</b></div>
+              <div><span>后长/短货叉状态</span><b>{forkLabel(s.forkLongStatusBack)} / {forkLabel(s.forkShortStatusBack)}</b></div>
+              <div><span>前/后载台有货</span><b>{s.platformHasGoodsFront ? '有' : '无'} / {s.platformHasGoodsBack ? '有' : '无'}</b></div>
+              <div><span>长/短前位置 zLong/zShort</span><b>{s.zLongPosFront ?? '—'} / {s.zShortPosFront ?? '—'}</b></div>
+            </div>
+          </div>
+        ) : (
+          <div className="raw-table__note">尚未收到 S7 整块状态（stackerStates）；当前仅显示遥测位置，无原始字段。</div>
+        )}
         <div className="telemetry-meta">
           <span>遥测流 · 4 Hz</span>
           <span className="dot-sep" />
@@ -120,7 +173,8 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
 
   if (device.type === 'agv') {
     if (!agv) return <div className="telemetry-empty">等待 AGV 遥测数据…</div>;
-    const batt = Math.max(0, Math.min(100, agv.battery ?? 0));
+    const hasBatt = typeof agv.battery === 'number' && agv.battery >= 0;
+    const batt = hasBatt ? Math.max(0, Math.min(100, agv.battery as number)) : 0;
     const pct = ((agv.yaw ?? 0) * 180) / Math.PI;
     return (
       <div className="telemetry">
@@ -132,13 +186,13 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
             </svg>
             <div className="agv-battery__center">
               <BatteryCharging size={14} />
-              <b>{Math.round(batt)}%</b>
+              <b>{hasBatt ? `${Math.round(batt)}%` : '—'}</b>
             </div>
           </div>
           <div className="agv-battery__copy">
             <span className="eyebrow">POWER &amp; MOTION</span>
             <b>{agv.state === 'running' ? '执行搬运任务' : agv.state === 'charging' ? '充电中' : agv.state === 'alarm' ? '异常停机' : '待命'}</b>
-            <small>本体电量 · 预计续航 {Math.max(0, Math.round((batt / 100) * 6.5 * 10) / 10)} h</small>
+            <small>{hasBatt ? `本体电量 · 预计续航 ${Math.max(0, Math.round((batt / 100) * 6.5 * 10) / 10)} h` : '本体电量未知 · 无遥测'}</small>
           </div>
         </div>
         <div className="mini-grid">
@@ -158,7 +212,21 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
     );
   }
 
+  if (device.type === 'lift') {
+    if (!lift) return <div className="telemetry-empty">静态模型 · 未接入电控数据；不显示运行状态或载货台高度。</div>;
+    return (
+      <div className="telemetry">
+        <div className="mini-grid">
+          <MiniStat label="运行状态" value={lift.state === 'alarm' ? '异常' : lift.state === 'running' ? '运行中' : '待机'} tone={lift.state === 'alarm' ? 'red' : lift.state === 'running' ? 'amber' : 'default'} />
+          <MiniStat label="载货台高度 · Y" value={lift.carriageY.toFixed(2)} unit="m" />
+        </div>
+        <div className="telemetry-meta"><span>来源 · 已接入遥测</span></div>
+      </div>
+    );
+  }
+
   if (device.type === 'arm') {
+    if (!arm) return <div className="telemetry-empty">机械臂模型已恢复；电控数据尚未提供，等待在配置的接入通道接入后显示运行状态与节拍。</div>;
     const phase = arm?.phase ?? 0;
     return (
       <div className="telemetry">
@@ -196,20 +264,118 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
   }
 
   if (device.type === 'conveyor') {
-    const nodes = SITE_LAYOUT.conveyors.filter((c) => c.floor === (device.id === 'CP11' ? '1F' : device.id === 'CP41' || device.id === 'CP42' ? '3F' : '2F'));
-    const floorY = nodes[0]?.y ?? 0;
-    const running = telemetry?.conveyors?.find((c) => c.floor === (SITE_LAYOUT.conveyors.find((x) => x.id === (SITE_LAYOUT.conveyors.find((c) => c.id === nodes[0]?.id)?.id ?? ''))?.floor ?? '1F'))?.running;
+    // 输送机：两种设备
+    //  a) 逐台 P/R 设备（36 台，S7 整块采集，DB7000 每台 64B）→ 显示该台原始字段；
+    //  b) 逻辑输送线 CP11/CP32/CP41（旧演示/逻辑设备）→ 显示该楼层/整线汇总。
+    // 说明：deviceMode/deviceStatus/motorDriver 的数值字典、abnormalCode 故障码表、
+    //       abnormalDesc 语义现场未提供 → 只显示原值，不翻译、不推导运行态。
+    const isPerDevice = conveyorState !== undefined || /^(P3[234]\d{3}|R130[234]\d)$/.test(device.id);
+    const cs = conveyorState;
+    // 逻辑线（devices.yaml 里的旧设备）：CP11=1F、CP32=2F、CP41=3F。
+    // S7 整块采集只接了 3F 的 CP32/CP33/CP34 三条线（36 台 P/R）：
+    //  - CP41（3F 逻辑线）→ 汇总这三条线的在线/异常/整线告警；
+    //  - CP11（1F）、CP32（2F）→ 本版无真实遥测，明确提示未接入，不拿 3F 数据冒充。
+    // 演示模式（无 conveyorStates）→ 保持按楼层旧逻辑。
+    const blockMode = (telemetry?.conveyorStates?.length ?? 0) > 0;
+    const realLines = (telemetry?.conveyors ?? []).filter((c) => c.id === 'CP32' || c.id === 'CP33' || c.id === 'CP34');
+    const aggLines = realLines.reduce(
+      (acc, c) => ({
+        total: acc.total + (c.total ?? 0),
+        online: acc.online + (c.online ?? 0),
+        abnormal: acc.abnormal + (c.abnormal ?? 0),
+        alarm: acc.alarm || c.alarm === true,
+      }),
+      { total: 0, online: 0, abnormal: 0, alarm: false },
+    );
+    if (isPerDevice) {
+      if (!cs) return <div className="telemetry-empty">等待 S7 整块采集数据（conveyorStates）…</div>;
+      const alarm = cs.isAbnormal === true;
+      return (
+        <div className="telemetry">
+          <div className="mini-grid">
+            <MiniStat label="在线状态" value={cs.online ? '在线' : '离线'} tone={cs.online ? 'green' : 'red'} />
+            <MiniStat label="异常状态" value={alarm ? '异常' : '正常'} tone={alarm ? 'red' : 'green'} />
+            <MiniStat label="所属输送线" value={cs.line ?? '—'} />
+            <MiniStat label="所属楼层" value={cs.floor ?? '3F'} />
+          </div>
+          <div className="raw-table">
+            <div className="raw-table__head">
+              <span>S7 整块采集 · DB7000（64 B）</span>
+              <span className={`raw-badge ${cs.online ? 'raw-badge--ok' : 'raw-badge--bad'}`}>{cs.online ? '在线 0x7004' : `离线 commStatus=${cs.commStatus ?? '—'}`}</span>
+            </div>
+            <div className="raw-grid">
+              <div><span>PLC 名称 plcName</span><b>{cs.plcName || '—'}</b></div>
+              <div><span>设备名称 deviceName</span><b>{cs.deviceName || '—'}</b></div>
+              <div><span>设备模式 deviceMode（原值）</span><b>{cs.deviceMode ?? '—'} <small>字典待现场提供</small></b></div>
+              <div><span>设备状态 deviceStatus（原值）</span><b>{cs.deviceStatus ?? '—'} <small>字典待现场提供</small></b></div>
+              <div><span>马达驱动 motorDriver（原值）</span><b>{cs.motorDriver ?? '—'} <small>字典待现场提供</small></b></div>
+              <div><span>通讯状态 commStatus</span><b>{cs.commStatus ?? '—'}{cs.commStatus === 0x7004 ? '（在线）' : '（离线）'}</b></div>
+              <div><span>是否有托盘 location</span><b>{cs.location ? '有' : '无'}</b></div>
+              <div><span>容器码 containerNo</span><b>{cs.containerNo || '—'}</b></div>
+              <div><span>是否异常 isAbnormal</span><b className={alarm ? 'raw-bad' : undefined}>{alarm ? '是' : '否'}</b></div>
+              <div><span>异常代码 abnormalCode（原值）</span><b>{cs.abnormalCode ?? '—'} <small>故障码表待提供</small></b></div>
+              <div><span>异常描述 abnormalDesc（int 语义码）</span><b>{cs.abnormalDesc ?? '—'} <small>语义待现场提供</small></b></div>
+              <div className="raw-grid__wide"><span>发生时间 abnormalTime</span><b>{cs.abnormalTime || '—'}</b></div>
+            </div>
+          </div>
+          <div className="raw-table__note">
+            告警粒度：整条线 —— 该线任一 P/R 设备 isAbnormal → {cs.line ?? '整线'} 整线报红（3D 3F 输送段整线染色）。
+            运行状态字典未提供，当前不推导“运行中”。
+          </div>
+          <div className="telemetry-meta">
+            <span>遥测流 · 4 Hz</span>
+            <span className="dot-sep" />
+            <span>采样 {fmtTimeOnly(new Date(now).toISOString())}</span>
+          </div>
+        </div>
+      );
+    }
+    // 逻辑输送线（CP11 1F / CP32 2F / CP41 3F）
+    const floorOfLine = device.id === 'CP11' ? '1F' : device.id === 'CP41' ? '3F' : '2F';
+    if (blockMode) {
+      // 真实整块采集：只有 3F 的 CP32/CP33/CP34 有数据；CP41 汇总三者；CP11/CP32 明确未接入。
+      if (device.id === 'CP41') {
+        const alarm = aggLines.alarm;
+        return (
+          <div className="telemetry">
+            <div className="mini-grid">
+              <MiniStat label="整线告警" value={alarm ? '异常' : '正常'} tone={alarm ? 'red' : 'green'} />
+              <MiniStat label="在线" value={`${aggLines.online}/${aggLines.total}`} tone={aggLines.online === aggLines.total && aggLines.total > 0 ? 'green' : 'amber'} />
+              <MiniStat label="异常台数" value={String(aggLines.abnormal)} tone={aggLines.abnormal > 0 ? 'red' : 'green'} />
+              <MiniStat label="所属楼层" value="3F" />
+            </div>
+            <div className="raw-table__note">
+              3F 入库输送由 3 条线组成：CP32（13 台）/ CP33（11 台）/ CP34（12 台），共 {aggLines.total} 台，来自 S7 整块采集（DB7000）。
+              告警口径：整线告警 —— 任一 P/R 设备 isAbnormal → 该线整线报红（3D 3F 输送段整线染色）。
+              逐台原始字段请在设备台账里选择 P32/P33/P34/R13 设备查看。
+            </div>
+            <div className="telemetry-meta">
+              <span>输送机运行字典未提供 → 不推导“运行中”</span>
+            </div>
+          </div>
+        );
+      }
+      return (
+        <div className="telemetry">
+          <div className="telemetry-empty">
+            {device.id}（{floorOfLine}）本版未接入 S7 整块采集（本次只采 3F 的 CP32/CP33/CP34 共 36 台）。
+            演示模式下显示内置遥测。
+          </div>
+        </div>
+      );
+    }
+    // 演示模式：按楼层旧遥测
+    const lineState = telemetry?.conveyors?.find((c) => c.floor === floorOfLine);
+    const running = lineState?.running;
     return (
       <div className="telemetry">
         <div className="mini-grid">
-          <MiniStat label="运行状态" value={running === false ? '停止' : '运行中'} tone={running === false ? 'red' : 'green'} />
-          <MiniStat label="输送速度" value="0.60" unit="m/s" tone="amber" />
-          <MiniStat label="所属楼层" value={floorY === 12 ? '3F' : floorY === 6 ? '2F' : '1F'} />
-          <MiniStat label="逻辑分组" value="连续输送" />
+          <MiniStat label="运行状态" value={running === undefined ? '—' : running ? '运行中' : '停止'} tone={running === undefined ? 'default' : running ? 'green' : 'red'} />
+          <MiniStat label="整线告警" value={lineState?.alarm ? '异常' : '正常'} tone={lineState?.alarm ? 'red' : 'green'} />
+          <MiniStat label="所属楼层" value={floorOfLine} />
+          <MiniStat label="设备数" value={lineState?.total ? `${lineState.online ?? 0}/${lineState.total}` : '—'} unit="在线" />
         </div>
-        <div className="range-list">
-          <RangeRow label="当前流量占据 · FLOW" value={((telemetry?.conveyorPhase ?? 0) % 1)} min={0} max={1} unit="" format={(v) => `${(v * 100).toFixed(0)}%`} />
-        </div>
+        <div className="raw-table__note">演示模式：显示内置楼层遥测。真实整块采集（S7）接入后这里显示 3F 的 CP32/CP33/CP34 汇总。</div>
         <div className="telemetry-meta">
           <span>输送模式 · 自动连续</span>
           <span className="dot-sep" />
@@ -242,6 +408,9 @@ export function DevicePanel() {
   const alarms = useAppStore((s) => s.alarms);
   const devices = useAppStore((s) => s.devices);
   const metrics = useAppStore((s) => s.metrics);
+  const liveCrane = useAppStore((s) => s.telemetry?.cranes?.find((c) => c.id === selectedDeviceId));
+  const liveArm = useAppStore((s) => s.telemetry?.arms?.find((a) => a.id === selectedDeviceId));
+  const liveLift = useAppStore((s) => s.telemetry?.lifts?.find((l) => l.id === selectedDeviceId));
   const clearSelection = useAppStore((s) => s.clearSelection);
   const setOverlay = useAppStore((s) => s.setOverlay);
   const linkMode = useAppStore((s) => s.metrics?.link.mode);
@@ -258,16 +427,22 @@ export function DevicePanel() {
   const fallback = active[0];
   // 场景里 146 台 AGV 只有 22 台登记为逻辑设备：未登记的按 3D 点击时记录的模型类别回退，避免误显示成输送机
   const sceneType: DeviceType | undefined =
-    selectedDeviceKind === 'agv' ? 'agv' : selectedDeviceKind === 'crane' ? 'stacker' : selectedDeviceKind === 'arm' ? 'arm' : undefined;
+    selectedDeviceKind === 'agv' ? 'agv' : selectedDeviceKind === 'crane' ? 'stacker' : selectedDeviceKind === 'arm' ? 'arm' : selectedDeviceKind === 'lift' ? 'lift' : undefined;
   const type = (dev?.type ?? fallback?.deviceType ?? sceneType ?? 'conveyor') as DeviceType;
   const name = dev?.name ?? fallback?.deviceName ?? selectedDeviceId;
   const zone = dev?.zone ?? fallback?.zone ?? '未分区';
-  const floor = dev?.floor ?? fallback?.floor ?? '1F';
-  const description = dev?.description ?? '该设备由现场配置接入，三维场景已同步定位。';
+  const armInLayout = SITE_LAYOUT.arms.find((a) => a.id === selectedDeviceId);
+  const liftInLayout = SITE_LAYOUT.lifts.find((l) => l.id === selectedDeviceId);
+  const floor = dev?.floor ?? fallback?.floor ?? armInLayout?.floor ?? (liftInLayout ? '1F–3F' : '1F');
+  const isStaticLift = !dev && type === 'lift' && !!liftInLayout;
+  const description = dev?.description ?? (isStaticLift
+    ? 'DWG HT1/HT2 提升机 · 1F–3F 三层贯通静态模型；无设备台账、无电控点表。'
+    : '该设备由现场配置接入，三维场景已同步定位。');
   const activeCritical = active.some((a) => a.severity === 'critical' && a.status === 'active');
   const acknowledged = active.length > 0 && active.every((a) => a.status === 'acknowledged');
-  const statusText = active.length === 0 ? '运行正常' : acknowledged ? '已确认 · 处理中' : activeCritical ? '紧急告警' : '告警中';
-  const statusTone = active.length === 0 ? 'ok' : acknowledged ? 'ack' : activeCritical ? 'critical' : 'warning';
+  const isTelemetryPending = (type === 'arm' && !liveArm) || (type === 'lift' && !liveLift) || (type === 'stacker' && !liveCrane && active.length === 0);
+  const statusText = isStaticLift ? '静态模型 · 未接数据' : isTelemetryPending ? '遥测待接入' : active.length === 0 ? '运行正常' : acknowledged ? '已确认 · 处理中' : activeCritical ? '紧急告警' : '告警中';
+  const statusTone = isStaticLift || isTelemetryPending ? 'default' : active.length === 0 ? 'ok' : acknowledged ? 'ack' : activeCritical ? 'critical' : 'warning';
   const mode = metrics?.link.mode;
 
   return (

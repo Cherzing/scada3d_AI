@@ -1,0 +1,116 @@
+{
+  "version": 2,
+  "source": "D:/Work/Program/01_git_project/tutorial/重庆恒安编号图纸.dwg → LibreDWG 0.15 DXF → 自包含块 DXF → maiyulao-cad 12.2.0 MCP query --instances",
+  "generatedAt": "2026-12-27T06:30:00.000Z",
+  "description": "DWG 的 HT1、HT2 两台竖向提升机：同一平面位置在 2F、3F 设备详图内复用块 A$C0618425C，1F 设备详图为两个简化匿名块。位于 2#楼梯间旁，非 2F 东端「连续提升机_2」。",
+  "dwgBlock": "A$C0618425C",
+  "dwgRootBlocks": {
+    "1F": "A$C13AE4415",
+    "2F": "A$C5D1E604B",
+    "3F": "A$C33A00683"
+  },
+  "dwgArchitecture": "A$C58A23EE0 / A$C373F2444 / A$C3E0405D9（2F/1F/3F 成品物流仓库及联合车间建筑详图），2F 截面含 2#楼梯间、工具间与 HT2/HT1",
+  "dwgCoordinateBasis": "各设备详图局部坐标；与 2F设备 包无关。1F 无楼层 Y 偏移；2F 去 270000；3F 去 540000。原始 2F 设备详图位置与 A$C58A23EE0 建筑详图在 DWG 中本就叠合（HT2 房间旁的 A$C0618425C 实例）。",
+  "mapping": {
+    "formula": "scene_x = (dwg_local_x + registration.dx)/1000 + OFF_X ; scene_z = OFF_Z - (dwg_local_y - floorYOffset + registration.dy)/1000",
+    "registration": {
+      "dx": 144668.9,
+      "dy": -11383.8
+    },
+    "OFF_X": -40,
+    "OFF_Z": 120,
+    "floorYOffsetMm": {
+      "1F": 0,
+      "2F": 270000,
+      "3F": 540000
+    },
+    "note": "沿用当前场景 1F/2F/3F 设备详图配准，保证新提升机与场景中现有 114 段输送、93 台 AGV 的真实位置同一基准；后续若整体改配准应一起迁移。"
+  },
+  "evidence": {
+    "HT2_2F_bbox_original_root_mm": [
+      -100538.47526785542,
+      360592.8788533771,
+      -98238.47526785519,
+      362892.9186365196
+    ],
+    "HT1_2F_bbox_original_root_mm": [
+      -100538.45415483866,
+      283521.9602173211,
+      -98238.45415483843,
+      285822.0000004636
+    ],
+    "architecture_sheet_HT2_2F": "A$C58A23EE0 根插入(-196970.595,269957.792); 2#楼梯间、工具间、HT2 文字与 A$C0618425C 实例叠合",
+    "architecture_sheet_HT1_2F": "A$C58A23EE0 2F 图左侧，HT1文字与 A$C0618425C 实例；1#楼梯间旁",
+    "3F_same_column": "A$C33A00683 内 A$C0618425C 位于同平面；楼层Y归一后与2F的HT1/HT2平面坐标一致",
+    "1F_same_column": "A$C13AE4415 无 A$C0618425C；在 HT1/HT2 井道同平面位置是 A$C4a1e9515 + A$C09786945 两个简化锚块。前一版把它们误归为 fixture。",
+    "excluded": "2F设备 内 3 台「连续提升机_2」以及2F/3F详图其他3个远端 A$C0618425C 实例均不加入。",
+    "liftFixtureBlocks": [
+      "A$C4a1e9515",
+      "A$C09786945"
+    ]
+  },
+  "geometryPolicy": "轮廓按 A$C0618425C 实际 2300×2300 mm 平面外廓；高度从 1F 地面到 3F 顶部的竖向贯通由 1F/2F/3F 三个图纸位置证实；精确竖向顶标高/门数未在本次读取中确认，modelHeight 13.1 m 仅为按三层（0/6/12 m）的展示贯通高度，不用于遥测。",
+  "telemetry": "none — 设备台账未登记、未接 PLC/点表、不生成状态或载货台高度。",
+  "attachedAuxIdsToRemove": [
+    "AUX-1F-124",
+    "AUX-1F-125",
+    "AUX-1F-127",
+    "AUX-1F-128"
+  ],
+  "lifts": [
+    {
+      "id": "HT1",
+      "floor": "1F",
+      "x": 5.28,
+      "z": 116.712,
+      "y": 0,
+      "top": 13.1,
+      "yaw": 0,
+      "width": 2.3,
+      "depth": 2.3,
+      "modelHeight": 13.1,
+      "source": "dwg_ht2_device_lift",
+      "dwgBlock": "A$C0618425C",
+      "dwgSide": "HT1",
+      "dwgHandles": [
+        "24376D",
+        "24376C"
+      ],
+      "floorInstances": {
+        "1F": [
+          "A$C4a1e9515",
+          "A$C09786945"
+        ],
+        "2F": "A$C0618425C@(71043.786,4004.910)",
+        "3F": "A$C0618425C@(12286.073,4004.911)"
+      }
+    },
+    {
+      "id": "HT2",
+      "floor": "1F",
+      "x": 5.28,
+      "z": 39.641,
+      "y": 0,
+      "top": 13.1,
+      "yaw": 0,
+      "width": 2.3,
+      "depth": 2.3,
+      "modelHeight": 13.1,
+      "source": "dwg_ht2_device_lift",
+      "dwgBlock": "A$C0618425C",
+      "dwgSide": "HT2",
+      "dwgHandles": [
+        "243942",
+        "24393B"
+      ],
+      "floorInstances": {
+        "1F": [
+          "A$C4a1e9515",
+          "A$C09786945"
+        ],
+        "2F": "A$C0618425C@(71043.765,84009.541)",
+        "3F": "A$C0618425C@(12286.052,84009.542)"
+      }
+    }
+  ]
+}

@@ -35,7 +35,7 @@ test('WS 首连：hello+snapshot → alarm / ack / clear / metrics / ping / resy
   assert.equal(hello.seq, snapshot.seq - 1); // 首连：hello 基线 → snapshot 消耗下一个 seq
   assert.deepEqual(snapshot.alarms, []);
   assert.deepEqual(snapshot.activeIds, []);
-  assert.equal(snapshot.telemetry.cranes.length, 12);
+  assert.equal(snapshot.telemetry.cranes.length, 0);
   assert.equal(snapshot.telemetry.agvs.length, 16);
   assert.equal(snapshot.telemetry.synthetic, true);
   assert.equal(snapshot.metrics.link.mode, 'simulator');
@@ -47,7 +47,7 @@ test('WS 首连：hello+snapshot → alarm / ack / clear / metrics / ping / resy
 
   // 高频遥测与指标：telemetry 的 delta 为全量紧凑快照；metrics 携带 alarms/site/link
   const telemetry = await probe.waitFor((m) => m.type === 'telemetry', 0, 3000);
-  assert.equal(telemetry.delta.cranes.length, 12);
+  assert.equal(telemetry.delta.cranes.length, 0);
   assert.equal(telemetry.delta.agvs.length, 16);
   assert.equal(telemetry.delta.arms.length, 0);
   assert.equal(telemetry.delta.conveyors.length, 3);
@@ -357,7 +357,7 @@ test('SSE 兜底：/api/stream 发 hello+snapshot，随后推 alarm/metrics；La
   const hello = await sse.waitFor((m) => m.type === 'hello');
   const snapshot = await sse.waitFor((m) => m.type === 'snapshot');
   assert.equal(hello.seq, snapshot.seq - 1);
-  assert.equal(snapshot.telemetry.cranes.length, 12);
+  assert.equal(snapshot.telemetry.cranes.length, 0);
   assert.equal(snapshot.metrics.link.wsClients, 0); // SSE 不计入 WS 客户端数
   assert.equal(snapshot.alarms.length, 0);
 

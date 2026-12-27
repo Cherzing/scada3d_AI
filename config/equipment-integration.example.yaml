@@ -1,0 +1,27 @@
+# 机械臂 / 提升机电控数据接入模板（未提供厂家点表和坐标，故全部为空；不要臆造）
+# 使用方式：现场提供数据后，把对应设备写入 config/devices.yaml 并在这里填入字段映射/PLC/接口。
+# 当前默认：机械臂 7 台（DWG ABB-Q1）与 HT1、HT2 两台三层贯通提升机仅作静态展示；本模板未启用、没有电控接入。
+version: 1
+equipment:
+  arms:
+    enabled: false
+    transport: unconfigured      # unconfigured | s7 | http | mqtt | lora... 由现场确认
+    devices: []                  # 例：{ id: PL31, source: <path>, plc: <PLC-ID>, mapping: { phase: '', state: '', cycles: '' } }
+    telemetryFields:
+      - { name: armId,   required: true,  type: string, description: 对应 config/devices.yaml 设备 id }
+      - { name: phase,   required: false, type: number, unit: cycle, description: 0..1 相位；可空 }
+      - { name: state,   required: true,  type: enum,   values: [running, idle, alarm] }
+      - { name: cycles,  required: false, type: number, description: 当日周期数 }
+    sourceOfTruth: 电控/厂家点表（尚未提供）
+    defaultRendering: static      # 无遥测时静止，不播放模拟循环
+  lifts:
+    enabled: false
+    transport: unconfigured
+    devices: []                  # 静态模型 HT1/HT2 未登记、未接数据；现场确认后按真实点表绑定，不要沿用旧 D-LF 编号
+    telemetryFields:
+      - { name: liftId,    required: true,  type: string, description: 对应 config/devices.yaml 设备 id }
+      - { name: carriageY, required: true,  type: number, unit: m, description: 载货台 Y 标高（现场基准由电控确认） }
+      - { name: state,     required: true,  type: enum,   values: [running, idle, alarm] }
+      - { name: door,      required: false, type: enum,   values: [open, closed] }
+    sourceOfTruth: 电控/厂家点表（尚未提供；当前仅有 DWG 平面位置，竖向高度与状态无依据）
+    defaultRendering: static

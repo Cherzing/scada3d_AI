@@ -6,6 +6,26 @@ import { mergeStaticMeshes } from './mergeStatic';
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const unitCylinder = new THREE.CylinderGeometry(1, 1, 1, 12);
+/**
+ * 去掉顶面（+Y，materialIndex = 2）的盒子。
+ * 展示地坪（`floor-slab-top-*` / `asrs-ground`）是不透明的平面，盒子只负责厚度与侧边；
+ * 若盒子同时保留顶面，顶面与地坪平面仅差 8mm（1F 为 4mm），远景深度精度不足会互相抢深度（z-fighting 频闪）。
+ * 去掉顶面后每个位置只有一张可见表面，彻底消除共面冲突。
+ */
+const unitBoxOpenTop: THREE.BoxGeometry = (() => {
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  // 注意：单材质 Mesh/InstancedMesh 渲染时 three 会忽略 geometry.groups，整份索引都会画；
+  // 必须把顶面的索引真正从索引缓冲里剔除，只保留侧面 + 底面。
+  const src = geo.index!.array;
+  const keep: number[] = [];
+  for (const g of geo.groups) {
+    if (g.materialIndex === 2) continue; // 2 = +Y 顶面
+    for (let i = g.start; i < g.start + g.count; i += 1) keep.push(src[i]);
+  }
+  geo.setIndex(keep);
+  geo.clearGroups();
+  return geo;
+})();
 
 export interface BoxSpec {
   p: [number, number, number];
@@ -58,9 +78,9 @@ export function addInstancedBoxes(
   parent: THREE.Object3D,
   material: THREE.Material,
   specs: BoxSpec[],
-  opts: { cast?: boolean; receive?: boolean; name?: string } = {},
+  opts: { cast?: boolean; receive?: boolean; name?: string; geometry?: THREE.BufferGeometry } = {},
 ): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(unitBox, material, specs.length);
+  const mesh = new THREE.InstancedMesh(opts.geometry ?? unitBox, material, specs.length);
   mesh.name = opts.name ?? '';
   mesh.castShadow = opts.cast ?? true;
   mesh.receiveShadow = opts.receive ?? true;
@@ -101,13 +121,11 @@ export interface FireWallSpec {
 }
 
 /**
- * 立体库场景（asrs-only）：只建 1F 地面 + 两道 DWG 贯通的防火分隔墙。
- *
- * 用户确认（2026-12-24）：
- *   1. 只保留立体库（货架 / 堆垛机 / 库端输送 / 输送机）；
- *   2. 地面与 DWG 一致（1F 墙线栅格化轮廓 footprintRects）；
- *   3. 保留 DWG 里两道贯通防火墙；
- *   4. 不做墙、柱、屋面桁架、楼板、窗、灯具等建筑构件。
+ * 立体库场景（asrs-only）。
+ * 2026-12-26 晚用户确认口径：
+ *  - 三层统一 ASRS 展示底面（displayBase，同尺寸、以货架为中心；非 DWG 建筑楼板）；
+ *  - 2026-12-26 晚用户要求去掉场景中的柱：不再渲染 dwgColumns（仅保留溯源数据）；
+ *  - 不再生成手写钢柱/梁/柱脚；仍保留 DWG 详图两道贯通防火墙。
  */
 export function buildHall(layout: SiteLayout, mats: SceneMaterials, _tex?: { wallPanel: THREE.Texture }): HallBuild {
   const group = new THREE.Group();
@@ -127,7 +145,7 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, _tex?: { wal
   group.add(lightsGroup);
   const windowGlow: THREE.Mesh[] = [];
 
-  /* ---------------- 地面：DWG 1F 轮廓（只此一张，不铺整厂楼板） ---------------- */
+  /* ---------------- 三层统一 ASRS 展示底面（displayBase；同尺寸、以货架为中心） ---------------- */
   const ground = (layout.structure as unknown as { ground?: { rects: [number, number, number, number][] } }).ground;
   const groundRects: [number, number, number, number][] =
     ground?.rects?.length ? ground.rects : layout.structure.floors['1F'].rects;
@@ -141,34 +159,71 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, _tex?: { wal
     m.name = 'asrs-ground';
     floorGroups['1F'].add(m);
   }
-  // 地坪厚度（薄基座，避免俯视看到地面像一张纸）
+  // 地坪厚度（薄基座，避免俯视看到地面像一张纸）。
+  // 基座用去顶面的盒子：顶面由上面的 asrs-ground 平面负责，避免 4mm 间距在远景下 z-fighting。
+  // 基座顶沿与地坪平面齐平（y=0.004），侧面严丝合缝。
   const baseSpecs: BoxSpec[] = groundRects.map((r) => ({
-    p: [(r[0] + r[2]) / 2, -0.09, (r[1] + r[3]) / 2],
+    p: [(r[0] + r[2]) / 2, 0.004 - 0.09, (r[1] + r[3]) / 2],
     s: [r[2] - r[0], 0.18, r[3] - r[1]],
   }));
-  addInstancedBoxes(floorGroups['1F'], mats.structureDark, baseSpecs, { cast: false, receive: false, name: 'asrs-ground-base' });
+  addInstancedBoxes(floorGroups['1F'], mats.structureDark, baseSpecs, { cast: false, receive: false, name: 'asrs-ground-base', geometry: unitBoxOpenTop });
 
-  /* ---------------- 2F/3F 设备承托平台（只铺设备所在区域，不铺整层楼板） ---------------- */
+  /* ---------------- 2F/3F 统一展示底面（与 1F 同矩形；以货架中心为中心对称） ---------------- */
   const workDecks =
     ((layout.structure as unknown as { workDecks?: { floor: FloorId; y: number; rects: [number, number, number, number][] }[] })
       .workDecks ?? []);
+  // 货架贯穿区（21.4m 高，贯穿三层）：2F/3F 展示底面在此开洞，避免板穿货架。
+  // 三层外轮廓仍完全一致（同一 displayBase），只是上层在货架区挖空。
+  const rackHole = (layout.structure as unknown as { rackHole?: [number, number, number, number] }).rackHole;
+  const splitAroundHole = (r: [number, number, number, number], h: [number, number, number, number]): [number, number, number, number][] => {
+    const [x0, z0, x1, z1] = r;
+    const [hx0, hz0, hx1, hz1] = h;
+    if (hx1 <= x0 || hx0 >= x1 || hz1 <= z0 || hz0 >= z1) return [r];
+    const out: [number, number, number, number][] = [];
+    if (z0 < hz0) out.push([x0, z0, x1, Math.min(z1, hz0)]);            // 北侧整条
+    if (z1 > hz1) out.push([x0, Math.max(z0, hz1), x1, z1]);            // 南侧整条
+    if (x0 < hx0) out.push([x0, Math.max(z0, hz0), Math.min(x1, hx0), Math.min(z1, hz1)]); // 西侧
+    if (x1 > hx1) out.push([Math.max(x0, hx1), Math.max(z0, hz0), x1, Math.min(z1, hz1)]); // 东侧
+    return out.filter((q) => q[2] - q[0] > 0.3 && q[3] - q[1] > 0.3);
+  };
   for (const wd of workDecks) {
     const g = floorGroups[wd.floor];
-    for (const r of wd.rects) {
+    const rects = rackHole ? wd.rects.flatMap((r) => splitAroundHole(r, rackHole)) : wd.rects;
+    for (const r of rects) {
       const w = r[2] - r[0], d = r[3] - r[1];
       if (w < 0.5 || d < 0.5) continue;
-      addBox(g, mats.slabEdge, [w, 0.17, d], [(r[0] + r[2]) / 2, wd.y - 0.085, (r[1] + r[3]) / 2], {
-        receive: true,
-        name: `work-deck-${wd.floor}`,
-      });
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, d - 0.1), mats.concreteDeck);
-      top.rotation.x = -Math.PI / 2;
-      top.position.set((r[0] + r[2]) / 2, wd.y + 0.008, (r[1] + r[3]) / 2);
-      top.receiveShadow = true;
-      top.name = `work-deck-top-${wd.floor}`;
-      g.add(top);
+      // HT1/HT2 是贯穿井道，2F/3F 展示楼板在井道平面位置留出贯通孔（不盖住提升机）：
+      // 只留几何外廓原位，不是实测结构开洞；底面无锯齿分割，便于逐层看清提升机。
+      const shafts = layout.lifts.map((l) => [l.x - l.width / 2, l.z - l.depth / 2, l.x + l.width / 2, l.z + l.depth / 2] as [number, number, number, number]);
+      const rectsWithoutShafts = shafts.reduce((rs, sxz) => rs.flatMap((q) => splitAroundHole(q, sxz)), [r] as [number, number, number, number][]);
+      for (const q of rectsWithoutShafts) {
+        const qw = q[2] - q[0], qd = q[3] - q[1];
+        if (qw < 0.05 || qd < 0.05) continue;
+        // 楼板盒用去顶面的几何（只有侧面+底面）：顶面交给 floor-slab-top 平面唯一绘制。
+        // 之前盒顶在 wd.y、平面在 wd.y+0.008，仅隔 8mm，远视角下（视距 ≳180m）深度精度不足，
+        // 整块地坪会在两张面之间成片翻转闪烁（z-fighting）。盒子顶沿与平面齐平（wd.y+0.008）。
+        const slab = new THREE.Mesh(unitBoxOpenTop, mats.slabEdge);
+        slab.scale.set(qw, 0.17, qd);
+        slab.position.set((q[0] + q[2]) / 2, wd.y + 0.008 - 0.085, (q[1] + q[3]) / 2);
+        slab.castShadow = true;
+        slab.receiveShadow = true;
+        slab.name = `floor-slab-${wd.floor}`;
+        g.add(slab);
+        // 顶面平面与楼板同尺寸（不再内缩 0.1m，否则去掉盒顶后边缘会露出一圈空隙）
+        const top = new THREE.Mesh(new THREE.PlaneGeometry(qw, qd), mats.concreteDeck);
+        top.rotation.x = -Math.PI / 2;
+        top.position.set((q[0] + q[2]) / 2, wd.y + 0.008, (q[1] + q[3]) / 2);
+        top.receiveShadow = true;
+        top.name = `floor-slab-top-${wd.floor}`;
+        g.add(top);
+      }
     }
   }
+
+  /* ---------------- 2026-12-26：用户要求去掉场景中的柱（DWG 柱位渲染已移除） ---------------- */
+  // 不再渲染 dwg-columns-*；structure.dwgColumns 仅保留为溯源数据（不参与画面）。
+
+  // 人为柱梁已全部移除：不再生成 arm-deck-support-* 或 1F 柱脚垫板。
 
   /* ---------------- 防火墙：DWG 1F 两道贯通墙（洞口按图面断口保留） ---------------- */
   const fireWalls =

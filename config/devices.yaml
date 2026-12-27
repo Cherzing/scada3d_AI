@@ -2963,7 +2963,8 @@ devices:
   # ---------------------------------------------------------------------------
   #  立体库场景设备（2026-12-25 与 site-layout.json 对齐：全部 sceneNode 均可在场景中解析）
   #  1F+2F+3F 详图：12 台堆垛机（A/B/C 三区）、3 条逻辑输送线（1F 库端/出库、2F、3F）、
-  #  3 台离线缠膜机、16 台 AGV（1F 7 + 3F 9）；2F 无 AGV / 无码垛设备 → 不在此列。
+  #  3 台离线缠膜机、16 台 AGV（1F 7 + 3F 9，编号均能在 layout.agvs 解析）；场景共 93 台 AGV
+  #  （1F 48 / 2F 32 / 3F 13，见 data-source/agv_spots.json），2F 的 32 台未登记为逻辑设备 → 不在此列。
   # ---------------------------------------------------------------------------
   # ------------------------------ 堆垛机（A 区 UL01–04 / B 区 UL05–08 / C 区 UL09–12） ------------------------------
   - id: UL01
@@ -3151,7 +3152,7 @@ devices:
     priority: 3
     description: 离线缠膜机 · DWG 3F 详图 · 外廓 6.9×4.2 m
 
-  # ------------------------------ AGV（1F 西翼停车位 7 台 + 3F 充电位 6 台 + 3F 潜伏式 3 台；与 layout.agvs 编号一致） ------------------------------
+  # ------------------------------ AGV（1F 西翼 7 台 E10TC + 3F 入库线/东端 6 台 C10 + 3F 南侧 3 台 E10TH；与 layout.agvs 编号一致，位置见 data-source/agv_spots.json） ------------------------------
   - { id: '404', name: '404', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '404', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
   - { id: '414', name: '414', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '414', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
   - { id: '429', name: '429', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '429', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
@@ -3159,12 +3160,55 @@ devices:
   - { id: '918', name: '918', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '918', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
   - { id: '962', name: '962', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '962', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
   - { id: '988', name: '988', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '988', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }
-  - { id: '12101', name: '12101', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12101', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
-  - { id: '12106', name: '12106', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12106', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
-  - { id: '12112', name: '12112', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12112', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
-  - { id: '12151', name: '12151', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12151', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
-  - { id: '12163', name: '12163', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12163', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 充电位' }
-  - { id: '12236', name: '12236', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12236', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 潜伏式停车位' }
-  - { id: '901', name: '901', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '901', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 潜伏式停车位' }
-  - { id: '909', name: '909', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '909', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 潜伏式停车位' }
-  - { id: '999', name: '999', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '999', profile: agv, priority: 4, description: 'C10 · 低平台 AGV · 3F 潜伏式停车位' }
+  - { id: '12101', name: '12101', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12101', profile: agv, priority: 4, description: 'C10 · 潜伏式 AGV · 3F 入库线北端车位（zone 3F-E1）' }
+  - { id: '12106', name: '12106', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12106', profile: agv, priority: 4, description: 'C10 · 潜伏式 AGV · 3F 入库线北端车位（zone 3F-E1）' }
+  - { id: '12112', name: '12112', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12112', profile: agv, priority: 4, description: 'C10 · 潜伏式 AGV · 3F 入库线北端车位（zone 3F-E1）' }
+  - { id: '12151', name: '12151', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12151', profile: agv, priority: 4, description: 'C10 · 潜伏式 AGV · 3F 入库线北端车位（zone 3F-E1）' }
+  - { id: '12163', name: '12163', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12163', profile: agv, priority: 4, description: 'C10 · 潜伏式 AGV · 3F 入库线北端车位（zone 3F-E1）' }
+  - { id: '12236', name: '12236', type: agv, floor: 3F, zone: '东端 · 3F 入库 / AGV 区', sceneNode: '12236', profile: agv, priority: 4, description: 'C10 · 潜伏式 AGV · 3F 后道车间东端车位（zone 3F-E2）' }
+  - { id: '901', name: '901', type: agv, floor: 3F, zone: '南侧 · 3F 辅助车间（缠膜机旁）', sceneNode: '901', profile: agv, priority: 4, description: 'E10TH · 高门架堆高 AGV · 3F 辅助车间车位（zone 3F-S）' }
+  - { id: '909', name: '909', type: agv, floor: 3F, zone: '南侧 · 3F 辅助车间（缠膜机旁）', sceneNode: '909', profile: agv, priority: 4, description: 'E10TH · 高门架堆高 AGV · 3F 辅助车间车位（zone 3F-S）' }
+  - { id: '999', name: '999', type: agv, floor: 3F, zone: '南侧 · 3F 辅助车间（缠膜机旁）', sceneNode: '999', profile: agv, priority: 4, description: 'E10TH · 高门架堆高 AGV · 3F 辅助车间车位（zone 3F-S）' }
+
+  # ------------------------------ 3F 入库输送机逐台设备（S7 整块采集；CP32 13 / CP33 11 / CP34 12 = 36 台） ------------------------------
+  # 来源：tutorial/输送机/PL32.xlsx、tmp_agent/PL33.xlsx、tmp_agent/PL34.xlsx；PLC 为 CP32/CP33/CP34（plcName=PL32/33/34），DB7000。
+  # 说明：① enabled:false → 不参与模拟器/KPI 台账口径，但会出现在设备台账/详情面板（逐台原始字段）；
+  #       ② 不写 plc（旧 plcs.yaml 的 8 台 PLC 不含它们，避免 DEVICE_PLC_MISSING）；真实采集走 config/io.yaml + gateway:blocks；
+  #       ③ 无 sceneNode：P/R → CV3F 段的逐段映射未提供；3D 按“整线告警”处理（任一 P/R isAbnormal → 整条 CP32/33/34 红）。
+  #       ④ deviceMode/deviceStatus/motorDriver 字典、abnormalCode 故障码表、abnormalDesc 语义现场未提供：只透传原值。
+  - { id: P32001, name: '3F 输送机 P32001（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 0；原始字段只读透传（字典待现场提供）' }
+  - { id: R13021, name: '3F 输送机 R13021（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 64；原始字段只读透传（字典待现场提供）' }
+  - { id: P32003, name: '3F 输送机 P32003（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 128；原始字段只读透传（字典待现场提供）' }
+  - { id: P32004, name: '3F 输送机 P32004（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 192；原始字段只读透传（字典待现场提供）' }
+  - { id: P32005, name: '3F 输送机 P32005（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 256；原始字段只读透传（字典待现场提供）' }
+  - { id: R13022, name: '3F 输送机 R13022（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 320；原始字段只读透传（字典待现场提供）' }
+  - { id: P32007, name: '3F 输送机 P32007（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 384；原始字段只读透传（字典待现场提供）' }
+  - { id: P32008, name: '3F 输送机 P32008（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 448；原始字段只读透传（字典待现场提供）' }
+  - { id: P32009, name: '3F 输送机 P32009（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 512；原始字段只读透传（字典待现场提供）' }
+  - { id: P32010, name: '3F 输送机 P32010（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 576；原始字段只读透传（字典待现场提供）' }
+  - { id: P32011, name: '3F 输送机 P32011（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 640；原始字段只读透传（字典待现场提供）' }
+  - { id: P32012, name: '3F 输送机 P32012（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 704；原始字段只读透传（字典待现场提供）' }
+  - { id: P32013, name: '3F 输送机 P32013（CP32）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP32）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP32 / DB7000 offset 768；原始字段只读透传（字典待现场提供）' }
+  - { id: P33001, name: '3F 输送机 P33001（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 0；原始字段只读透传（字典待现场提供）' }
+  - { id: R13031, name: '3F 输送机 R13031（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 64；原始字段只读透传（字典待现场提供）' }
+  - { id: P33003, name: '3F 输送机 P33003（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 128；原始字段只读透传（字典待现场提供）' }
+  - { id: P33004, name: '3F 输送机 P33004（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 192；原始字段只读透传（字典待现场提供）' }
+  - { id: P33005, name: '3F 输送机 P33005（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 256；原始字段只读透传（字典待现场提供）' }
+  - { id: R13032, name: '3F 输送机 R13032（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 320；原始字段只读透传（字典待现场提供）' }
+  - { id: P33007, name: '3F 输送机 P33007（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 384；原始字段只读透传（字典待现场提供）' }
+  - { id: P33008, name: '3F 输送机 P33008（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 448；原始字段只读透传（字典待现场提供）' }
+  - { id: P33009, name: '3F 输送机 P33009（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 512；原始字段只读透传（字典待现场提供）' }
+  - { id: P33010, name: '3F 输送机 P33010（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 576；原始字段只读透传（字典待现场提供）' }
+  - { id: P33011, name: '3F 输送机 P33011（CP33）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP33）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP33 / DB7000 offset 640；原始字段只读透传（字典待现场提供）' }
+  - { id: P34001, name: '3F 输送机 P34001（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 0；原始字段只读透传（字典待现场提供）' }
+  - { id: R13041, name: '3F 输送机 R13041（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 64；原始字段只读透传（字典待现场提供）' }
+  - { id: P34003, name: '3F 输送机 P34003（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 128；原始字段只读透传（字典待现场提供）' }
+  - { id: P34004, name: '3F 输送机 P34004（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 192；原始字段只读透传（字典待现场提供）' }
+  - { id: P34005, name: '3F 输送机 P34005（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 256；原始字段只读透传（字典待现场提供）' }
+  - { id: R13042, name: '3F 输送机 R13042（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 320；原始字段只读透传（字典待现场提供）' }
+  - { id: P34007, name: '3F 输送机 P34007（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 384；原始字段只读透传（字典待现场提供）' }
+  - { id: P34008, name: '3F 输送机 P34008（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 448；原始字段只读透传（字典待现场提供）' }
+  - { id: P34009, name: '3F 输送机 P34009（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 512；原始字段只读透传（字典待现场提供）' }
+  - { id: P34010, name: '3F 输送机 P34010（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 576；原始字段只读透传（字典待现场提供）' }
+  - { id: P34011, name: '3F 输送机 P34011（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 640；原始字段只读透传（字典待现场提供）' }
+  - { id: P34012, name: '3F 输送机 P34012（CP34）', type: conveyor, floor: 3F, zone: '东端 · 3F 入库输送（CP34）', profile: conveyor, enabled: false, priority: 6, description: 'S7 整块采集：PLC-CP34 / DB7000 offset 704；原始字段只读透传（字典待现场提供）' }

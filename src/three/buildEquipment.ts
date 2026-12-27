@@ -6,6 +6,23 @@ import { buildInstancedRig, instanceModel, type GLBInstancedPart, type Instanced
 import { mergeStaticMeshes } from './mergeStatic';
 import type { ModelMap } from './models';
 import type { AgvTelemetry, ArmTelemetry, CraneTelemetry, TelemetrySnapshot } from '@shared/protocol';
+import { PALLET_BOX, resolveCraneSlot, type SlotPose } from '@shared/rack-slots';
+
+/** 堆垛机取/放货导致的货架货位变化事件（由 WarehouseScene 应用到 buildLoads）。 */
+export interface CraneRackOp {
+  type: 'pick' | 'place';
+  slotKey: string;
+  pose: SlotPose;
+}
+
+interface CranePayloadState {
+  /** 本次取/放货对应货位键；首帧就载货（来源未知）时为 null */
+  slotKey: string | null;
+  /** 货叉伸向南侧(+1)/北侧(-1)内排 */
+  side: 1 | -1;
+  /** 巷道中心到内排货位中心的 Z 偏移（米） */
+  rowOffset: number;
+}
 
 interface CraneState {
   cfg: Crane;
@@ -28,6 +45,13 @@ interface CraneState {
   target: { x: number; lift: number; fork: number };
   hasTelemetry: boolean;
   load: boolean;
+  /** 上一帧载货标志（PLC platformHasGoodsFront/Back 合并）；null = 尚未收到过遥测 */
+  prevLoad: boolean | null;
+  /** 最近一次货叉伸出的方向（取/放货事件发生后货叉可能已收回 0，需记住方向） */
+  lastSide: 1 | -1;
+  /** 当前载荷（载货台上/货叉上的托盘）；null = 空载 */
+  payload: CranePayloadState | null;
+  payloadMesh: THREE.Object3D | null;
 }
 
 interface ArmJointState {
@@ -59,6 +83,7 @@ interface ArmState {
   lastRaw: number;
   offset: number;
   state: 'running' | 'idle' | 'alarm';
+  hasTelemetry: boolean;
   worldX: number;
   worldZ: number;
   glb: boolean;
@@ -235,6 +260,8 @@ export interface EquipmentBuild {
   agvGroups: AgvPartGroup[];
   getAnchor: (deviceId: string) => { pos: [number, number, number]; floor: FloorId | 'ALL'; radius: number } | null;
   update: (t: number, dt: number, telemetry: TelemetrySnapshot | null, cameraPos?: THREE.Vector3) => void;
+  /** 取出自上次调用以来堆垛机取/放货产生的货位变化事件 */
+  drainCraneRackOps: () => CraneRackOp[];
 }
 
 const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -251,6 +278,14 @@ const FORK_TRAVEL = 1.3;
 
 /** GLB 里的整机模型高度（m）：CraneStructure 节点实测 y ∈ [-0.025, 19.525]。 */
 const CRANE_MODEL_HEIGHT = 19.55;
+
+/**
+ * 货叉叉齿顶面在 GLB 节点 `Fork` 局部坐标中的高度（m，Blender Z=0.459 顶面 / glTF Y）。
+ * 根节点纵向缩放 scaleY = mastHeight / 19.55 后，世界高度 = lift + local * scaleY。
+ */
+const CRANE_FORK_TOP_LOCAL = 0.4635;
+/** 默认巷道中心到内排货位中心的 Z 偏移（m） */
+const DEFAULT_ROW_OFFSET = 1.35;
 
 const invisibleMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, opacity: 0 });
 const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, color: 0x000000 });
@@ -525,6 +560,14 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
   }
 
   const craneRigCursor = new Map<string, number>();
+  // 堆垛机载荷托盘（与货架占用托盘同尺寸/同质感；载货台上、货叉上各 crane 一个实例）
+  const cranePayloadGeo = new THREE.BoxGeometry(1.12, 1.26, 0.98);
+  const cranePayloadMat = new THREE.MeshStandardMaterial({
+    color: '#C9D3DC',
+    roughness: 0.72,
+    metalness: 0.02,
+    envMapIntensity: 0.4,
+  });
   layout.cranes.forEach((cfg, idx) => {
     const key = craneModelKey(cfg);
     const model = models[key];
@@ -585,6 +628,13 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       if (carriage) carriage.position.y = carriageBaseY + (curLift - initialLift);
       if (fork) fork.position.z = forkBaseZ;
     }
+    const payloadMesh = new THREE.Mesh(cranePayloadGeo, cranePayloadMat);
+    payloadMesh.name = `crane-payload-${cfg.id}`;
+    payloadMesh.visible = false;
+    payloadMesh.castShadow = false;
+    payloadMesh.receiveShadow = true;
+    payloadMesh.matrixAutoUpdate = false;
+    group.add(payloadMesh);
     cranes.set(cfg.id, {
       cfg, rig, rigIndex, carriageNode, forkNode, carriageLocal, forkLocal, rootM: new THREE.Matrix4(),
       root, carriage, fork, carriageBaseY, initialLift, forkBaseZ,
@@ -592,11 +642,14 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       target: { x: curX, lift: curLift, fork: 0 },
       hasTelemetry: false,
       load: false,
+      prevLoad: null,
+      lastSide: 1,
+      payload: null,
+      payloadMesh,
     });
   });
 
-  /* ---------- 机械臂（3F 码垛工段；Z 向避让输送线 4.3m 防穿插） ---------- */
-  const ARM_Z = 65.2;
+  /* ---------- 机械臂（恢复的 8 台完整场景设备；位置以 layout.arms 为准） ---------- */
   const armsGroup = new THREE.Group();
   armsGroup.name = 'arms-instanced';
   floorGroups['3F'].add(armsGroup);
@@ -635,7 +688,9 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     { name: 'J6', axis: 'x', initialDeg: 0 },
   ];
   layout.arms.forEach((cfg, idx) => {
-    const az = ARM_Z;
+    // 2026-12-25 恢复完整场景后，机械臂位于东侧后道车间 3F 平台；不能沿用 asrs-only
+    // 时期的固定 ARM_Z=65.2，否则所有机械臂堆到同一条线上。
+    const az = cfg.z;
     let root: THREE.Object3D;
     const joints: ArmJointState[] = [];
     let glbArm = false;
@@ -674,12 +729,11 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     for (const j of joints) if (j.node >= 0) jointByNode.set(j.node, j);
     arms.set(cfg.id, {
       cfg, rig: armRig, rigIndex: idx, joints, jointByNode, rootM: new THREE.Matrix4(), root,
-      curPhase: idx * 0.17, lastRaw: 0, offset: 0, state: 'running', worldX: cfg.x, worldZ: az, glb: glbArm, idxOffset: idx * 0.139,
+      curPhase: 0, lastRaw: 0, offset: 0, state: 'idle', hasTelemetry: false, worldX: cfg.x, worldZ: az, glb: glbArm, idxOffset: idx * 0.139,
     });
   });
 
   // 码垛工位防护栏 + 安全光栅立柱（每台机械臂前后）
-  const ARM_FLOOR_Y = 12;
   // 工位网片较宽（5.6m），单独重复贴图，避免菱形网孔被拉成巨大格子
   const armFenceMat = mats.fence.clone();
   if (armFenceMat.map) {
@@ -689,8 +743,9 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     armFenceMat.map.needsUpdate = true;
   }
   for (const cfg of layout.arms) {
-    const zFront = ARM_Z - 2.5;
-    const zBack = ARM_Z + 2.7;
+    const ARM_FLOOR_Y = cfg.y;
+    const zFront = cfg.z - 2.5;
+    const zBack = cfg.z + 2.7;
     for (const x of [cfg.x - 2.8, cfg.x + 2.8]) {
       box(floorGroups['3F'], mats.safetyYellow, [0.09, 1.6, 0.09], [x, ARM_FLOOR_Y + 0.8, zBack]);
       box(floorGroups['3F'], mats.safetyYellow, [0.09, 1.6, 0.09], [x, ARM_FLOOR_Y + 0.8, zFront]);
@@ -775,22 +830,19 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     }
 
     const states: AgvState[] = list.map((cfg, index) => {
-      // CAD 车位是整齐的停机位；加一点确定性的停放偏移/角度，避免 146 台排成“小火车”
-      const seed = Array.from(cfg.id).reduce((n, ch) => n + ch.charCodeAt(0), 0) + index * 17;
-      const ox = (((seed * 37) % 100) / 100 - 0.5) * 0.72;
-      const oz = (((seed * 71 + 13) % 100) / 100 - 0.5) * 0.55;
-      const oyaw = (((seed * 53 + 7) % 100) / 100 - 0.5) * 0.3;
+      // 2026-12-26：DWG 车位是整齐的停机位；不再随机偏移/随机角度，不再编造电量/运行状态。
+      // 初始一律用 DWG 真值坐标与朝向；state 先按 idle（无遥测时不冒充运行中），battery 用 -1 表示未知。
       const y0 = cfg.y;
-      const x0 = cfg.x + ox;
-      const z0 = cfg.z + oz;
-      const yaw0 = cfg.yaw + oyaw;
+      const x0 = cfg.x;
+      const z0 = cfg.z;
+      const yaw0 = cfg.yaw;
       const st: AgvState = {
         cfg,
         cur: { x: x0, y: y0, z: z0, yaw: yaw0 },
         target: { x: x0, y: y0, z: z0, yaw: yaw0 },
-        battery: 38 + ((index * 17 + Math.floor(cfg.x * 3)) % 60),
+        battery: -1,
         load: false,
-        state: index % 7 === 0 ? 'idle' : 'running',
+        state: 'idle',
         speed: 0,
         groupKey: key,
         index,
@@ -818,6 +870,14 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
   const identityQ = new THREE.Quaternion();
   const armRootQ = new THREE.Quaternion().setFromAxisAngle(upAxis, Math.PI / 2);
   const partM = new THREE.Matrix4();
+  const payloadM = new THREE.Matrix4();
+  const payloadPos = new THREE.Vector3();
+  const payloadScale = new THREE.Vector3(1, 1, 1);
+  const craneRackOps: CraneRackOp[] = [];
+
+  function drainCraneRackOps(): CraneRackOp[] {
+    return craneRackOps.splice(0, craneRackOps.length);
+  }
 
   function update(t: number, dt: number, telemetry: TelemetrySnapshot | null, cameraPos?: THREE.Vector3) {
     craneT.clear();
@@ -835,17 +895,42 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     // 堆垛机
     for (const st of cranes.values()) {
       const tt = craneT.get(st.cfg.id);
+      const scaleY = st.cfg.mastHeight / CRANE_MODEL_HEIGHT;
       if (tt) {
         st.hasTelemetry = true;
         st.target.x = THREE.MathUtils.clamp(tt.x, st.cfg.x0, st.cfg.x1);
         st.target.lift = THREE.MathUtils.clamp(tt.lift, 1.2, 20.6);
         st.target.fork = THREE.MathUtils.clamp(tt.fork, -0.9, 0.9);
         st.load = !!tt.load;
+        // 货叉方向：+ → 场景 +Z（南侧内排），- → 北侧内排；货叉收回 0 后保留最近方向
+        if (Math.abs(tt.fork) > 0.02) st.lastSide = tt.fork > 0 ? 1 : -1;
+        const sideNow: 1 | -1 = Math.abs(tt.fork) > 0.02 ? (tt.fork > 0 ? 1 : -1) : st.lastSide;
+        const forkTopWorld = CRANE_FORK_TOP_LOCAL * scaleY;
+        // 用 PLC 原始 platformHasGoodsFront/Back 合并后的 load 边沿判定取货/放货完成：
+        //  - false → true：货物已从货位取到货叉/载货台 → 隐藏源货位、货叉/载货台上出现托盘；
+        //  - true → false：货物已从货叉放到目标货位 → 目标货位出现托盘、载货台清空。
+        if (st.prevLoad === null) {
+          st.prevLoad = !!tt.load;
+          if (tt.load) st.payload = { slotKey: null, side: sideNow, rowOffset: DEFAULT_ROW_OFFSET };
+        } else if (!st.prevLoad && tt.load) {
+          const res = resolveCraneSlot(layout, st.cfg, tt.x, tt.lift, forkTopWorld, sideNow);
+          st.payload = res
+            ? { slotKey: res.key, side: sideNow, rowOffset: res.rowOffset }
+            : { slotKey: null, side: sideNow, rowOffset: DEFAULT_ROW_OFFSET };
+          if (res) craneRackOps.push({ type: 'pick', slotKey: res.key, pose: res.pose });
+          st.prevLoad = true;
+        } else if (st.prevLoad && !tt.load) {
+          const res = resolveCraneSlot(layout, st.cfg, tt.x, tt.lift, forkTopWorld, sideNow);
+          if (res) craneRackOps.push({ type: 'place', slotKey: res.key, pose: res.pose });
+          st.payload = null;
+          st.prevLoad = false;
+        } else {
+          st.prevLoad = !!tt.load;
+        }
       }
       st.cur.x += (st.target.x - st.cur.x) * kC;
       st.cur.lift += (st.target.lift - st.cur.lift) * kC;
       st.cur.fork += (st.target.fork - st.cur.fork) * kC;
-      const scaleY = st.cfg.mastHeight / CRANE_MODEL_HEIGHT;
       if (st.rig) {
         // 实例化路径：根矩阵 × 载货台（局部 y 覆盖）× 货叉（局部 z 覆盖）
         st.rootM.compose(tmpP.set(st.cur.x, 0, st.cfg.z), identityQ, tmpS.set(1, scaleY, 1));
@@ -859,6 +944,21 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
         if (st.carriage) st.carriage.position.y = st.cur.lift / scaleY;
         if (st.fork) st.fork.position.z = st.forkBaseZ + st.cur.fork * FORK_TRAVEL;
       }
+      // 载荷托盘：载货中跟随载货台 lift/x；货叉未收回时随货叉沿巷道横向伸出/收回
+      if (st.payloadMesh) {
+        if (st.payload) {
+          const dir = Math.abs(st.cur.fork) > 0.02 ? Math.sign(st.cur.fork) : st.payload.side;
+          const ratio = Math.min(1, Math.abs(st.cur.fork) / 0.9);
+          const px = st.cur.x;
+          const py = st.cur.lift + CRANE_FORK_TOP_LOCAL * scaleY + PALLET_BOX.h / 2;
+          const pz = st.cfg.z + dir * ratio * st.payload.rowOffset;
+          payloadM.compose(payloadPos.set(px, py, pz), identityQ, payloadScale.set(1, 1, 1));
+          st.payloadMesh.matrix.copy(payloadM);
+          st.payloadMesh.visible = true;
+        } else {
+          st.payloadMesh.visible = false;
+        }
+      }
     }
     for (const rig of craneRigs.values()) rig.commit();
 
@@ -867,6 +967,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     let armUpdated = false;
     for (const st of arms.values()) {
       const tt = armT.get(st.cfg.id);
+      st.hasTelemetry = !!tt;
       let raw: number;
       if (tt) {
         st.state = tt.state;
@@ -876,8 +977,8 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
         const target = raw + st.offset + st.idxOffset;
         st.curPhase += (target - st.curPhase) * kA;
       } else {
-        raw = (t * 0.11 + st.curPhase) % 1;
-        st.curPhase += 0.11 * dt;
+        // 电控暂无机械臂点表：没有遥测时不播放演示循环、不伪造运行状态；保持静态姿态。
+        raw = st.curPhase;
       }
       // 3F 以外视角实例化机械臂整组不可见：相位继续推进，但跳过矩阵写入
       if (st.rig && !armsVisible) continue;
@@ -921,7 +1022,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       }
       if (st.rig) {
         // 根矩阵：位置 + 面向输送线（绕 Y +90°）
-        st.rootM.compose(tmpP.set(st.cfg.x, st.cfg.y, ARM_Z), armRootQ, tmpS.set(1, 1, 1));
+        st.rootM.compose(tmpP.set(st.cfg.x, st.cfg.y, st.cfg.z), armRootQ, tmpS.set(1, 1, 1));
         st.rig.setInstance(st.rigIndex, st.rootM, (n) => {
           const j = st.jointByNode.get(n);
           return j ? j.local : null;
@@ -936,7 +1037,7 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
       // 隐藏楼层不更新（省 CPU 与实例矩阵上传）
       if (!floorGroups[grp.floor].visible) continue;
       if (grp.glbGroup && grp.lowGroup && cameraPos) {
-        // 同一楼层+车型可能横跨多个辅助车间（如 3F E10TH 的 16 台分布很开）。
+        // 同一楼层+车型可能横跨多个区域（如 3F E10TH 在缠膜机旁、C10 在入库线北端与后道车间东端）。
         // 若按批次平均中心切换 LOD，镜头贴近其中一台时仍可能只看到远景代理盒。
         // 改用“离镜头最近的一台”为整个实例批次切高/低模。
         let dist = Infinity;
@@ -1031,5 +1132,5 @@ export function buildEquipment(layout: SiteLayout, mats: SceneMaterials, models:
     return null;
   }
 
-  return { group, floorGroups, pickables, cranes, arms, agvs, agvGroups, getAnchor, update };
+  return { group, floorGroups, pickables, cranes, arms, agvs, agvGroups, getAnchor, update, drainCraneRackOps };
 }

@@ -22,19 +22,19 @@ floors:
     label: 1F
     name: 出库与缓存层
     elevation: 0
-    description: 库端输送 48 段 · 西翼出库/空托盘/缠膜区（19 接驳口 + 16 条横向线 + 离线缠膜/整形）· AGV 56 台
+    description: 库端输送 48 段 · 西翼出库/空托盘/缠膜区（19 接驳口 + 16 条横向线 + 离线缠膜/整形）· AGV 48 台（E10TC）· 充电桩 16
     accent: '#E8A04A'
   - id: 2F
     label: 2F
     name: 入库输送层
     elevation: 6
-    description: 2F 入库输送 3 段 · 西端占位块 9 个 · 离线缠膜 1 台
+    description: 2F 入库输送 3 段 · 西端占位块 9 个 · 离线缠膜 1 台 · AGV 32 台（E10TC 21 + E10TH 11）· 充电桩 11
     accent: '#57C7E8'
   - id: 3F
     label: 3F
     name: 入库与 AGV 层
     elevation: 12
-    description: 3F 入库输送 63 段 · 东端占位块 13 个 · AGV 21 台 · 充电桩 6
+    description: 3F 入库输送 63 段 · 东端占位块 13 个 · AGV 13 台（C10 9 + E10TH 4）· 充电桩 6
     accent: '#F0C45A'
 
 # 相机机位：坐标为 three.js 世界坐标（米，Y 向上）。
@@ -65,14 +65,14 @@ cameras:
     floor: 2F
   - id: inbound
     label: 3F 入库
-    description: 3F 入库输送线（63 段）· 东端占位块 · AGV 21 台 · 充电桩 6
+    description: 3F 入库输送线（63 段）· 东端占位块 · AGV 13 台（C10 9 + E10TH 4）· 充电桩 6
     position: [174, 34, 122]
     target: [144, 12, 100]
     fov: 44
     floor: 3F
   - id: agv
     label: 1F 接驳
-    description: 1F 西翼 · 出库/空托盘/缠膜区 · 19 接驳口 · 16 条横向线 · AGV 56 台
+    description: 1F 西翼 · 出库/空托盘/缠膜区 · 19 接驳口 · 16 条横向线 · AGV 48 台 · 充电桩 16
     position: [-16, 18, 130]
     target: [6, 0.5, 80]
     fov: 44

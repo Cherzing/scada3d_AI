@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import YAML from 'yaml';
 import path from 'node:path';
 import test from 'node:test';
 import { findProjectRoot } from '../config.js';
@@ -47,7 +48,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(boot.site.scenarios[0].id, 'crane-fork');
   assert.equal(boot.site.scenarios[0].code, '20');
 
-  assert.equal(boot.devices.length, 34);
+  assert.equal(boot.devices.length, 70);
   const ul03 = boot.devices.find((d: any) => d.id === 'UL03');
   assert.equal(ul03.name, '3 号堆垛机');
   assert.equal(ul03.type, 'stacker');
@@ -69,14 +70,29 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(siteMetrics.positionsTotal, 42336);
   assert.equal(siteMetrics.craneTotal, 12);
   assert.equal(siteMetrics.agvTotal, 146);
-  assert.equal(siteMetrics.armTotal, 8);
+  assert.equal(siteMetrics.armTotal, 7);
   assert.equal(siteMetrics.conveyorTotal, 740);
   // 演示模式：在库托盘数与三维画面同源（shared/demo-occupancy：27833 / 42336 ≈ 65.7%）
   assert.equal(siteMetrics.palletsStored, 27833, `pallets=${siteMetrics.palletsStored}`);
   assert.equal(siteMetrics.occupancyPct, Math.round((siteMetrics.palletsStored / 42336) * 1000) / 10);
   assert.ok(siteMetrics.occupancyPct >= 65 && siteMetrics.occupancyPct <= 67, `occupancy=${siteMetrics.occupancyPct}`);
-  assert.ok(siteMetrics.craneRunning >= 8 && siteMetrics.craneRunning <= 11, `craneRunning=${siteMetrics.craneRunning}`);
-  assert.ok(siteMetrics.armWorking >= 6 && siteMetrics.armWorking <= 8, `armWorking=${siteMetrics.armWorking}`);
+  // 堆垛机演示运动已删除：模拟器不生成 cranes 遥测，运行数用 null 表示未接入（不伪造 8~11 台运行）
+  assert.equal(siteMetrics.craneRunning, null);
+  assert.equal(boot.telemetry.cranes.length, 0);
+  // 电控部未提供机械臂/提升机点表：静态模型存在 ≠ 数据已接入。模拟器不伪造手臂或提升机遥测。
+  assert.equal(siteMetrics.armWorking, null);
+  assert.equal(boot.telemetry.arms.length, 0);
+  assert.equal(boot.telemetry.lifts?.length ?? 0, 0);
+  {
+    // 等待若干遥测推送周期（默认 4 Hz）后仍为空；且设备台账中没有任何提升机登记或演练场景。
+    await new Promise((r) => setTimeout(r, 650));
+    const later = unwrap(await api(ctx, 'GET', '/api/state'));
+    assert.equal(later.telemetry.lifts?.length ?? 0, 0, 'lifts stays empty across telemetry ticks');
+    assert.ok(!later.telemetry.lifts?.some((l: any) => /^(HT1|HT2|CL-2F-)/.test(l.id)), 'static HT1/HT2 lifts never appear in telemetry');
+    assert.ok(!boot.devices.some((d: any) => d.type === 'lift' || /^(HT1|HT2|CL-2F-)|^D-LF0[12]$/.test(d.id)), 'static HT1/HT2 lifts are not devices.yaml entries');
+    const siteConfig = YAML.parse(readFileSync(path.join(findProjectRoot(), 'config/site.yaml'), 'utf8'));
+    assert.ok(!(siteConfig.scenarios ?? []).some((s: any) => /^D-LF|^CL-2F-|^HT[12]$/.test(String(s.deviceId))), 'no demo scenario for a lift');
+  }
   assert.ok(siteMetrics.agvActive >= 12 && siteMetrics.agvActive <= 24, `agvActive=${siteMetrics.agvActive}`);
   assert.ok(siteMetrics.conveyorRunning >= 580 && siteMetrics.conveyorRunning <= 660, `conveyorRunning=${siteMetrics.conveyorRunning}`);
   assert.ok(siteMetrics.inboundToday >= 1200 && siteMetrics.inboundToday <= 1330, `inbound=${siteMetrics.inboundToday}`);
@@ -89,23 +105,19 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(boot.epoch, health.epoch);
   assert.equal(boot.mode, 'simulator');
 
-  // 遥测：12 cranes / 16 AGV（devices.yaml 登记的车位）/ 0 arms / 3 楼层 conveyor，synthetic=true，坐标在约定安全范围内
-  assert.equal(boot.telemetry.cranes.length, 12);
+  // 遥测：0 cranes（演示运动已删除）/ 16 AGV（devices.yaml 登记的车位）/ 0 arms / 3 楼层 conveyor，synthetic=true
+  assert.equal(boot.telemetry.cranes.length, 0);
   assert.equal(boot.telemetry.agvs.length, 16);
   assert.equal(boot.telemetry.arms.length, 0);
   assert.equal(boot.telemetry.conveyors.length, 3);
   assert.equal(boot.telemetry.synthetic, true);
-  for (const crane of boot.telemetry.cranes) {
-    assert.ok(crane.x >= 8.2 && crane.x <= 121.6, `crane x out of range: ${crane.x}`);
-    assert.ok(crane.lift >= 1.0 && crane.lift <= 20.6, `crane lift out of range: ${crane.lift}`);
-    assert.ok(crane.fork >= -0.9 && crane.fork <= 0.9, `crane fork out of range: ${crane.fork}`);
-    assert.ok(['running', 'idle', 'alarm'].includes(crane.state));
-    assert.equal(typeof crane.aisle, 'number');
-  }
+  // 车位包络来自 data-source/agv_spots.json（DWG 重解析 102 个唯一车位）：
+  //   1F 西翼 x −4.93..15.14 / z 35.76..120.59；2F x −5.03..14.02（西翼）+ 107.77..110.58（南侧）/ z 12.89..120.59；
+  //   3F x 106.37..201.25（南侧 3F-S + 入库线 3F-E1 + 东端 3F-E2）/ z 12.89..117.54。
   const agvRanges: Record<string, { x: [number, number]; z: [number, number] }> = {
-    '1F': { x: [-13, 18], z: [34, 123] },
-    '2F': { x: [-23, -9], z: [-76, 61] },
-    '3F': { x: [140, 152], z: [96, 121] },
+    '1F': { x: [-6, 17], z: [34, 123] },
+    '2F': { x: [-6, 112], z: [11, 123] },
+    '3F': { x: [105, 203], z: [11, 121] },
   };
   const floorById = new Map(boot.devices.map((d: any) => [d.id, d.floor]));
   for (const agvTele of boot.telemetry.agvs) {
@@ -116,8 +128,10 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
     // y 必须是楼面标高 0/6/12（不含模型贴地偏移）
     const elevation = { '1F': 0, '2F': 6, '3F': 12 }[String(floorById.get(agvTele.id)) as '1F' | '2F' | '3F'];
     assert.equal(agvTele.y, elevation, `${agvTele.id} y=${agvTele.y}`);
-    assert.ok(agvTele.battery >= 0 && agvTele.battery <= 100);
-    assert.ok(['running', 'idle', 'charging', 'alarm'].includes(agvTele.state));
+    // 2026-12-26: 删除 AGV 演示电量/状态/小幅摆动 → 无遥测时 battery=-1（未知）、state 仅 idle/alarm
+    assert.equal(agvTele.battery, -1);
+    assert.ok(['idle', 'alarm'].includes(agvTele.state));
+    assert.equal(agvTele.speed, 0);
   }
   for (const arm of boot.telemetry.arms) {
     assert.ok(arm.phase >= 0 && arm.phase < 1, `arm phase ${arm.phase}`);
@@ -126,7 +140,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   }
   // 遥测是“确定性时间函数”：同一时刻字段稳定，无 NaN
   assert.ok(!JSON.stringify(boot.telemetry).includes('null'));
-  assert.equal(boot.telemetry.cranes[0].id, 'UL01');
+  assert.equal(boot.telemetry.cranes.length, 0);
 
   const site = unwrap(await api(ctx, 'GET', '/api/site'));
   assert.equal(site.site.name, '恒安纸业 · 重庆三期');
@@ -138,7 +152,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.ok(state.seq >= boot.seq); // 两次请求之间 metrics/telemetry 定时推送会推进 seq
   assert.equal(state.configVersion, boot.configVersion);
   assert.deepEqual(state.alarms, []);
-  assert.equal(state.telemetry.cranes.length, 12);
+  assert.equal(state.telemetry.cranes.length, 0);
   assert.equal(state.metrics.link.mode, 'simulator');
   assert.equal(typeof state.metrics.site.occupancyPct, 'number');
   assert.equal(state.epoch, boot.epoch);
@@ -153,7 +167,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.ok(metrics.seq >= boot.seq);
 });
 
-test('遥测与指标联动：告警设备 state=alarm（堆垛机/AGV/输送机），running 仍在合理区间，站点 KPI 范围正确', async (t) => {
+test('遥测与指标联动：告警设备 state=alarm（AGV/输送机），堆垛机不生成演示遥测，站点 KPI 范围正确', async (t) => {
   const ctx = await startTestRuntime();
   t.after(() => ctx.close());
 
@@ -162,10 +176,11 @@ test('遥测与指标联动：告警设备 state=alarm（堆垛机/AGV/输送机
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }); // F3-WRAP1
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'conveyor-jam' } }); // CP32 (2F)
   const state = unwrap(await api(ctx, 'GET', '/api/state'));
-  const crane = state.telemetry.cranes.find((c: any) => c.id === 'UL03');
-  assert.equal(crane.state, 'alarm');
-  assert.equal(crane.moving, false);
-  assert.equal(crane.velocity, 0);
+  // 堆垛机演示运动已删除：告警仍进入事实库，但遥测里不再伪造 UL03 的位置/state
+  assert.equal(state.telemetry.cranes.length, 0);
+  const ul03Alarms = unwrap(await api(ctx, 'GET', '/api/alarms?deviceId=UL03'));
+  assert.equal(ul03Alarms.length, 1);
+  assert.equal(ul03Alarms[0].code, '20');
   const agv = state.telemetry.agvs.find((a: any) => a.id === '12112');
   assert.equal(agv.state, 'alarm');
   assert.equal(agv.speed, 0);
@@ -178,14 +193,15 @@ test('遥测与指标联动：告警设备 state=alarm（堆垛机/AGV/输送机
   assert.equal(state.telemetry.conveyors.find((c: any) => c.floor === '3F').running, true);
   // 告警不破坏站点指标区间
   const site = state.metrics.site;
-  assert.ok(site.craneRunning >= 8 && site.craneRunning <= 11);
-  assert.ok(site.armWorking >= 6 && site.armWorking <= 8);
+  assert.equal(site.craneRunning, null);
+  assert.equal(site.armWorking, null);
   assert.ok(site.agvActive >= 12 && site.agvActive <= 24);
   assert.ok(site.conveyorRunning >= 580 && site.conveyorRunning <= 660);
   // 所有 AGV 的 y 只能是 0/6/12；x/z 始终在安全走廊内
   for (const a of state.telemetry.agvs) assert.ok([0, 6, 12].includes(a.y), `agv ${a.id} y=${a.y}`);
   // 今日循环数再次核对范围（不超过当天秒数 / 最短周期）
-  for (const a of state.telemetry.arms) assert.ok(a.cycles >= 0 && a.cycles < 100_000);
+  // 没有真实机械臂遥测时不该有可被渲染的假循环数据。
+  assert.equal(state.telemetry.arms.length, 0);
 });
 
 test('错误信封：404 / 非法 JSON / 400 查询参数；未知 /api 返回 JSON 而非 HTML', async (t) => {
@@ -560,7 +576,7 @@ test('遥测覆盖：simulator 模式忽略覆盖；http 模式使用真实遥�
   assert.equal(simPost.body.data.counts.cranes, 12);
   const simState = unwrap(await api(sim, 'GET', '/api/state'));
   assert.equal(simState.telemetry.synthetic, true);
-  assert.equal(simState.telemetry.cranes[0].x !== 20, true); // 仍是生成的演示遥测
+  assert.equal(simState.telemetry.cranes.length, 0); // 演示堆垛机运动已删除，覆盖不生效也不生成
 
   // 校验 / 鉴权
   const noToken = await api(sim, 'POST', '/api/ingest/telemetry', { body: { cranes } });
@@ -659,4 +675,151 @@ test('allowAck=false：REST ack/clear 返回 403，但事件驱动的演练仍�
   assert.equal(demoClear.status, 200);
   assert.equal(demoClear.body.data.record.status, 'cleared');
   assert.equal(unwrap(await api(ctx, 'GET', '/api/alarms?status=active')).length, 0);
+});
+
+
+/* -------------------------------------------------------------------------- */
+/*            S7 整块采集：/api/ingest/state → telemetry / KPI / 告警           */
+/* -------------------------------------------------------------------------- */
+
+test('S7 整块采集状态：/api/ingest/state 鉴权、schema、http 模式生效、simulator 忽略；stackerStates/conveyorStates 与 KPI', async (t) => {
+  // ---- simulator 模式：覆盖保存但不生效 ----
+  const sim = await startTestRuntime();
+  t.after(() => sim.close());
+  const stackerStates = Array.from({ length: 12 }, (_, i) => {
+    const n = i + 1;
+    return {
+      id: `UL${String(n).padStart(2, '0')}`,
+      plcId: `PLC-UL${String(n).padStart(2, '0')}`,
+      online: true,
+      deviceMode: 6,
+      deviceStatus: 2,
+      xPos: 60000,
+      yPos: 9000,
+      commStatus: 0x7004,
+      isException: false,
+      exceptionCode: 0,
+      exceptionTime: '',
+      exceptionDesc: '',
+    };
+  });
+  const conveyorStates = [
+    { id: 'P32001', plcId: 'PLC-CP32', line: 'CP32', floor: '3F', online: true, deviceMode: 2, deviceStatus: 2, motorDriver: 1, commStatus: 0x7004, location: true, containerNo: '8888888888', isAbnormal: true, abnormalCode: 1, abnormalDesc: 0, abnormalTime: '2026-11-25 03:56:02.' },
+    { id: 'P32003', plcId: 'PLC-CP32', line: 'CP32', floor: '3F', online: true, deviceMode: 2, deviceStatus: 2, motorDriver: 1, commStatus: 0x7004, location: false, containerNo: '', isAbnormal: false, abnormalCode: 0, abnormalDesc: 0, abnormalTime: '' },
+    { id: 'P33001', plcId: 'PLC-CP33', line: 'CP33', floor: '3F', online: true, isAbnormal: false },
+    { id: 'P34001', plcId: 'PLC-CP34', line: 'CP34', floor: '3F', online: false, isAbnormal: false },
+  ];
+  const simPost = await api(sim, 'POST', '/api/ingest/state', {
+    token: TEST_EDGE_TOKEN,
+    body: { stackerStates, conveyorStates },
+  });
+  assert.equal(simPost.status, 200);
+  assert.equal(simPost.body.data.accepted, true);
+  assert.equal(simPost.body.data.applied, false);
+  assert.equal(simPost.body.data.counts.stackerStates, 12);
+  assert.equal(simPost.body.data.counts.conveyorStates, 4);
+  const simState = unwrap(await api(sim, 'GET', '/api/state'));
+  assert.equal(simState.telemetry.synthetic, true);
+
+  // 鉴权 / schema / 空体
+  const noToken = await api(sim, 'POST', '/api/ingest/state', { body: { stackerStates } });
+  assert.equal(noToken.status, 401);
+  const badShape = await api(sim, 'POST', '/api/ingest/state', {
+    token: TEST_EDGE_TOKEN,
+    body: { stackerStates: [{ id: '', xPos: 'bad' }] },
+  });
+  assert.equal(badShape.status, 400);
+  assert.match(badShape.body.msg, /状态数据结构/);
+  const empty = await api(sim, 'POST', '/api/ingest/state', { token: TEST_EDGE_TOKEN, body: {} });
+  assert.equal(empty.status, 400);
+
+  // ---- http（真实）模式 ----
+  const real = await startTestRuntime({ overrides: { source: { mode: 'http' } } });
+  t.after(() => real.close());
+  const cranes = stackerStates.map((s, i) => ({
+    id: s.id, x: 30 + i, lift: 5, fork: 0, load: false, moving: true, velocity: 1.2, state: 'running', aisle: i + 1,
+  }));
+  const post = await api(real, 'POST', '/api/ingest/state', {
+    token: TEST_EDGE_TOKEN,
+    body: {
+      stackerStates,
+      conveyorStates,
+      cranes,
+      conveyors: [
+        { id: 'CP32', floor: '3F', running: false, speed: 0, phase: 0.5, alarm: true, total: 2, online: 2, abnormal: 1 },
+        { id: 'CP33', floor: '3F', running: false, speed: 0, phase: 0.5, alarm: false, total: 1, online: 1, abnormal: 0 },
+        { id: 'CP34', floor: '3F', running: false, speed: 0, phase: 0.5, alarm: false, total: 1, online: 0, abnormal: 0 },
+      ],
+      conveyorPhase: 0.5,
+      ts: Date.now(),
+    },
+  });
+  assert.equal(post.status, 200);
+  assert.equal(post.body.data.applied, true);
+  assert.equal(post.body.data.counts.stackerStates, 12);
+  assert.equal(post.body.data.counts.conveyorStates, 4);
+  assert.equal(post.body.data.counts.cranes, 12);
+  assert.equal(post.body.data.counts.conveyors, 3);
+  assert.equal(post.body.data.counts.conveyorLines, 3);
+
+  const state = unwrap(await api(real, 'GET', '/api/state'));
+  assert.equal(state.telemetry.synthetic, false);
+  assert.equal(state.telemetry.stackerStates.length, 12);
+  assert.equal(state.telemetry.conveyorStates.length, 4);
+  const p = state.telemetry.conveyorStates.find((s: any) => s.id === 'P32001');
+  assert.equal(p.isAbnormal, true);
+  assert.equal(p.abnormalCode, 1);
+  assert.equal(p.deviceMode, 2);
+  assert.equal(p.motorDriver, 1);
+  assert.equal(p.line, 'CP32');
+  const ul = state.telemetry.stackerStates.find((s: any) => s.id === 'UL01');
+  assert.equal(ul.deviceStatus, 2);
+  assert.equal(ul.xPos, 60000);
+  // KPI：整线告警汇总 + 在线/异常台数
+  assert.equal(state.metrics.site.conveyorReported, 4);
+  assert.equal(state.metrics.site.conveyorOnline, 3);
+  assert.equal(state.metrics.site.conveyorAbnormal, 1);
+  const lines = state.metrics.site.conveyorLines;
+  assert.equal(lines.length, 3);
+  assert.equal(lines.find((l: any) => l.id === 'CP32').alarm, true);
+  assert.equal(lines.find((l: any) => l.id === 'CP33').alarm, false);
+  assert.equal(state.metrics.site.stackerReported, 12);
+  assert.equal(state.metrics.site.stackerOnline, 12);
+  assert.equal(state.metrics.site.stackerAlarm, 0);
+  assert.equal(state.metrics.site.craneRunning, 12);
+
+  // 部分更新：只推 conveyorStates → stackerStates 沿用上次
+  const partial = await api(real, 'POST', '/api/ingest/state', {
+    token: TEST_EDGE_TOKEN,
+    body: { conveyorStates: conveyorStates.map((s) => (s.id === 'P32001' ? { ...s, isAbnormal: false, abnormalCode: 0 } : s)) },
+  });
+  assert.equal(partial.status, 200);
+  assert.equal(partial.body.data.counts.stackerStates, 12);
+  const state2 = unwrap(await api(real, 'GET', '/api/state'));
+  assert.equal(state2.telemetry.conveyorStates.find((s: any) => s.id === 'P32001').isAbnormal, false);
+  assert.equal(state2.telemetry.stackerStates.length, 12);
+
+  // 整块采集的告警仍走 /api/ingest/events：堆垛机 exceptionCode=122 → 短叉出叉超时；输送机 abnormalCode=1 → CONV-1 兜底
+  const evt = await api(real, 'POST', '/api/ingest/events', {
+    token: TEST_EDGE_TOKEN,
+    body: {
+      events: [
+        { eventId: 's7-ul01-1', deviceId: 'UL01', code: '20', state: 'raised', source: 's7', sourceTs: Date.now() - 1000 },
+        { eventId: 's7-p32001-1', deviceId: 'P32001', code: 'CONV-1', state: 'raised', source: 's7', sourceTs: Date.now() - 1000 },
+      ],
+    },
+  });
+  assert.equal(evt.status, 200);
+  assert.equal(evt.body.data.accepted, 2);
+  const ul01 = unwrap(await api(real, 'GET', '/api/alarms?deviceId=UL01'))[0];
+  assert.equal(ul01.label, '短叉出叉超时');
+  assert.equal(ul01.floor, '1F'); // devices.yaml 里 UL01 floor=1F（堆垛机贯穿三层，列表按配置楼层归属）
+  const convAlarm = unwrap(await api(real, 'GET', '/api/alarms?deviceId=P32001'))[0];
+  assert.equal(convAlarm.label, '输送机异常（原始码 1）');
+  assert.match(convAlarm.advice ?? '', /故障码表尚未提供/);
+  assert.equal(convAlarm.deviceType, 'conveyor');
+  assert.equal(convAlarm.floor, '3F');
+  assert.match(convAlarm.deviceName, /P32001/);
+  // 输送机 CONV-1 不会命中堆垛机 1 号码的“控制柜急停”
+  assert.notEqual(convAlarm.label, '控制柜急停');
 });
