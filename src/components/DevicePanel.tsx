@@ -411,6 +411,7 @@ export function DevicePanel() {
   const liveCrane = useAppStore((s) => s.telemetry?.cranes?.find((c) => c.id === selectedDeviceId));
   const liveArm = useAppStore((s) => s.telemetry?.arms?.find((a) => a.id === selectedDeviceId));
   const liveLift = useAppStore((s) => s.telemetry?.lifts?.find((l) => l.id === selectedDeviceId));
+  const liveAgv = useAppStore((s) => s.telemetry?.agvs?.find((a) => a.id === selectedDeviceId));
   const clearSelection = useAppStore((s) => s.clearSelection);
   const setOverlay = useAppStore((s) => s.setOverlay);
   const linkMode = useAppStore((s) => s.metrics?.link.mode);
@@ -440,7 +441,7 @@ export function DevicePanel() {
     : '该设备由现场配置接入，三维场景已同步定位。');
   const activeCritical = active.some((a) => a.severity === 'critical' && a.status === 'active');
   const acknowledged = active.length > 0 && active.every((a) => a.status === 'acknowledged');
-  const isTelemetryPending = (type === 'arm' && !liveArm) || (type === 'lift' && !liveLift) || (type === 'stacker' && !liveCrane && active.length === 0);
+  const isTelemetryPending = (type === 'arm' && !liveArm) || (type === 'lift' && !liveLift) || (type === 'stacker' && !liveCrane && active.length === 0) || (type === 'agv' && !liveAgv && active.length === 0);
   const statusText = isStaticLift ? '静态模型 · 未接数据' : isTelemetryPending ? '遥测待接入' : active.length === 0 ? '运行正常' : acknowledged ? '已确认 · 处理中' : activeCritical ? '紧急告警' : '告警中';
   const statusTone = isStaticLift || isTelemetryPending ? 'default' : active.length === 0 ? 'ok' : acknowledged ? 'ack' : activeCritical ? 'critical' : 'warning';
   const mode = metrics?.link.mode;

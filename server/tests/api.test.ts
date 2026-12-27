@@ -44,9 +44,11 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(boot.site.floors.length, 3);
   assert.equal(boot.site.zones.length, 5);
   assert.equal(boot.site.cameras.length, 6);
-  assert.equal(boot.site.scenarios.length, 5);
+  assert.equal(boot.site.scenarios.length, 3);
   assert.equal(boot.site.scenarios[0].id, 'crane-fork');
   assert.equal(boot.site.scenarios[0].code, '20');
+  // AGV 虚拟数据已删除：不再有指向 AGV 设备（12112 / 404）的演示场景
+  assert.ok(!boot.site.scenarios.some((s: any) => s.deviceId === '12112' || s.deviceId === '404'));
 
   assert.equal(boot.devices.length, 70);
   const ul03 = boot.devices.find((d: any) => d.id === 'UL03');
@@ -93,7 +95,9 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
     const siteConfig = YAML.parse(readFileSync(path.join(findProjectRoot(), 'config/site.yaml'), 'utf8'));
     assert.ok(!(siteConfig.scenarios ?? []).some((s: any) => /^D-LF|^CL-2F-|^HT[12]$/.test(String(s.deviceId))), 'no demo scenario for a lift');
   }
-  assert.ok(siteMetrics.agvActive >= 12 && siteMetrics.agvActive <= 24, `agvActive=${siteMetrics.agvActive}`);
+  // AGV 虚拟数据已删除：模拟器不生成 agvs 遥测，活跃数用 null 表示未接入（不再伪造 12~24 台）
+  assert.equal(siteMetrics.agvActive, null);
+  assert.equal(boot.telemetry.agvs.length, 0);
   assert.ok(siteMetrics.conveyorRunning >= 580 && siteMetrics.conveyorRunning <= 660, `conveyorRunning=${siteMetrics.conveyorRunning}`);
   assert.ok(siteMetrics.inboundToday >= 1200 && siteMetrics.inboundToday <= 1330, `inbound=${siteMetrics.inboundToday}`);
   assert.ok(siteMetrics.outboundToday >= 1050 && siteMetrics.outboundToday <= 1180, `outbound=${siteMetrics.outboundToday}`);
@@ -105,34 +109,12 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.equal(boot.epoch, health.epoch);
   assert.equal(boot.mode, 'simulator');
 
-  // 遥测：0 cranes（演示运动已删除）/ 16 AGV（devices.yaml 登记的车位）/ 0 arms / 3 楼层 conveyor，synthetic=true
+  // 遥测：0 cranes / 0 AGV / 0 arms / 3 楼层 conveyor，synthetic=true
   assert.equal(boot.telemetry.cranes.length, 0);
-  assert.equal(boot.telemetry.agvs.length, 16);
+  assert.equal(boot.telemetry.agvs.length, 0);
   assert.equal(boot.telemetry.arms.length, 0);
   assert.equal(boot.telemetry.conveyors.length, 3);
   assert.equal(boot.telemetry.synthetic, true);
-  // 车位包络来自 data-source/agv_spots.json（DWG 重解析 102 个唯一车位）：
-  //   1F 西翼 x −4.93..15.14 / z 35.76..120.59；2F x −5.03..14.02（西翼）+ 107.77..110.58（南侧）/ z 12.89..120.59；
-  //   3F x 106.37..201.25（南侧 3F-S + 入库线 3F-E1 + 东端 3F-E2）/ z 12.89..117.54。
-  const agvRanges: Record<string, { x: [number, number]; z: [number, number] }> = {
-    '1F': { x: [-6, 17], z: [34, 123] },
-    '2F': { x: [-6, 112], z: [11, 123] },
-    '3F': { x: [105, 203], z: [11, 121] },
-  };
-  const floorById = new Map(boot.devices.map((d: any) => [d.id, d.floor]));
-  for (const agvTele of boot.telemetry.agvs) {
-    const range = agvRanges[String(floorById.get(agvTele.id))];
-    assert.ok(range, `unknown agv ${agvTele.id}`);
-    assert.ok(agvTele.x >= range.x[0] - 0.01 && agvTele.x <= range.x[1] + 0.01, `${agvTele.id} x=${agvTele.x}`);
-    assert.ok(agvTele.z >= range.z[0] - 0.01 && agvTele.z <= range.z[1] + 0.01, `${agvTele.id} z=${agvTele.z}`);
-    // y 必须是楼面标高 0/6/12（不含模型贴地偏移）
-    const elevation = { '1F': 0, '2F': 6, '3F': 12 }[String(floorById.get(agvTele.id)) as '1F' | '2F' | '3F'];
-    assert.equal(agvTele.y, elevation, `${agvTele.id} y=${agvTele.y}`);
-    // 2026-12-26: 删除 AGV 演示电量/状态/小幅摆动 → 无遥测时 battery=-1（未知）、state 仅 idle/alarm
-    assert.equal(agvTele.battery, -1);
-    assert.ok(['idle', 'alarm'].includes(agvTele.state));
-    assert.equal(agvTele.speed, 0);
-  }
   for (const arm of boot.telemetry.arms) {
     assert.ok(arm.phase >= 0 && arm.phase < 1, `arm phase ${arm.phase}`);
     // “今日循环”：从 0 起递增的合理值，而非 Unix 纪元累计的 2.5 亿级数字
@@ -145,7 +127,7 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   const site = unwrap(await api(ctx, 'GET', '/api/site'));
   assert.equal(site.site.name, '恒安纸业 · 重庆三期');
   assert.equal(site.floors.length, 3);
-  assert.equal(site.scenarios.length, 5);
+  assert.equal(site.scenarios.length, 3);
   assert.equal(site.configVersion, boot.configVersion);
 
   const state = unwrap(await api(ctx, 'GET', '/api/state'));
@@ -167,12 +149,11 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   assert.ok(metrics.seq >= boot.seq);
 });
 
-test('遥测与指标联动：告警设备 state=alarm（AGV/输送机），堆垛机不生成演示遥测，站点 KPI 范围正确', async (t) => {
+test('遥测与指标联动：输送机告警使该楼层遥测停转，堆垛机/AGV 不生成演示遥测，站点 KPI 范围正确', async (t) => {
   const ctx = await startTestRuntime();
   t.after(() => ctx.close());
 
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'crane-fork' } }); // UL03
-  await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }); // 12112
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }); // F3-WRAP1
   await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'conveyor-jam' } }); // CP32 (2F)
   const state = unwrap(await api(ctx, 'GET', '/api/state'));
@@ -181,10 +162,8 @@ test('遥测与指标联动：告警设备 state=alarm（AGV/输送机），堆�
   const ul03Alarms = unwrap(await api(ctx, 'GET', '/api/alarms?deviceId=UL03'));
   assert.equal(ul03Alarms.length, 1);
   assert.equal(ul03Alarms[0].code, '20');
-  const agv = state.telemetry.agvs.find((a: any) => a.id === '12112');
-  assert.equal(agv.state, 'alarm');
-  assert.equal(agv.speed, 0);
-  assert.equal(agv.y, 12);
+  // AGV 虚拟数据已删除：即使有告警，模拟器也不生成任何 AGV 遥测
+  assert.equal(state.telemetry.agvs.length, 0);
   // 2F 有输送机告警 → 2F 输送遥测停转，其余楼层仍运行
   const conv2F = state.telemetry.conveyors.find((c: any) => c.floor === '2F');
   assert.equal(conv2F.running, false);
@@ -195,10 +174,8 @@ test('遥测与指标联动：告警设备 state=alarm（AGV/输送机），堆�
   const site = state.metrics.site;
   assert.equal(site.craneRunning, null);
   assert.equal(site.armWorking, null);
-  assert.ok(site.agvActive >= 12 && site.agvActive <= 24);
+  assert.equal(site.agvActive, null);
   assert.ok(site.conveyorRunning >= 580 && site.conveyorRunning <= 660);
-  // 所有 AGV 的 y 只能是 0/6/12；x/z 始终在安全走廊内
-  for (const a of state.telemetry.agvs) assert.ok([0, 6, 12].includes(a.y), `agv ${a.id} y=${a.y}`);
   // 今日循环数再次核对范围（不超过当天秒数 / 最短周期）
   // 没有真实机械臂遥测时不该有可被渲染的假循环数据。
   assert.equal(state.telemetry.arms.length, 0);

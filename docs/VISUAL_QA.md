@@ -77,7 +77,7 @@ link resumed · WS reconnect restores live status · WS reconnect continues even
 ## 6. 仍然薄弱 / 未检查 / 需现场条件
 
 1. **真实 S7 从未接机**：`plcs.yaml` 全部是演示 IP/DB；节点地址、告警字位宽、心跳位、锁存语义、120ms 轮询压力、短脉冲丢失边界均未现场验证。接机前请用 `--dry-run`、`--simulate`、再小范围灰度。
-2. **真实 AGV/Lothar 未接**：`hengan_cq_wcs_backend` 是既有 RuoYi WCS（含 Lothar 接口配置），本项目的 AGV 遥测是模拟器；WCS/Lothar 与 3D 的映射、任务/库存/KPI 接入未实现，属后续集成点。
+2. **真实 AGV/Lothar 未接**：`hengan_cq_wcs_backend` 是既有 RuoYi WCS（含 Lothar 接口配置），AGV 虚拟遥测已删除（模拟器不再生成 agvs，模型静停在 DWG 车位）；WCS/Lothar 与 3D 的映射、任务/库存/KPI 接入未实现，属后续集成点。
 3. **MQTT/Redis Streams 未连真实 broker**：有适配器与单测，无现场集成。
 4. **WMS/库存 KPI 未接**：在库托盘、今日入/出库、吞吐、MTTR 为演示估算。
 5. **性能（本轮修正了上一版的虚高验收）**：上一版 HUD 用被 `Math.min(0.06, dt)` 钳位后的 dt 计算 FPS，永远显示 ≥16.7 FPS；独立 rAF 实测只有 **8–10 FPS**（Intel Iris Xe / Edge headless / 1600×1000 / DPR1，DC≈2.7k、TRI≈8.3M）。本轮已改为真实墙钟 dt，并做了货架托盘阴影裁剪、AGV 远景 LOD、props 静态合批（DC 3.7k→2.7k）、`quality=low` 关阴影/DPR0.8；**DWG 尺寸修正把货位从 21,600 增加到 42,336 后，总览又降到 5–7 FPS（DC≈3.3k、TRI≈13.9M）**；仍未达到 24 FPS，不能吹。未测 4K/多屏/低配工控机/Chrome/Firefox/Safari；`?quality=low` / `?post=on` 需按目标机验收。3D 场景对高分屏做了 DPR 上限但未逐机型调优。

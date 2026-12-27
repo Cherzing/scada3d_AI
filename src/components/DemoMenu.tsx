@@ -7,7 +7,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  ShieldAlert,
   Sparkles,
   X,
   Zap,
@@ -85,7 +84,7 @@ export function DemoMenu({ open, onClose }: { open: boolean; onClose: () => void
                   onClick={() => run(`sc:${s.id}`, { action: 'trigger', scenarioId: s.id, deviceId: s.deviceId, code: s.code }, `已注入 · ${s.label}`, true)}
                 >
                   <span className="demo-scenario__icon">
-                    {s.id === 'agv-estop' ? <ShieldAlert size={15} /> : s.id === 'crane-fork' ? <ArrowDownUp size={15} /> : <Flame size={15} />}
+                    {s.id === 'crane-fork' ? <ArrowDownUp size={15} /> : <Flame size={15} />}
                   </span>
                   <span className="demo-scenario__text">
                     <b>{s.label}</b>

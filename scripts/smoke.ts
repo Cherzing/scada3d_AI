@@ -198,10 +198,10 @@ async function main(): Promise<number> {
     const site = boot.metrics.site;
     check(
       'health + bootstrap 字段与布局总量',
-      health.status === 'ok' && health.mode === 'simulator' && boot.devices.length === 70 && boot.telemetry.cranes.length === 0 && boot.telemetry.agvs.length === 16 && boot.telemetry.arms.length === 0 && site.positionsTotal === 42336 && site.agvTotal === 146 && site.conveyorTotal === 740 && site.craneTotal === 12 && site.armTotal === 7,
-      `devices=${boot.devices.length} cranes=${boot.telemetry.cranes.length} agvs=${boot.telemetry.agvs.length} positions=${site.positionsTotal} AGV total=${site.agvTotal} conveyor total=${site.conveyorTotal} occupancy=${site.occupancyPct}%`,
+      health.status === 'ok' && health.mode === 'simulator' && boot.devices.length === 70 && boot.telemetry.cranes.length === 0 && boot.telemetry.agvs.length === 0 && boot.telemetry.arms.length === 0 && site.positionsTotal === 42336 && site.agvTotal === 146 && site.agvActive === null && site.conveyorTotal === 740 && site.craneTotal === 12 && site.armTotal === 7,
+      `devices=${boot.devices.length} cranes=${boot.telemetry.cranes.length} agvs=${boot.telemetry.agvs.length} agvActive=${site.agvActive} positions=${site.positionsTotal} AGV total=${site.agvTotal} conveyor total=${site.conveyorTotal} occupancy=${site.occupancyPct}%`,
     );
-    check('遥测：AGV y=楼面标高、arms cycles 为今日循环、synthetic=true', boot.telemetry.synthetic === true && boot.telemetry.agvs.every((a: any) => [0, 6, 12].includes(a.y)) && boot.telemetry.arms.every((a: any) => a.cycles >= 0 && a.cycles < 100000), `agv y 集合=${[...new Set(boot.telemetry.agvs.map((a: any) => a.y))].join('/')} arm cycles 范围=${Math.min(...boot.telemetry.arms.map((a: any) => a.cycles))}..${Math.max(...boot.telemetry.arms.map((a: any) => a.cycles))}`);
+    check('遥测：模拟器不生成 AGV / 堆垛机 / 机械臂遥测（agvs 恒为空），synthetic=true', boot.telemetry.synthetic === true && boot.telemetry.agvs.length === 0 && boot.telemetry.cranes.length === 0 && boot.telemetry.arms.length === 0 && site.agvActive === null, `agvs=${boot.telemetry.agvs.length} cranes=${boot.telemetry.cranes.length} arms=${boot.telemetry.arms.length} agvActive=${site.agvActive}`);
 
     // --- A3: demo trigger → WS raised → ack → acknowledged → clear → cleared ---
     console.log('\n  [A3] demo trigger → ack → clear（WS 实时事件）');
@@ -225,7 +225,7 @@ async function main(): Promise<number> {
     await sleep(120);
     const lastSeqBeforeClose = Math.max(...probe.messages.filter((m) => typeof m.seq === 'number').map((m) => m.seq));
     await probe.close();
-    const tA = await postData(baseUrl, '/api/demo/scenario', { action: 'trigger', scenarioId: 'agv-estop' });
+    const tA = await postData(baseUrl, '/api/demo/scenario', { action: 'trigger', scenarioId: 'conveyor-jam' });
     const tB = await postData(baseUrl, '/api/demo/scenario', { action: 'trigger', deviceId: 'UL05', code: '1037' });
     const probe2 = await connectWs(`${wsUrl}?lastSeq=${lastSeqBeforeClose}`);
     const hello2 = await probe2.waitFor((m) => m.type === 'hello');

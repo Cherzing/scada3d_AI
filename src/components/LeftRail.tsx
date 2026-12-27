@@ -63,8 +63,9 @@ export function LeftRail() {
     },
     {
       key: 'agv', label: 'AGV 编队', en: 'FLEET', icon: <Truck size={15} />,
+      // AGV 调度数据未接入：服务端不再生成虚拟 AGV 遥测，agvActive 为 null → 界面显示 —，不是 0 台运行。
       total: SCENE_TOTALS.agv, active: scaleActive(s?.agvActive, s?.agvTotal, SCENE_TOTALS.agv), unit: '台',
-      note: '1F 56 · 3F 21',
+      note: '1F 48 · 2F 32 · 3F 13 · 遥测待接入',
     },
     // 机械臂已恢复模型；电控遥测未接入，运行数由服务端置 null → 界面显示 —，不是 0 台运行。
     ...(SCENE_TOTALS.arm > 0
@@ -135,7 +136,7 @@ export function LeftRail() {
             );
           })}
         </div>
-        <div className="fleet-note" title={`运行/活跃数为已接入 ${devices.length} 台样本统计；立体库场景共 ${SCENE_TOTALS.crane} 台堆垛机、${SCENE_TOTALS.agv} 台 AGV、${SCENE_TOTALS.conveyor} 段输送机、${SCENE_TOTALS.arm} 台机械臂（模型已恢复，电控遥测未接入，运行数显示 —）。`}>
+        <div className="fleet-note" title={`运行/活跃数为已接入 ${devices.length} 台样本统计；立体库场景共 ${SCENE_TOTALS.crane} 台堆垛机、${SCENE_TOTALS.agv} 台 AGV、${SCENE_TOTALS.conveyor} 段输送机、${SCENE_TOTALS.arm} 台机械臂（模型已恢复，堆垛机/机械臂/AGV 电控遥测未接入，运行数显示 —）。`}>
           统计基于已接入 {devices.length} 台样本 · 场景 {SCENE_TOTALS.agv} AGV / {SCENE_TOTALS.conveyor} 段
         </div>
       </section>

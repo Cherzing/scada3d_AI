@@ -5,7 +5,8 @@
  *  - source.mode === 'simulator'：由设备清单生成确定性的演示数据（synthetic=true）。
  *      · 堆垛机：不生成演示运动/位置/状态（电控数据未经网关接入时不伪造）；cranes 恒为空数组，
  *        3D 模型保持静态，只有现场遥测（整块网关 / POST /api/ingest/telemetry）才会驱动其行走/起升/货叉；
- *      · AGV：按楼层给每条 AGV 固定静止车位（不摆动、不伪造电量/运行状态），y = 楼面标高 0/6/12（不含模型贴地偏移）；
+ *      · AGV：AGV 调度数据未接入，不生成演示遥测（agvs 恒为空数组，不伪造位置/状态/电量）；
+ *        3D 模型停在 DWG 车位，只有现场遥测（POST /api/ingest/telemetry 的 agvs）才会驱动；
  *      · 机械臂：电控点表未提供 → 不生成（arms 恒为空数组）；
  *      · 输送机：按楼层汇总为一条（1F/2F/3F），有该楼层输送机告警时 running=false、speed=0。
  *  - 其他模式：不伪造运动；返回 POST /api/ingest/telemetry 覆盖的真实遥测（synthetic=false），
@@ -15,7 +16,6 @@
  */
 import { z } from 'zod';
 import type {
-  AgvTelemetry,
   ArmTelemetry,
   ConveyorState,
   ConveyorTelemetry,
@@ -39,20 +39,6 @@ export const LAYOUT_DEVICE_TOTALS = {
   agv: 146,
   conveyor: 740,
 } as const;
-
-/** 演示模式下各楼层 AGV 的小幅往返参数（锚点 + 摆幅，均落在安全走廊范围内）。 */
-export const AGV_FLOOR_MOTION: Record<FloorId, { centerX: number; spacingX: number; amplitudeX: number }> = {
-  '1F': { centerX: -11, spacingX: 1.6, amplitudeX: 2.6 },
-  '2F': { centerX: -16, spacingX: 1.2, amplitudeX: 1.5 },
-  '3F': { centerX: 164, spacingX: 7.5, amplitudeX: 2.4 },
-};
-
-/** 各楼层 AGV 安全活动范围（米，three.js 世界坐标；与前端视觉校正解耦）。 */
-export const AGV_FLOOR_RANGES: Record<FloorId, { x: [number, number]; z: [number, number] }> = {
-  '1F': { x: [-20, -2], z: [-70, -8] },
-  '2F': { x: [-22, -10], z: [-75, 60] },
-  '3F': { x: [126, 202], z: [44, 58] },
-};
 
 const TWO_PI = Math.PI * 2;
 
@@ -239,71 +225,6 @@ function parseTsInput(value: string | number | undefined, nowMs: number): string
 
 /* --------------------------------- 生成器 --------------------------------- */
 
-function floorElevation(catalog: AlarmCatalog, floor: FloorId): number {
-  return catalog.site.floors.find((f) => f.id === floor)?.elevation ?? 0;
-}
-
-function generateAgvs(
-  catalog: AlarmCatalog,
-  _nowMs: number,
-  active: Set<string>,
-  anchors?: Map<string, { x: number; z: number; yaw: number }>,
-): AgvTelemetry[] {
-  // 2026-12-26：用户要求删除 AGV 演示电量/演示状态/小幅摆动。
-  // 有真实车位锚点（立体库场景）时只输出静止车位坐标；无遥测时电量 -1（未知）、状态 idle，
-  // 不再生成正弦摆动、假电量、假运行/充电状态。
-  const devices = catalog.enabledDevices.filter((d) => d.type === 'agv');
-  const groups = new Map<FloorId, typeof devices>();
-  for (const device of devices) {
-    const list = groups.get(device.floor) ?? [];
-    list.push(device);
-    groups.set(device.floor, list);
-  }
-  const result: AgvTelemetry[] = [];
-  for (const [floor, list] of groups) {
-    const range = AGV_FLOOR_RANGES[floor] ?? AGV_FLOOR_RANGES['1F'];
-    const motion = AGV_FLOOR_MOTION[floor] ?? AGV_FLOOR_MOTION['1F'];
-    const baseY = floorElevation(catalog, floor);
-    const zSpan = range.z[1] - range.z[0];
-    const n = Math.max(1, list.length);
-    list.forEach((device, j) => {
-      const isAlarm = active.has(device.id);
-      const anchor = anchors?.get(device.id);
-      const state: AgvTelemetry['state'] = isAlarm ? 'alarm' : 'idle';
-      if (anchor) {
-        // 真实车位：不动、不摆动
-        result.push({
-          id: device.id,
-          x: round(anchor.x, 3),
-          z: round(anchor.z, 3),
-          yaw: anchor.yaw,
-          y: round(baseY, 3),
-          load: false,
-          state,
-          battery: -1,
-          speed: 0,
-        });
-        return;
-      }
-      // 无真实锚点（模拟器）：停在固定车位（不再正弦摆动），电量未知、状态 idle（告警时为 alarm）
-      const anchorX = motion.centerX + (j - (n - 1) / 2) * motion.spacingX;
-      const laneZ = range.z[0] + (zSpan * (j + 0.5)) / n;
-      result.push({
-        id: device.id,
-        x: round(clamp(anchorX, range.x[0], range.x[1]), 3),
-        z: round(laneZ, 3),
-        yaw: 0,
-        y: round(baseY, 3),
-        load: false,
-        state,
-        battery: -1,
-        speed: 0,
-      });
-    });
-  }
-  return result;
-}
-
 function generateConveyors(catalog: AlarmCatalog, nowMs: number, active: Set<string>): ConveyorTelemetry[] {
   const u = nowMs / 1000;
   const devices = catalog.enabledDevices.filter((d) => d.type === 'conveyor');
@@ -335,8 +256,6 @@ export interface TelemetryServiceOptions {
   startedAtMs?: number;
   /** 演示模式（无真实库存）在库托盘数：由 site-layout.json 的货架按 shared/demo-occupancy 计算，与三维画面一致。 */
   demoPallets?: number;
-  /** 场景 AGV 车位（layout.agvs）：演示模式下让 AGV 停在各自车位附近小幅摆动。 */
-  agvAnchors?: Map<string, { x: number; z: number; yaw: number }>;
 }
 
 export class TelemetryService {
@@ -344,7 +263,6 @@ export class TelemetryService {
   private mode: TelemetryServiceOptions['mode'];
   private overlay: { snapshot: TelemetrySnapshot; receivedAtMs: number } | null = null;
   private demoPallets: number | undefined;
-  private agvAnchors: Map<string, { x: number; z: number; yaw: number }> | undefined;
   readonly startedAtMs: number;
 
   constructor(options: TelemetryServiceOptions) {
@@ -352,7 +270,6 @@ export class TelemetryService {
     this.mode = options.mode;
     this.startedAtMs = options.startedAtMs ?? Date.now();
     this.demoPallets = options.demoPallets;
-    this.agvAnchors = options.agvAnchors;
   }
 
   updateConfig(patch: { catalog?: AlarmCatalog; mode?: TelemetryServiceOptions['mode'] }): void {
@@ -436,7 +353,9 @@ export class TelemetryService {
       // 堆垛机数据（S7 DB1000）未接入前不在模拟器里伪造运动、位置或状态：
       // 3D 模型保持静态，只接受现场遥测（整块网关 / /api/ingest/telemetry）后才显示。
       cranes: [],
-      agvs: generateAgvs(this.catalog, nowMs, active as Set<string>, this.agvAnchors),
+      // AGV 调度数据未接入：不在模拟器里伪造 AGV 遥测（车位/状态/电量/告警联动）。
+      // 3D 模型停在 DWG 车位，只接受现场遥测（POST /api/ingest/telemetry 的 agvs）后才显示。
+      agvs: [],
       // 机械臂/提升机的电控点表未提供：不在模拟器里伪造运动、周期或状态。
       // 只接受现场真实遥测接入 /api/ingest/telemetry 后才显示；lifts 也保持空。
       arms: [],
@@ -451,8 +370,7 @@ export class TelemetryService {
   /**
    * 由遥测 + 事实库聚合出的站点指标。
    *  - 总量与三维布局一致：货位 42336、堆垛机 12、机械臂 8、AGV 146、输送机 740（devices.yaml 只列已接入子集）；
-   *  - 堆垛机/机械臂未接入遥测时运行数为 null（未知，界面显示 —），不伪造 8~11 / 6~8 的运行数；
-   *  - 演示模式：AGV 12~24、输送机 580~660 轻微波动；真实模式：running 数直接来自 ingest 的真实遥测；
+   *  - 堆垛机/机械臂/AGV 未接入遥测时运行数为 null（未知，界面显示 —），不伪造运行数；
    *  - 库存：inventory 非空且非 stale 时用 WCS 真实值；否则回退到演示估算。
    *  - 出入库/吞吐为演示估算（未接 WMS），告警相关计数来自事实库。
    */
@@ -538,7 +456,10 @@ export class TelemetryService {
     // 用 null 区分“未接入（未知）”与“已接入且 0 台运行”。
     const armTelemetryConnected = snapshot.arms.length > 0;
     const armWorking = armTelemetryConnected ? runningArms : null;
-    const agvActive = isSimulator ? clamp(runningAgvs, 12, 24) : runningAgvs;
+    // AGV 调度数据未接入：模拟器不生成 agvs，也不再用 12~24 的演示区间伪造活跃数。
+    // 只有收到真实 AGV 遥测（agvs 非空）时才有「运行数」；用 null 表示未接入（未知）。
+    const agvTelemetryConnected = snapshot.agvs.length > 0;
+    const agvActive = agvTelemetryConnected ? runningAgvs : null;
     // 输送机总量 740 条：演示模式用 620±约 30 的轻微波动（580~660），并受 0/1 楼层停止状态影响。
     const conveyorWave = Math.round(620 + 22 * Math.sin(u / 37) + 10 * Math.sin(u / 11));
     const conveyorRunning = isSimulator

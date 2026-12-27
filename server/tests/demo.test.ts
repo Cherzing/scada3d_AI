@@ -52,18 +52,18 @@ test('demo：trigger/clear/burst/reset、场景解析、未知设备兜底、重
   assert.equal(second.autoClearInMs, null);
   assert.equal(unwrap(await api(ctx, 'GET', '/api/alarms?status=active')).length, 1);
 
-  // 指定场景 agv-estop（12112 / '129'）：AGV 急停
-  const agv = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }));
-  assert.equal(agv.record.deviceId, '12112');
-  assert.equal(agv.record.code, 'G1000');
-  assert.equal(agv.record.label, '急停触发');
-  assert.equal(agv.record.severity, 'critical');
-  assert.equal(agv.record.deviceType, 'agv');
-  assert.equal(agv.record.floor, '3F');
-  assert.equal(agv.record.zone, '东端 · 3F 入库 / AGV 区');
-  assert.equal(agv.record.deviceName, '12112');
-  assert.equal(agv.record.location, '三层 · 东端 · 3F 入库 / AGV 区');
-  assert.match(agv.record.advice, /急停按钮/);
+  // 指定场景 conveyor-jam（CP32 / CONV-210）：输送机堵包（AGV 虚拟数据已删除，不再有 AGV 演练场景）
+  const jam = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'conveyor-jam' } }));
+  assert.equal(jam.record.deviceId, 'CP32');
+  assert.equal(jam.record.code, 'CONV-210');
+  assert.equal(jam.record.label, '输送机堵包');
+  assert.equal(jam.record.severity, 'warning');
+  assert.equal(jam.record.deviceType, 'conveyor');
+  assert.equal(jam.record.floor, '2F');
+  assert.equal(jam.record.zone, '东端 · 2F 入库输送');
+  assert.equal(jam.record.deviceName, '2F 入库输送线');
+  assert.equal(jam.record.location, '二层 · 东端 · 2F 入库输送');
+  assert.match(jam.record.advice, /堵包/);
 
   // 显式 deviceId + code：UL05 / 1037
   const explicit = unwrap(
@@ -97,14 +97,14 @@ test('demo：trigger/clear/burst/reset、场景解析、未知设备兜底、重
   assert.equal(missingAction.status, 400);
 
   // clear：按场景
-  const cleared = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'clear', scenarioId: 'agv-estop' } }));
+  const cleared = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'clear', scenarioId: 'conveyor-jam' } }));
   assert.equal(cleared.action, 'clear');
-  assert.equal(cleared.record.id, agv.record.id);
+  assert.equal(cleared.record.id, jam.record.id);
   assert.equal(cleared.record.status, 'cleared');
   assert.ok(cleared.record.clearedAt);
   assert.equal(cleared.queued, false);
   assert.equal(cleared.ingest.applied, 1);
-  const clearedAgain = await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'clear', scenarioId: 'agv-estop' } });
+  const clearedAgain = await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'clear', scenarioId: 'conveyor-jam' } });
   assert.equal(clearedAgain.status, 404);
 
   // clear：按 deviceId（不指定 code → 清该设备当前活跃实例）
@@ -112,16 +112,16 @@ test('demo：trigger/clear/burst/reset、场景解析、未知设备兜底、重
   assert.equal(clearedByDevice.record.deviceId, 'UL05');
   assert.equal(clearedByDevice.record.status, 'cleared');
 
-  // burst：最多 6 条，不重复设备
+  // burst：只注入空闲场景（AGV 虚拟数据删除后仅剩 3 个演练场景，其中 crane-fork 的 UL03 仍活跃 → 本轮可注入 2 条），不重复设备
   const beforeBurst = unwrap(await api(ctx, 'GET', '/api/alarms?status=active')).length;
   const burst = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'burst', count: 3 } }));
   assert.equal(burst.action, 'burst');
-  assert.equal(burst.records.length, 3);
-  assert.equal(burst.events.length, 3);
-  assert.equal(new Set(burst.records.map((r: any) => r.id)).size, 3);
-  assert.equal(new Set(burst.records.map((r: any) => r.deviceId)).size, 3);
+  assert.equal(burst.records.length, 2);
+  assert.equal(burst.events.length, 2);
+  assert.equal(new Set(burst.records.map((r: any) => r.id)).size, 2);
+  assert.equal(new Set(burst.records.map((r: any) => r.deviceId)).size, 2);
   const afterBurst = unwrap(await api(ctx, 'GET', '/api/alarms?status=active'));
-  assert.equal(afterBurst.length, beforeBurst + 3);
+  assert.equal(afterBurst.length, beforeBurst + 2);
   const allBeforeReset = unwrap(await api(ctx, 'GET', '/api/alarms?status=all&limit=500'));
 
   // reset：清空全部活跃告警
@@ -276,7 +276,7 @@ test('自动演练节奏：约 4s 先 warning，autoClear 到点自动 cleared�
   assert.equal(firstAlarm.source, 'simulator');
   assert.equal(firstAlarm.status, 'active');
   assert.equal(firstState.metrics.alarms.critical, 0);
-  assert.ok(['conveyor-jam', 'wrapper-film', 'comm-loss'].includes(firstAlarm.deviceId === 'CP32' ? 'conveyor-jam' : firstAlarm.deviceId === 'F3-WRAP1' ? 'wrapper-film' : 'comm-loss'));
+  assert.ok(['conveyor-jam', 'wrapper-film'].includes(firstAlarm.deviceId === 'CP32' ? 'conveyor-jam' : firstAlarm.deviceId === 'F3-WRAP1' ? 'wrapper-film' : ''));
   // 首屏之后紧接着的窗口里最多 2 条 warning，不出现 critical（第三条在 ~10s）
   await sleep(400);
   const early = unwrap(await api(auto, 'GET', '/api/state'));
@@ -330,10 +330,10 @@ test('自动演练节奏：约 4s 先 warning，autoClear 到点自动 cleared�
   assert.equal(after.alarms.length, 0, 'autoSimulate=false 时不应自动注入告警');
   assert.equal(after.metrics.alarms.raisedToday, 0);
   // 手动 trigger 仍然有效
-  const manualTrigger = unwrap(await api(manual, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'comm-loss' } }));
-  assert.equal(manualTrigger.record.code, 'LINK-001');
+  const manualTrigger = unwrap(await api(manual, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }));
+  assert.equal(manualTrigger.record.code, 'WRAP-201');
   assert.equal(manualTrigger.record.severity, 'warning');
-  assert.equal(manualTrigger.record.deviceName, '404');
+  assert.equal(manualTrigger.record.deviceName, '3F 离线缠膜机');
 });
 
 test('ADMIN_TOKEN：/api/admin/reload 与 /api/demo/* 需管理令牌；ingest 仍用 edgeToken', async (t) => {
@@ -354,7 +354,7 @@ test('ADMIN_TOKEN：/api/admin/reload 与 /api/demo/* 需管理令牌；ingest �
   const rdata = reload.body.data;
   assert.equal(rdata.configVersionBefore, rdata.configVersion);
   assert.equal(rdata.devices, 70);
-  assert.equal(rdata.scenarios, 5);
+  assert.equal(rdata.scenarios, 3);
   assert.deepEqual(rdata.restartRequired, []);
   assert.deepEqual(rdata.applied, []);
 

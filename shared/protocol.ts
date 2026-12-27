@@ -105,7 +105,8 @@ export interface SiteMetrics {
   /** 已接入堆垛机遥测中处于运行态的数量；null 表示尚未接入遥测，并不等于 0 台运行。 */
   craneRunning: number | null;
   craneTotal: number;
-  agvActive: number;
+  /** 已接入 AGV 遥测中处于运行态的数量；null 表示尚未接入 AGV 遥测，并不等于 0 台运行。 */
+  agvActive: number | null;
   agvTotal: number;
   /** 已接入机械臂遥测中处于运行态的数量；null 表示尚无遥测，并不等于 0 台运行。 */
   armWorking: number | null;

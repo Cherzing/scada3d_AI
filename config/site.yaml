@@ -103,15 +103,12 @@ zones:
     color: '#F0C45A'
 
 # 演示场景（仅用于演练与验收，可在界面右上角「演练」中触发）。
+# AGV 数据全部为虚拟数据，已按用户要求删除：不再提供 AGV 相关演示场景（原 agv-estop / comm-loss）。
 scenarios:
   - id: crane-fork
     label: 堆垛机短叉出叉超时
     deviceId: UL03
     code: '20'
-  - id: agv-estop
-    label: AGV 急停
-    deviceId: '12112'
-    code: 'G1000'
   - id: conveyor-jam
     label: 输送机堵包
     deviceId: CP32
@@ -120,7 +117,3 @@ scenarios:
     label: 缠膜机膜卷断膜
     deviceId: F3-WRAP1
     code: 'WRAP-201'
-  - id: comm-loss
-    label: 通讯抖动（质量不良）
-    deviceId: '404'
-    code: LINK-001

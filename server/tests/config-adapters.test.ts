@@ -40,7 +40,7 @@ test('loadConfig：读取四份 YAML、校验结构、configVersion 为确定性
   assert.equal(cfg.site.site.timezone, 'Asia/Shanghai');
   assert.equal(cfg.site.site.demo, true);
   assert.equal(cfg.site.floors.length, 3);
-  assert.equal(cfg.site.scenarios.length, 5);
+  assert.equal(cfg.site.scenarios.length, 3);
   assert.equal(cfg.devices.devices.length, 70);
   assert.equal(Object.keys(cfg.devices.alarmProfiles).length, 8);
   assert.equal(cfg.devices.alarmProfiles.stacker!.length, 128);
@@ -412,7 +412,7 @@ test('POST /api/admin/reload：生效 site/devices/alarm 热更新（现有告�
   assert.notEqual(rdata.configVersionBefore, rdata.configVersion);
   assert.equal(rdata.configVersionBefore, version0);
   assert.equal(rdata.devices, 70);
-  assert.equal(rdata.scenarios, 5);
+  assert.equal(rdata.scenarios, 3);
   assert.deepEqual(rdata.restartRequired, []);
   assert.ok(rdata.applied.includes('site'));
   assert.ok(rdata.applied.includes('devices'));
@@ -478,7 +478,7 @@ test('POST /api/admin/reload：生效 site/devices/alarm 热更新（现有告�
 
   // reload 后 WS 客户端仍可正常收到新事件（seq 继续）
   const fromAfter = probe.messages.length;
-  const third = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }));
+  const third = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'conveyor-jam' } }));
   const msg = await probe.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.id === third.record.id, fromAfter);
   assert.ok(msg.seq > reloadedMsg.seq);
 });

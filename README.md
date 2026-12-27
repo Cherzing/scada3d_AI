@@ -223,7 +223,7 @@ WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何�
   - **AGV 第三轮高模重建**（按 `tutorial/AGV/AGV图块.dwg` 三视图与现场参考图/视频）：C10 为直立高腰线放样白壳 + 四只外露胎纹大轮/黑轮眉 + 转盘 + 真实开孔（12 大孔/8 小孔/中心方孔）石墨顶板 + 激光雷达/侧控制面板；E10TC 为钴蓝超薄壳 + 石墨三叉梳状顶板（槽前端贯穿）+ 槽内铝承托板/导向条/停止块；E10TH 为同族三叉底盘 + 单根后置举升门架（双深灰导轨/铝直线导轨/拖链/HMI/蓝顶罩绿灯条/顶部传感器）。外廓按 C10 1147.5×1035×255.8、E10TC 1283.55×1069×169.5、E10TH 1394×1102×1880.4 mm 归一化，由 [`blender/build_agv_real.py`](blender/build_agv_real.py) + [`blender/agv_forge.py`](blender/agv_forge.py) 建模、[`blender/gen_agv_textures.py`](blender/gen_agv_textures.py) 生成 AGV 专用贴图；现场 5 个区域的车型/编号见 [`docs/AGV_FLEET_REAL.md`](docs/AGV_FLEET_REAL.md)。
   - 集成约定见 [`public/models/manifest.json`](public/models/manifest.json) 与 [`deliverables/asset-previews/README.md`](deliverables/asset-previews/README.md)。
 - **场景细节**：货架立柱/横梁/支撑/层板/斜撑/货位标签/端头防撞/巷道灯箱；滚筒/链条输送机（皮带流动贴图、护栏、驱动电机、纸箱）；AGV 高/低 LOD；机械臂/安全围栏/光栅、纯静态 HT1/HT2 提升机（2 台，1F–3F 三层贯通，未接电控数据）、缠膜机与 CAD 标注字。`asrs-only` 的其它演示道具（锥桶、消防管、屋面桁架等）仍不建。
-- **动画**：堆垛机行走/升降/货叉（遥测驱动 + 指数平滑，货叉行程 ±1.3 m 由巷道净空反算）、四元数最短路径朝向；机械臂按真实遥测的 phase 驱动（无遥测时保持静态，不播模拟循环）；AGV 安全走廊往返；缠膜机转盘旋转；链条纹理流动；告警光柱/呼吸环/标记。
+- **动画**：堆垛机行走/升降/货叉（遥测驱动 + 指数平滑，货叉行程 ±1.3 m 由巷道净空反算）、四元数最短路径朝向；机械臂按真实遥测的 phase 驱动（无遥测时保持静态，不播模拟循环）；AGV 静停在 DWG 车位（虚拟遥测已删除，仅接受真实遥测驱动）；缠膜机转盘旋转；链条纹理流动；告警光柱/呼吸环/标记。
 - **不自称的事情**：**堆垛机的几何包络与关键机构位置（跨巷道 1353 mm、双工位 1050×1250 间距 1100、居巷中单根地轨）已按 DWG 块实测**，但底盘焊件/立柱拼接/爬梯护笼/载货台等细节造型是按图比例与工业惯例的原创设计，不等于现场某台实机的结构复刻；AGV 外形/比例取自 DWG 与参考图视频；机械臂与国际品牌型号、涂装无关。见 §8。
 
 ---
@@ -254,7 +254,7 @@ WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何�
 **明确未验证 / 需现场条件**
 
 1. **真实 S7 采集**：`gateway` 按 `nodes7` 真实 API 实现并通过 `--dry-run`/`--simulate` + 断网 outbox 续传测试，但**没有连接过真实 S7-1500/1200 PLC**；DB 块地址、`alarmCode` 的 `s7Value` 映射、心跳标签、轮询周期都需按现场 TIA 项目/点表核对。真实采集建议先小范围灰度、对照 PLC 在线监视验证。
-2. **真实 AGV / Lothar 接入**：AGV 遥测目前由模拟器生成；Lothar 接口坐标/状态/告警码尚未接入实时适配器。需要现场 `robot/status`、映射表与频率限制确认；现场 AGV 告警键已改为 Excel 的 `Axxxx / Cxxxx / Gxxxx` 等 312 条真实码（旧数字码 129–132 已不再使用）。
+2. **真实 AGV / Lothar 接入**：AGV 虚拟遥测已删除（模拟器不生成 agvs，左栏运行数显示 —）；Lothar 接口坐标/状态/告警码尚未接入实时适配器。需要现场 `robot/status`、映射表与频率限制确认；现场 AGV 告警键已改为 Excel 的 `Axxxx / Cxxxx / Gxxxx` 等 312 条真实码（旧数字码 129–132 已不再使用）。
 3. **真实 KPI**：**在库托盘 / 占用率已接 WCS 真实货位**（`config/visu.yaml`，见 §4；hengan_cq 实测 22,732 / 42,336 = 53.7%，`positionsTotal`、`palletsStored`、`occupancyPct` 与三维位图同源）；今日入库/出库、吞吐、MTTR 仍是演示估算，没有接 WMS 单据。
 4. **MQTT / Redis Streams 适配器**：有单测与配置，未连真实 broker 联调。
 5. **目标机性能**：在 Intel Iris Xe 核显 + Edge headless 上，总览独立 rAF 实测约 **5–7 FPS**（1600×1000 DPR1；DC≈3.3k、TRI≈13.9M；DWG 尺寸修正后 42,336 货位），成图 2400×1500 需要更强 GPU 或更长等待；未在 4K 大屏、多屏或低配工控机上压测。`?quality=low`（关阴影/DPR0.8）和 `?post=on` 需要按现场硬件验收。上一版 HUD 的 17–22 FPS 是 dt 钳位造成的虚高，已撤回。

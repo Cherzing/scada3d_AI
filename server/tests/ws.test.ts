@@ -36,7 +36,7 @@ test('WS 首连：hello+snapshot → alarm / ack / clear / metrics / ping / resy
   assert.deepEqual(snapshot.alarms, []);
   assert.deepEqual(snapshot.activeIds, []);
   assert.equal(snapshot.telemetry.cranes.length, 0);
-  assert.equal(snapshot.telemetry.agvs.length, 16);
+  assert.equal(snapshot.telemetry.agvs.length, 0);
   assert.equal(snapshot.telemetry.synthetic, true);
   assert.equal(snapshot.metrics.link.mode, 'simulator');
   assert.equal(snapshot.metrics.link.wsClients, 1);
@@ -48,7 +48,7 @@ test('WS 首连：hello+snapshot → alarm / ack / clear / metrics / ping / resy
   // 高频遥测与指标：telemetry 的 delta 为全量紧凑快照；metrics 携带 alarms/site/link
   const telemetry = await probe.waitFor((m) => m.type === 'telemetry', 0, 3000);
   assert.equal(telemetry.delta.cranes.length, 0);
-  assert.equal(telemetry.delta.agvs.length, 16);
+  assert.equal(telemetry.delta.agvs.length, 0);
   assert.equal(telemetry.delta.arms.length, 0);
   assert.equal(telemetry.delta.conveyors.length, 3);
   assert.equal(telemetry.delta.synthetic, true);
@@ -136,7 +136,7 @@ test('lastSeq 续传：?lastSeq= 与 in-band hello 只重放不 snapshot；lastS
   const snap1 = await probe1.waitFor((m) => m.type === 'snapshot');
   const triggerA = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'crane-fork' } }));
   await probe1.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.id === triggerA.record.id);
-  const triggerB = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }));
+  const triggerB = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }));
   await probe1.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.id === triggerB.record.id);
   // ack 算一条事实消息（也分配 seq）
   await api(ctx, 'POST', `/api/alarms/${triggerA.record.id}/ack`, { body: { operator: '李工' } });
@@ -149,14 +149,14 @@ test('lastSeq 续传：?lastSeq= 与 in-band hello 只重放不 snapshot；lastS
   assert.ok(lastSeq1 >= lastBeforeClose.seq);
 
   // --- 2) 断线期间发生 2 条事实事件 ---
-  unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'clear', scenarioId: 'agv-estop' } }));
+  unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'clear', scenarioId: 'wrapper-film' } }));
   const triggerC = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', deviceId: 'UL05', code: '1037' } }));
 
   // --- 3) 带 ?lastSeq= 重连：hello(seq=lastSeq1) + 仅重放缺失事实，不发 snapshot ---
   const probe2 = await connectWs(`${ctx.wsUrl}?lastSeq=${lastSeq1}`);
   const hello2 = await probe2.waitFor((m) => m.type === 'hello');
   assert.equal(hello2.seq, lastSeq1);
-  const replayCleared = await probe2.waitFor((m) => m.type === 'alarm' && m.op === 'cleared' && m.record.deviceId === '12112');
+  const replayCleared = await probe2.waitFor((m) => m.type === 'alarm' && m.op === 'cleared' && m.record.deviceId === 'F3-WRAP1');
   const replayRaised = await probe2.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.id === triggerC.record.id);
   assert.ok(replayCleared.seq > lastSeq1);
   assert.ok(replayRaised.seq > replayCleared.seq);
@@ -177,7 +177,7 @@ test('lastSeq 续传：?lastSeq= 与 in-band hello 只重放不 snapshot；lastS
   // --- 4) in-band hello.lastSeq：无 ?lastSeq 时，在 80ms 宽限内发送 hello 可续传 ---
   const lastSeq2 = Math.max(...probe2.seqed().map((m) => m.seq));
   await probe2.close();
-  const triggerE = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }));
+  const triggerE = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', deviceId: 'UL01', code: '37' } }));
   const probe3 = await connectWs(ctx.wsUrl, { hello: { lastSeq: lastSeq2, client: 'ws-test' } });
   const hello3 = await probe3.waitFor((m) => m.type === 'hello');
   assert.equal(hello3.seq, lastSeq2);
@@ -211,7 +211,7 @@ test('lastSeq 续传：?lastSeq= 与 in-band hello 只重放不 snapshot；lastS
   await sleep(180);
   assert.equal(probe6.messages.some((m) => m.type === 'snapshot'), false, 'lastSeq=当前 seq 时不应 snapshot');
   assert.equal(probe6.messages.some((m) => m.type === 'alarm'), false, '没有缺失事实时不应重放');
-  const triggerF = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'comm-loss' } }));
+  const triggerF = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }));
   const live6 = await probe6.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.id === triggerF.record.id);
   assert.ok(live6.seq > currentSeq);
   await probe6.close();
@@ -228,7 +228,7 @@ test('环形缓冲超界：断线期间事实消息超过 replayBufferSize → �
 
   // 断线期间产生 5 条事实消息（超出容量 3）
   const t1 = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'crane-fork' } }));
-  unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'agv-estop' } }));
+  unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }));
   unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', deviceId: 'UL05', code: '1037' } }));
   unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'conveyor-jam' } }));
   unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'clear', scenarioId: 'crane-fork' } }));
@@ -244,12 +244,12 @@ test('环形缓冲超界：断线期间事实消息超过 replayBufferSize → �
   // 回退 snapshot：包含当前 3 条活跃告警（crane-fork 已 clear），activeIds 与 alarms 对齐
   assert.equal(snap2.alarms.length, 3);
   assert.equal(snap2.activeIds.length, 3);
-  assert.deepEqual(new Set(snap2.alarms.map((a: any) => a.deviceId)), new Set(['12112', 'UL05', 'CP32']));
+  assert.deepEqual(new Set(snap2.alarms.map((a: any) => a.deviceId)), new Set(['F3-WRAP1', 'UL05', 'CP32']));
   assert.equal(snap2.alarms.some((a: any) => a.id === t1.record.id), false);
   assert.equal(probe2.messages.slice(0, 2).some((m) => m.type === 'alarm'), false);
 
   // 回退 snapshot 后，新事件 seq 继续在当前基线上递增
-  const triggerAfter = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', scenarioId: 'wrapper-film' } }));
+  const triggerAfter = unwrap(await api(ctx, 'POST', '/api/demo/scenario', { body: { action: 'trigger', deviceId: 'UL01', code: '37' } }));
   const live = await probe2.waitFor((m) => m.type === 'alarm' && m.op === 'raised' && m.record.id === triggerAfter.record.id);
   assert.ok(live.seq > snap2.seq);
   await probe2.close();
