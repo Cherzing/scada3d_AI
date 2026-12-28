@@ -4479,9 +4479,12 @@ code {
   font-size: 11px;
   color: var(--ink-3);
   letter-spacing: 0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* 标签完整展示：允许换行，不使用省略号截断 */
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 .raw-grid b {
   font-family: var(--font-mono);

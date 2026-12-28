@@ -12,6 +12,8 @@ import {
   decodeS7String,
   decodeS7WString,
   decodeStackerDevice,
+  decodeStackerExceptionDesc,
+  trimS7StringPadding,
   deriveConveyorRunning,
   fieldByteLength,
   isCommOnline,
@@ -315,6 +317,72 @@ test('decodeStackerDevice：负数 DInt、离线 commStatus、双工位异常码
   assert.equal(s.taskFinish, true);
   assert.equal(s.platformHasGoodsFront, false);
   assert.equal(s.platformHasGoodsBack, true);
+});
+
+test('decodeStackerDevice：exceptionDesc 兼容 WString[20] 与 S7 String[42]（现场 ASCII 英文串不再乱码）', () => {
+  // ① WString[20]（原字段定义）：中文正常
+  const wbuf = makeStacker({ exceptionDesc: '货叉伸出超时' });
+  assert.equal(decodeStackerDevice(wbuf).exceptionDesc, '货叉伸出超时');
+
+  // ② S7 String[42]（现场 DB1000 实读格式）：2 字节头 + 单字节 ASCII 英文标识串
+  const sbuf = makeStacker();
+  sbuf.fill(0, 184, 228);
+  const english = 'GoodsRightProtrudeFaultErr';
+  writeS7String(sbuf, 184, 42, english);
+  assert.equal(decodeStackerDevice(sbuf).exceptionDesc, english);
+  assert.equal(decodeStackerExceptionDesc(sbuf, 184), english);
+  // 若按旧 WString 解会得到乱码（每两个 ASCII 字节拼成一个码点），且不是原串
+  const legacy = decodeS7WString(sbuf, 184, 20);
+  assert.notEqual(legacy, english);
+  assert.equal(legacy.length, 12);
+  // 同块后续字段偏移不变（228 起货叉状态仍正确）
+  assert.equal(decodeStackerDevice(sbuf).forkLongStatusFront, 3);
+
+  // ③ 空字段：全 0，以及 String[42] 的 max=42/actual=0，都应返回空串
+  const zero = makeStacker();
+  zero.fill(0, 184, 228);
+  assert.equal(decodeStackerDevice(zero).exceptionDesc, '');
+  const emptyStr = makeStacker();
+  emptyStr.fill(0, 184, 228);
+  emptyStr[184] = 42;
+  assert.equal(decodeStackerDevice(emptyStr).exceptionDesc, '');
+  assert.equal(decodeStackerExceptionDesc(emptyStr, 184), '');
+
+  // ④ WString[20] 空串（max=20 / actual=0）
+  const emptyW = makeStacker();
+  emptyW.fill(0, 184, 228);
+  emptyW[185] = 20;
+  assert.equal(decodeStackerDevice(emptyW).exceptionDesc, '');
+});
+
+test('decodeStackerDevice / decodeConveyorDevice：容器码与取放货地址裁剪 S7 尾部 "." 填充', () => {
+  const stacker = makeStacker({
+    containerCodeFront: '6115017255........',
+    startPosFront: 'S03P110051....',
+    targetPosFront: 'R0310830302...',
+    containerCodeBack: '........',
+    startPosBack: 'S03P110052',
+    targetPosBack: 'R0310830303...',
+  });
+  const s = decodeStackerDevice(stacker);
+  assert.equal(s.containerCodeFront, '6115017255');
+  assert.equal(s.startPosFront, 'S03P110051');
+  assert.equal(s.targetPosFront, 'R0310830302');
+  assert.equal(s.containerCodeBack, '');
+  assert.equal(s.startPosBack, 'S03P110052');
+  assert.equal(s.targetPosBack, 'R0310830303');
+
+  // 通用 decodeS7String 不改原文（仅码/地址字段在设备解码结果里裁剪）；只裁尾部，保留中间字符
+  assert.equal(decodeS7String(stacker, 40, 22), '6115017255........');
+  assert.equal(trimS7StringPadding('A.B...'), 'A.B');
+  assert.equal(trimS7StringPadding('A.B . . '), 'A.B');
+  assert.equal(trimS7StringPadding('   '), '');
+
+  // 输送机 containerNo 同样裁剪；异常时间等字段保持原文（含结尾的 '.'）
+  const conv = makeConveyor({ containerNo: '12345.....' });
+  const c = decodeConveyorDevice(conv, 0);
+  assert.equal(c.containerNo, '12345');
+  assert.equal(c.abnormalTime, '2026-11-25 03:56:02.');
 });
 
 test('decodeConveyorDevice：64B 全部字段；baseOffset=64 解第二台（R13021）', () => {

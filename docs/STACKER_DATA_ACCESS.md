@@ -209,7 +209,7 @@ source:
 | 166.0 | 1 bit | `isException` | Bool | **是否异常（告警判定的唯一 flag）** |
 | 168 | 12 | `exceptionTime` | DTL | 异常发生时间；PLC 本地时间，不换算时区；解码输出 `YYYY-MM-DD HH:mm:ss.SSS`，全 0/非法日期输出空串 |
 | 180 | 4 | `exceptionCode` | DInt | 异常代码（**只在 isException=true 时当告警码使用**；不要用“非 0”判异常） |
-| 184 | 44 | `exceptionDesc` | WString[20] | 4B 头（max/actual）+ 40B UTF-16BE；最多 20 字符，中文正常解码 |
+| 184 | 44 | `exceptionDesc` | WString[20] 或 String[42] | 44 B 槽位，网关自动识别：4B 头 `max=20` 且 `actual≤20` → WString[20]（4B 头 + 40B UTF-16BE，中文可正常解）；否则按 S7 String[42]（2B 头 + 42 个单字节 ASCII，现场实读 DB1000 为英文标识串，如 `GoodsRightProtrude…Err`）。两种定义同为 44 B，后续偏移 228 不变 |
 | 228 | 2 | `forkLongStatusFront` | Int | 前工位长货叉状态（**是状态码**：1 中 / 2 左 / 3 右） |
 | 230 | 2 | `forkShortStatusFront` | Int | 前工位短货叉状态 |
 | 232 | 2 | `forkLongStatusBack` | Int | 后工位长货叉状态 |
@@ -220,6 +220,8 @@ source:
 要点：
 
 - String 长度含 2 字节头（`String[4]` 占 6B）；WString 含 4 字节头（`WString[20]` 占 44B）。**Excel“长度”列不是字符数。**
+- `exceptionDesc` 现场实读为 S7 `String[42]`（2B 头 + 单字节英文，原文档按 `WString[20]` 假设）；按 WString 解会把每两个 ASCII 字节拼成一个码点显示为乱码。`shared/s7-block.ts` 的 `decodeStackerExceptionDesc()` 会按头部自动识别两种格式，`decodeStackerDevice()` 已使用它；字段表 `STACKER_FIELDS` 的 `wstring/20` 仅用于 44 B 布局校验与偏置计算。
+- 现场 PLC 的 String 会用 `.`（0x2E）/ 空格补齐到固定长度且计入 actual 长度：`containerCode*`、`startPos*`、`targetPos*` 与输送机 `containerNo` 在设备解码结果里经 `trimS7StringPadding()` 裁剪尾部 `.`/空白（如 `6115017255........` → `6115017255`），避免面板与悬停提示出现假省略号；`decodeS7String` 本身与 `abnormalTime`、`exceptionDesc` 等字段保持原文。
 - `exceptionTime DTL` 在 UL01.xlsx 里缺行，但 TIA 截图与后续字段偏移一致（`exceptionCode=180`、`exceptionDesc=184`、`fork…=228`）——按 168 开始的 12 字节解，后面的偏移不用动。
 - `currAction*` 字典：1 取货循环、2 取货定位中、3 取货定位完成、4 取货出叉中、5 取货出叉完成、6 取货低高切换中、7 取货低高切换完成、8 取货收叉中、9 取货收叉完成、10 取货完成、11 放货循环、12 放货定位中。未知值 UI 显示原值与 `—`。
 - DTL 的 weekday 字节不参与显示；毫秒只取低三位（`ms % 1000`）。
@@ -397,7 +399,7 @@ npm run gateway:blocks
 日志应出现每台 PLC 的：
 `[PLC-UL01] UL01 online=true mode=6(在线自动模式) status=1(空闲（准备好接任务）) xPos=… yPos=… exc=false code=… desc=…`
 
-逐项核对：`online=true`（commStatus 0x7004）、`xPos/yPos` 在标定范围内、`isException/exceptionCode/exceptionDesc(中文不乱码)/exceptionTime` 与 TIA 监控表一致。
+逐项核对：`online=true`（commStatus 0x7004）、`xPos/yPos` 在标定范围内、`isException/exceptionCode/exceptionDesc(与 TIA 监控表一致、不乱码)/exceptionTime` 与 TIA 监控表一致。
 
 ### 9.2 服务端 / 前端
 

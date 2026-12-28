@@ -260,6 +260,17 @@ export function decodeS7String(buf: Uint8Array, offset: number, maxChars: number
   return out;
 }
 
+/**
+ * 裁剪 S7 String 尾部填充字符（现场 PLC 用 '.' / 空格补齐到固定长度）。
+ *
+ * 容器码 / 取放货地址等业务值本身不含尾部点，但 PLC 的 actual 长度常把补齐字符算进去，
+ * 不裁剪会让原始字段面板与悬停提示出现 `6115017255........` 这类假省略号。
+ * 只裁尾部，不改变中间字符；`abnormalTime`、`exceptionDesc` 等字段不经过本函数。
+ */
+export function trimS7StringPadding(value: string): string {
+  return value.replace(/[.\s]+$/u, '');
+}
+
 /** S7 WString：max(uint16 BE) + actual(uint16 BE) + UTF-16BE 字符。 */
 export function decodeS7WString(buf: Uint8Array, offset: number, maxChars: number): string {
   ensureRange(buf, offset, 4 + maxChars * 2, 'S7 WString');
@@ -272,6 +283,27 @@ export function decodeS7WString(buf: Uint8Array, offset: number, maxChars: numbe
     out += String.fromCharCode(code);
   }
   return out;
+}
+
+/**
+ * 堆垛机 `exceptionDesc`（offset 184，占 44 字节）的防御性解码。
+ *
+ * 同一位置在 TIA 里可能是两种字段定义（字节数相同，后续 offset 228 起的字段不受影响）：
+ *  - `WString[20]`：4B 头（max=20、actual≤20）+ UTF-16BE 字符（原字段表定义，中文可正常解）；
+ *  - `String[42]`：2B 头（max≤42、actual≤max）+ 单字节 ASCII 字符（现场实读 DB1000 的格式，
+ *    内容为英文标识串；若按 WString 读，每两个 ASCII 字节会被拼成一个码点，显示为乱码）。
+ *
+ * 嗅探规则：前 2 字节按大端读为 20 且后 2 字节为 ≤20 的实际长度 → 认定为 WString[20]；
+ * 否则按 S7 String[42] 解（合法的 String[42] 头是 [max][actual]，max 不会让前 2 字节恰好等于 0x0014）。
+ */
+export function decodeStackerExceptionDesc(buf: Uint8Array, offset = 184): string {
+  ensureRange(buf, offset, 44, 'exceptionDesc');
+  const declaredWMax = (buf[offset]! << 8) | buf[offset + 1]!;
+  const actualWLength = (buf[offset + 2]! << 8) | buf[offset + 3]!;
+  if (declaredWMax === 20 && actualWLength <= 20) {
+    return decodeS7WString(buf, offset, 20);
+  }
+  return decodeS7String(buf, offset, 42);
 }
 
 /**
@@ -366,7 +398,11 @@ export interface DecodedConveyorBlock {
 /** 解一台输送机（64 字节，baseOffset = 64 × 序号）。 */
 export function decodeConveyorDevice(buf: Uint8Array, baseOffset: number): DecodedConveyorBlock {
   const raw = decodeDeviceBlock(CONVEYOR_FIELDS, buf, baseOffset) as Omit<DecodedConveyorBlock, 'online'>;
-  return { ...raw, online: raw.commStatus === COMM_STATUS_ONLINE };
+  return {
+    ...raw,
+    containerNo: trimS7StringPadding(raw.containerNo),
+    online: raw.commStatus === COMM_STATUS_ONLINE,
+  };
 }
 
 export interface DecodedStackerBlock {
@@ -409,7 +445,19 @@ export interface DecodedStackerBlock {
 /** 解一台堆垛机（DB1000，238 字节）。 */
 export function decodeStackerDevice(buf: Uint8Array, baseOffset = 0): DecodedStackerBlock {
   const raw = decodeDeviceBlock(STACKER_FIELDS, buf, baseOffset) as Omit<DecodedStackerBlock, 'deviceName' | 'online'>;
-  return { ...raw, deviceName: raw.plcName, online: raw.commStatus === COMM_STATUS_ONLINE };
+  const descField = STACKER_FIELDS.find((f) => f.key === 'exceptionDesc')!;
+  return {
+    ...raw,
+    containerCodeFront: trimS7StringPadding(raw.containerCodeFront),
+    startPosFront: trimS7StringPadding(raw.startPosFront),
+    targetPosFront: trimS7StringPadding(raw.targetPosFront),
+    containerCodeBack: trimS7StringPadding(raw.containerCodeBack),
+    startPosBack: trimS7StringPadding(raw.startPosBack),
+    targetPosBack: trimS7StringPadding(raw.targetPosBack),
+    exceptionDesc: decodeStackerExceptionDesc(buf, baseOffset + descField.offset),
+    deviceName: raw.plcName,
+    online: raw.commStatus === COMM_STATUS_ONLINE,
+  };
 }
 
 export function isCommOnline(commStatus: number | undefined): boolean {
