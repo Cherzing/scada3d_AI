@@ -149,15 +149,45 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, _tex?: { wal
   const ground = (layout.structure as unknown as { ground?: { rects: [number, number, number, number][] } }).ground;
   const groundRects: [number, number, number, number][] =
     ground?.rects?.length ? ground.rects : layout.structure.floors['1F'].rects;
+
+  // 地面/楼板顶面/设备底板统一铺设：同一 mats.floor 材质 + 世界坐标 UV（每 GROUND_TILE_M 米一个贴图循环）。
+  // 2F/3F 楼板被货架贯穿区、提升机井道切成多块，pad 尺寸又各不相同；若沿用 PlaneGeometry 的 0..1 UV，
+  // 每块花纹的尺度/朝向都不同（拼缝两侧对不上，大块被拉成巨幅斑块）。改为按世界 x/z 直接写 UV 后，
+  // 任意大小、任意切割的块都共享同一套连续的世界贴图坐标，拼缝两侧天然对齐。
+  const GROUND_TILE_M = 9;
+  const uvOrigin: [number, number] =
+    ((layout.structure as unknown as { displayBase?: [number, number, number, number] }).displayBase ?? groundRects[0] ?? [0, 0])
+      .slice(0, 2) as [number, number];
+  const addGroundPlane = (
+    parent: THREE.Object3D,
+    r: [number, number, number, number],
+    y: number,
+    name: string,
+  ): void => {
+    const w = r[2] - r[0], d = r[3] - r[1];
+    const cx = (r[0] + r[2]) / 2, cz = (r[1] + r[3]) / 2;
+    const geo = new THREE.PlaneGeometry(w, d);
+    // 平面局部 XY 绕 X 转 -90° 后落位：世界 x = cx + 局部x，世界 z = cz − 局部y
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const wx = cx + pos.getX(i);
+      const wz = cz - pos.getY(i);
+      uv.setXY(i, (wx - uvOrigin[0]) / GROUND_TILE_M, (wz - uvOrigin[1]) / GROUND_TILE_M);
+    }
+    uv.needsUpdate = true;
+    const m = new THREE.Mesh(geo, mats.floor);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(cx, y, cz);
+    m.receiveShadow = true;
+    m.name = name;
+    parent.add(m);
+  };
+
   for (const r of groundRects) {
     const w = r[2] - r[0], d = r[3] - r[1];
     if (w < 0.5 || d < 0.5) continue;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mats.floor);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set((r[0] + r[2]) / 2, 0.004, (r[1] + r[3]) / 2);
-    m.receiveShadow = true;
-    m.name = 'asrs-ground';
-    floorGroups['1F'].add(m);
+    addGroundPlane(floorGroups['1F'], r, 0.004, 'asrs-ground');
   }
   // 地坪厚度（薄基座，避免俯视看到地面像一张纸）。
   // 基座用去顶面的盒子：顶面由上面的 asrs-ground 平面负责，避免 4mm 间距在远景下 z-fighting。
@@ -210,12 +240,7 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, _tex?: { wal
         slab.name = `floor-slab-${wd.floor}`;
         g.add(slab);
         // 顶面平面与楼板同尺寸（不再内缩 0.1m，否则去掉盒顶后边缘会露出一圈空隙）
-        const top = new THREE.Mesh(new THREE.PlaneGeometry(qw, qd), mats.concreteDeck);
-        top.rotation.x = -Math.PI / 2;
-        top.position.set((q[0] + q[2]) / 2, wd.y + 0.008, (q[1] + q[3]) / 2);
-        top.receiveShadow = true;
-        top.name = `floor-slab-top-${wd.floor}`;
-        g.add(top);
+        addGroundPlane(g, q, wd.y + 0.008, `floor-slab-top-${wd.floor}`);
       }
     }
   }
@@ -235,12 +260,7 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, _tex?: { wal
     slab.receiveShadow = true;
     slab.name = `floor-pad-${pd.id}`;
     g.add(slab);
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(pw, pdepth), mats.concreteDeck);
-    top.rotation.x = -Math.PI / 2;
-    top.position.set((x0 + x1) / 2, pd.y + 0.008, (z0 + z1) / 2);
-    top.receiveShadow = true;
-    top.name = `floor-pad-top-${pd.id}`;
-    g.add(top);
+    addGroundPlane(g, pd.rect, pd.y + 0.008, `floor-pad-top-${pd.id}`);
   }
 
   /* ---------------- 2026-12-26：用户要求去掉场景中的柱（DWG 柱位渲染已移除） ---------------- */

@@ -3,7 +3,6 @@ import type { SceneTextures } from './textures';
 
 export interface SceneMaterials {
   floor: THREE.MeshPhysicalMaterial;
-  concreteDeck: THREE.MeshStandardMaterial;
   slabEdge: THREE.MeshStandardMaterial;
   wall: THREE.MeshStandardMaterial;
   /** 立体库模式下的防火墙（DWG 防火分隔墙；带警示色，便于区分普通墙体） */
@@ -61,19 +60,14 @@ export interface SceneMaterials {
 }
 
 export function createMaterials(tex: SceneTextures): SceneMaterials {
+  // 1F 地坪、2F/3F 楼板顶面、设备局部底板全部共用 floor 材质：
+  // 贴图 repeat 保持 (1,1)，平铺尺度由 buildHall 的 addGroundPlane 用世界坐标 UV 统一控制（每 9 m 一个循环）。
   const floorAlbedo = tex.concreteAlbedo.clone();
   const floorRough = tex.concreteRough.clone();
   const floorNormal = tex.concreteNormal.clone();
   for (const t of [floorAlbedo, floorRough, floorNormal]) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(34, 22);
-    t.needsUpdate = true;
-  }
-  const deckAlbedo = tex.concreteAlbedo.clone();
-  const deckNormal = tex.concreteNormal.clone();
-  for (const t of [deckAlbedo, deckNormal]) {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(5, 5);
+    t.repeat.set(1, 1);
     t.needsUpdate = true;
   }
   tex.belt.wrapS = tex.belt.wrapT = THREE.RepeatWrapping;
@@ -92,15 +86,6 @@ export function createMaterials(tex: SceneTextures): SceneMaterials {
       clearcoatRoughness: 0.36,
       envMapIntensity: 0.85,
       color: new THREE.Color('#E5DFD2'),
-    }),
-    concreteDeck: std({
-      map: deckAlbedo,
-      normalMap: deckNormal,
-      normalScale: new THREE.Vector2(0.3, 0.3),
-      roughness: 0.82,
-      metalness: 0.02,
-      color: new THREE.Color('#AFB4BA'),
-      envMapIntensity: 0.55,
     }),
     slabEdge: std({ color: '#2C3035', roughness: 0.88, metalness: 0.08, envMapIntensity: 0.4 }),
     wall: std({
