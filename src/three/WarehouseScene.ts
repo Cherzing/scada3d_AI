@@ -14,6 +14,7 @@ import { loadSceneTextures, type SceneTextures } from './textures';
 import { createMaterials, type SceneMaterials } from './materials';
 import { buildHall, type HallBuild } from './buildHall';
 import { buildRacks, type PalletSlot, type RackBuild } from './buildRacks';
+import { alarmRowIdsForTelemetry, rackAlarmPhaseOn } from './rackAlarm';
 import { buildConveyors } from './buildConveyors';
 import { buildProps } from './buildProps';
 import { buildAux } from './buildAux';
@@ -527,6 +528,57 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
       else mat.dispose();
     }
     // 选中的库位仍按坐标存在；但货箱实例已换，旧的拾取引用作废（下次点击重新生成）。
+  }
+
+  /* ------------------------------ 堆垛机异常 → 两侧货架闪烁 ------------------------------ */
+  // 与参考项目 scada3d 的 rack_alarm_helper 同口径：state==='alarm' 的堆垛机 → 其巷道两排内排货架，
+  // 500ms 红 / 500ms 原色，全场景共用一个相位；重复遥测不重置相位，恢复正常的排立即还原原色。
+  let rackAlertRows = new Set<string>();
+  let rackAlertOn = false;
+  let rackAlertPhaseStart = 0;
+  let rackAlertRacks: RackBuild | null = null;
+
+  function syncRackAlarms(nowS: number, telemetry: TelemetrySnapshot | null): void {
+    const nextRows = alarmRowIdsForTelemetry(layout, telemetry);
+
+    // 库存刷新会整体重建 racks：新网格默认原色，需要把仍处于告警的排按当前相位重新涂上。
+    if (rackAlertRacks !== racks) {
+      rackAlertRacks = racks;
+      if (rackAlertRows.size > 0) racks.setRowsAlert(rackAlertRows, rackAlertOn);
+    }
+
+    // 已恢复正常的排：无论当前处于亮/灭相位都显式还原原色，避免残留告警色。
+    const removed: string[] = [];
+    for (const rowId of rackAlertRows) if (!nextRows.has(rowId)) removed.push(rowId);
+    if (removed.length > 0) racks.setRowsAlert(removed, false);
+
+    const hadActive = rackAlertRows.size > 0;
+    if (nextRows.size === 0) {
+      rackAlertRows = nextRows;
+      rackAlertOn = false;
+      return;
+    }
+
+    if (!hadActive) {
+      // 从无告警到有告警：立即亮红，相位从此刻开始计时。
+      rackAlertPhaseStart = nowS;
+      rackAlertOn = true;
+      rackAlertRows = nextRows;
+      racks.setRowsAlert(nextRows, true);
+      return;
+    }
+
+    // 已有告警在闪：新加入的排对齐当前相位，不重启计时器。
+    const added: string[] = [];
+    for (const rowId of nextRows) if (!rackAlertRows.has(rowId)) added.push(rowId);
+    rackAlertRows = nextRows;
+    if (added.length > 0) racks.setRowsAlert(added, rackAlertOn);
+
+    const nextOn = rackAlarmPhaseOn(nowS, rackAlertPhaseStart);
+    if (nextOn !== rackAlertOn) {
+      rackAlertOn = nextOn;
+      racks.setRowsAlert(rackAlertRows, rackAlertOn);
+    }
   }
 
   // 为射线拾取补充 userData
@@ -1489,6 +1541,7 @@ export async function createWarehouseScene(opts: WarehouseSceneOptions): Promise
     conveyors.setLineAlarm(conveyorLineAlarm(latestTelemetry));
     equipment.update(t, dt, latestTelemetry, camera.position);
     drainCraneRackOps();
+    syncRackAlarms(t, latestTelemetry);
     updateAlarmFx(dt);
     updateMarkers();
 

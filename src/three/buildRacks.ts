@@ -6,6 +6,50 @@ import type { SiteInventory } from '@shared/protocol';
 import { addInstancedBoxes, type BoxSpec } from './buildHall';
 import { demoRowOccupancy } from '@shared/demo-occupancy';
 import { slotKeyOf } from '@shared/rack-slots';
+import { RACK_ALARM_COLOR } from './rackAlarm';
+
+type RackPartKey = 'uprights' | 'footplates' | 'beams' | 'ties' | 'supportBars' | 'decks' | 'braces';
+
+/** 某一排货架在某个部件 InstancedMesh 中占用的连续实例区间与原色。 */
+interface RackPartEntry {
+  mesh: THREE.InstancedMesh;
+  start: number;
+  count: number;
+  baseColor: THREE.Color;
+}
+
+/**
+ * 货架部件告警染色专用材质缓存。
+ *
+ * 实例颜色会与 material.color 相乘，所以先克隆一份材质并把 material.color 归一成白色，
+ * 原色改由每个实例的 instanceColor 表达；告警时才能统一显示纯红，且不影响其他模型共用的 mats。
+ * 按源材质缓存，库存刷新触发 rebuildRacks 重建时复用同一份克隆材质，不重复创建。
+ */
+const alertableMaterialCache = new WeakMap<THREE.Material, { material: THREE.Material; baseColor: THREE.Color }>();
+
+function alertableRackMaterial(source: THREE.Material): { material: THREE.Material; baseColor: THREE.Color } {
+  const hit = alertableMaterialCache.get(source);
+  if (hit) return hit;
+  const srcColor = (source as THREE.MeshStandardMaterial).color;
+  const baseColor = srcColor instanceof THREE.Color ? srcColor.clone() : new THREE.Color(0xffffff);
+  const material = source.clone();
+  const color = (material as THREE.MeshStandardMaterial).color;
+  if (color instanceof THREE.Color) color.set(0xffffff);
+  material.name = `${source.name || 'rack'}-alertable`;
+  material.needsUpdate = true;
+  const entry = { material, baseColor };
+  alertableMaterialCache.set(source, entry);
+  return entry;
+}
+
+function paintAllInstances(mesh: THREE.InstancedMesh, color: THREE.Color): void {
+  if (mesh.count <= 0) return;
+  for (let i = 0; i < mesh.count; i += 1) mesh.setColorAt(i, color);
+  if (mesh.instanceColor) {
+    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    mesh.instanceColor.needsUpdate = true;
+  }
+}
 
 export interface PalletSlot {
   /** 稳定库位键：`${row.id}:${bay}:${level}:${depth}`（与点击拾取 key 同格式） */
@@ -28,6 +72,11 @@ export interface RackBuild {
   slots: PalletSlot[];
   occupied: number;
   total: number;
+  /**
+   * 按排设置/还原货架结构告警色（rowIds 为 RackRow.id）。
+   * 只改写这些排各部件实例的 instanceColor，不影响同批次其他排和共享材质。
+   */
+  setRowsAlert: (rowIds: Iterable<string>, on: boolean) => void;
 }
 
 function mulberry32(a: number) {
@@ -113,6 +162,8 @@ export function buildRacks(
   const supportBars: BoxSpec[] = [];
   const decks: BoxSpec[] = [];
   const braces: BoxSpec[] = [];
+  /** 排 id → 该排在 7 个部件数组里的连续区间起点。 */
+  const rowRanges = new Map<string, Partial<Record<RackPartKey, { start: number; count: number }>>>();
 
   const L = layout.site.rack.levels;
   const rowH = layout.site.rack.baseY + L * layout.site.rack.levelH + 0.32;
@@ -125,6 +176,15 @@ export function buildRacks(
     const halfD = row.depth / 2;
     const zFront = row.z - halfD + 0.09;
     const zBack = row.z + halfD - 0.09;
+    const rowStart: Record<RackPartKey, number> = {
+      uprights: uprights.length,
+      footplates: footplates.length,
+      beams: beams.length,
+      ties: ties.length,
+      supportBars: supportBars.length,
+      decks: decks.length,
+      braces: braces.length,
+    };
     // 内排（面向本组堆垛机巷道）标签贴在朝巷道一侧横梁；外排与内排背靠背，标签贴外侧横梁。
 
     // 立柱
@@ -177,15 +237,66 @@ export function buildRacks(
       }
     }
 
+    rowRanges.set(row.id, {
+      uprights: { start: rowStart.uprights, count: uprights.length - rowStart.uprights },
+      footplates: { start: rowStart.footplates, count: footplates.length - rowStart.footplates },
+      beams: { start: rowStart.beams, count: beams.length - rowStart.beams },
+      ties: { start: rowStart.ties, count: ties.length - rowStart.ties },
+      supportBars: { start: rowStart.supportBars, count: supportBars.length - rowStart.supportBars },
+      decks: { start: rowStart.decks, count: decks.length - rowStart.decks },
+      braces: { start: rowStart.braces, count: braces.length - rowStart.braces },
+    });
   }
 
-  addInstancedBoxes(group, mats.rackBlue, uprights, { name: 'rack-uprights' });
-  addInstancedBoxes(group, mats.steelDark, footplates, { cast: false, name: 'rack-footplates' });
-  addInstancedBoxes(group, mats.rackOrange, beams, { name: 'rack-beams' });
-  addInstancedBoxes(group, mats.rackOrange, ties, { cast: false, name: 'rack-ties' });
-  addInstancedBoxes(group, mats.rackOrange, supportBars, { cast: false, name: 'rack-support-bars' });
-  addInstancedBoxes(group, mats.wireDeck, decks, { cast: false, name: 'rack-decks' });
-  addInstancedBoxes(group, mats.rackBlueDark, braces, { cast: false, name: 'rack-braces' });
+  // 结构件统一走告警可染色材质（白色底 + 逐实例原色），并把每个实例的原色写入 instanceColor；
+  // 导轨/天轨仍用原共享材质，不参与货架告警染色。
+  const partMeshes: { key: RackPartKey; mesh: THREE.InstancedMesh; baseColor: THREE.Color }[] = [];
+  const addAlertablePart = (
+    key: RackPartKey,
+    source: THREE.Material,
+    specs: BoxSpec[],
+    opts: { cast?: boolean; name: string },
+  ): void => {
+    const { material, baseColor } = alertableRackMaterial(source);
+    const mesh = addInstancedBoxes(group, material, specs, opts);
+    paintAllInstances(mesh, baseColor);
+    partMeshes.push({ key, mesh, baseColor });
+  };
+
+  addAlertablePart('uprights', mats.rackBlue, uprights, { name: 'rack-uprights' });
+  addAlertablePart('footplates', mats.steelDark, footplates, { cast: false, name: 'rack-footplates' });
+  addAlertablePart('beams', mats.rackOrange, beams, { name: 'rack-beams' });
+  addAlertablePart('ties', mats.rackOrange, ties, { cast: false, name: 'rack-ties' });
+  addAlertablePart('supportBars', mats.rackOrange, supportBars, { cast: false, name: 'rack-support-bars' });
+  addAlertablePart('decks', mats.wireDeck, decks, { cast: false, name: 'rack-decks' });
+  addAlertablePart('braces', mats.rackBlueDark, braces, { cast: false, name: 'rack-braces' });
+
+  const rowEntries = new Map<string, RackPartEntry[]>();
+  for (const [rowId, ranges] of rowRanges) {
+    const list: RackPartEntry[] = [];
+    for (const part of partMeshes) {
+      const range = ranges[part.key];
+      if (!range || range.count <= 0) continue;
+      list.push({ mesh: part.mesh, start: range.start, count: range.count, baseColor: part.baseColor });
+    }
+    rowEntries.set(rowId, list);
+  }
+  const rackAlertColor = new THREE.Color(RACK_ALARM_COLOR);
+  const setRowsAlert = (rowIds: Iterable<string>, on: boolean): void => {
+    const touched = new Set<THREE.InstancedMesh>();
+    for (const rowId of rowIds) {
+      const list = rowEntries.get(rowId);
+      if (!list) continue;
+      for (const entry of list) {
+        const color = on ? rackAlertColor : entry.baseColor;
+        for (let i = 0; i < entry.count; i += 1) entry.mesh.setColorAt(entry.start + i, color);
+        touched.add(entry.mesh);
+      }
+    }
+    for (const mesh of touched) {
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  };
 
 
   // 顶部导向轨 / 天轨（位于堆垛机顶）+ 地面行走轨
@@ -264,5 +375,5 @@ export function buildRacks(
     (n, r) => n + r.bayCount * r.levels * (r.positionsDeep ?? layout.site.rack.positionsDeep ?? 1),
     0,
   );
-  return { group, signs, slots, occupied: slots.length, total };
+  return { group, signs, slots, occupied: slots.length, total, setRowsAlert };
 }
