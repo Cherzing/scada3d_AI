@@ -844,6 +844,24 @@ code {
 .left-rail > * {
   flex: none;
 }
+/* 去掉设备编队后，库区脉搏卡片撑满左栏剩余高度，避免底部留出空区 */
+.left-rail > .ops-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+.ops-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(110% 46% at 50% 46%, rgb(var(--accent-rgb) / 0.055), transparent 70%);
+  pointer-events: none;
+}
+.ops-card > * {
+  position: relative;
+}
 .left-rail > *:last-child {
   margin-bottom: var(--frame-pad);
 }
@@ -974,23 +992,26 @@ code {
 /* Ops */
 .ops-main {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 11px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgb(var(--elev-rgb) / 0.06);
+  justify-content: center;
+  gap: 14px;
+  flex: 1 1 auto;
+  margin-top: 8px;
+  padding: 4px 0 14px;
+  text-align: center;
 }
 .ops-big {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
   min-width: 0;
 }
 .ops-big__num {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 44px;
+  font-size: 48px;
   line-height: 1.05;
   letter-spacing: 0.01em;
   color: var(--ink);
@@ -1010,17 +1031,18 @@ code {
   font-size: 11px;
   color: var(--ink-3);
   margin-top: 3px;
-  white-space: nowrap;
+  line-height: 1.35;
 }
 .ops-ring {
   position: relative;
-  width: 74px;
-  height: 74px;
+  width: 92px;
+  height: 92px;
   flex: none;
-  margin-right: 2px;
 }
 .ops-ring svg {
   display: block;
+  width: 100%;
+  height: 100%;
 }
 /* 使用率环：SVG 的 presentation 属性不支持 var()，改为 CSS 规则驱动，
    这样深浅两个主题共用同一段 JSX。 */
@@ -1045,7 +1067,7 @@ code {
 .ops-ring__center b {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 20px;
+  font-size: 23px;
   line-height: 1;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -1055,157 +1077,60 @@ code {
   color: var(--ink-3);
   letter-spacing: 0.04em;
 }
-.ops-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  margin-top: 11px;
-  border-radius: 8px;
-  overflow: hidden;
-  background: rgb(var(--elev-rgb) / 0.055);
-}
-.ops-cell {
-  background: var(--surface-1);
-  padding: 8px 9px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.ops-cell__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--ink-3);
-  letter-spacing: 0.02em;
-}
-.ops-cell__label svg {
-  color: var(--ink-4);
-}
-.ops-cell__value {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 21px;
-  line-height: 1.1;
-  color: var(--ink);
-  letter-spacing: 0.01em;
-  font-variant-numeric: tabular-nums;
-}
-.ops-cell__value small {
-  font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-3);
-  margin-left: 3px;
-  letter-spacing: 0;
-}
-.ops-cell__value--text {
-  font-size: 18px;
-  padding-top: 2px;
-}
-
-/* Fleet */
-.fleet-list {
-  margin-top: 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.fleet-row {
+.ops-status {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 4px 2px;
-  border-radius: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgb(var(--elev-rgb) / 0.035);
+  border: 1px solid rgb(var(--elev-rgb) / 0.06);
 }
-.fleet-icon {
+.ops-status__icon {
   width: 28px;
   height: 28px;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  flex: none;
-  border: 1px solid rgb(var(--elev-rgb) / 0.06);
+  color: var(--green);
+  background: rgb(var(--green-rgb) / 0.09);
+  border: 1px solid rgb(var(--green-rgb) / 0.16);
 }
-.fleet-icon--stacker { color: #3B4E8C; background: rgb(59 78 140 / 0.10); }
-.fleet-icon--agv { color: #8A5A22; background: rgb(138 90 34 / 0.10); }
-.fleet-icon--arm { color: #7A6414; background: rgb(122 100 20 / 0.10); }
-.fleet-icon--conveyor { color: #1F6A78; background: rgb(31 106 120 / 0.10); }
-.fleet-main {
+.ops-status__icon.is-alert {
+  color: var(--red);
+  background: rgb(var(--red-rgb) / 0.09);
+  border-color: rgb(var(--red-rgb) / 0.16);
+}
+.ops-status__main {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 1px;
 }
-.fleet-main__top {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  min-width: 0;
-}
-.fleet-main__top b {
-  font-family: var(--font-cn);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink);
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  flex: none;
-}
-.fleet-en {
-  /* 双语标签在 264px 栏宽下会与右侧计数打架，且中文已完整表意；
-     按「去双语眉标」的一致决定隐藏，必要时由 title 提供英文。 */
-  display: none;
-}
-.fleet-bar {
-  height: 2px;
-  border-radius: 2px;
-  background: rgb(var(--elev-rgb) / 0.07);
-  overflow: hidden;
-}
-.fleet-note {
-  margin-top: 5px;
-  padding-top: 5px;
-  border-top: 1px solid rgb(var(--elev-rgb) / 0.055);
+.ops-status__label {
   font-size: 11px;
-  line-height: 1.4;
   color: var(--ink-3);
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
+}
+.ops-status__main small {
+  font-size: 10px;
+  color: var(--ink-4);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.fleet-bar span {
-  display: block;
-  height: 100%;
-  min-width: 4px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.36), var(--accent));
-  transition: width 700ms var(--ease-out);
-}
-.fleet-num {
+.ops-status__value {
   flex: none;
-  display: flex;
-  align-items: baseline;
-  gap: 2px;
-  min-width: 62px;
-  justify-content: flex-end;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.fleet-num b {
   font-family: var(--font-display);
-  font-size: 19px;
   font-weight: 600;
+  font-size: 19px;
   line-height: 1;
   color: var(--ink);
-}
-.fleet-num span {
-  font-size: 11px;
-  color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .link-strip {
@@ -4196,8 +4121,8 @@ code {
 }
 
 /* 1366×768 这类「矮屏」：只压纵向节奏，不再隐藏链路条与口径说明
-   （原分支 display:none 掉了 .link-strip / .fleet-note / .rail-footnote / .ops-big__sub，
-     等于把「样本只含 N 台」的口径注和链路状态直接删掉，属于数据可信度风险。） */
+   （原分支 display:none 掉了 .link-strip / .rail-footnote / .ops-big__sub，
+     等于把链路状态与货位口径注直接删掉，属于数据可信度风险。） */
 @media (max-height: 840px) and (min-width: 1181px) {
   :root {
     --top-h: 52px;
@@ -4210,19 +4135,16 @@ code {
   .floor-row__code { font-size: 18px; width: 31px; }
   .floor-row__copy b { font-size: 12px; }
   .floor-row__copy small { font-size: 11px; }
-  .ops-main { margin-top: 6px; padding-bottom: 7px; }
-  .ops-big__num { font-size: 28px; }
+  .ops-main { margin-top: 4px; padding: 2px 0 7px; gap: 8px; }
+  .ops-big__num { font-size: 32px; }
   .ops-big__label { font-size: 11px; margin-top: 2px; }
   .ops-big__sub { font-size: 10px; }
-  .ops-ring { transform: scale(0.82); margin: -6px -3px; }
-  .ops-grid { margin-top: 7px; }
-  .ops-cell { padding: 5px 8px; }
-  .ops-cell__value { font-size: 16px; }
-  .ops-cell__label { font-size: 10.5px; }
-  .fleet-list { margin-top: 4px; gap: 0; }
-  .fleet-row { padding: 2px 2px; gap: 7px; }
-  .fleet-icon { width: 22px; height: 22px; }
-  .fleet-num b { font-size: 16px; }
+  .ops-ring { width: 68px; height: 68px; }
+  .ops-ring__center b { font-size: 17px; }
+  .ops-ring__center small { font-size: 10px; }
+  .ops-status { padding: 6px 8px; gap: 8px; }
+  .ops-status__icon { width: 24px; height: 24px; }
+  .ops-status__value { font-size: 16px; }
   .alarm-card { padding: 10px 12px 9px; }
   .spotlight { margin-top: 8px; padding: 9px 10px 9px; }
   .spotlight__title { font-size: 16px; margin-bottom: 4px; }
@@ -4510,19 +4432,4 @@ code {
   font-size: 11px;
   line-height: 1.55;
   color: var(--ink-3);
-}
-
-.fleet-s7note {
-  margin-top: 8px;
-  padding: 7px 9px;
-  border-radius: 8px;
-  border: 1px dashed rgb(var(--elev-rgb) / 0.12);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.55;
-  color: var(--ink-3);
-}
-.fleet-s7note__hint {
-  display: block;
-  color: var(--ink-4);
 }
