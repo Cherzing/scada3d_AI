@@ -254,6 +254,8 @@ export interface SiteLayout {
     ground?: { y: number; source?: string; rects: [number, number, number, number][] };
     /** 立体库模式 2F/3F 设备承托平台（只铺设备所在区域，不铺整层楼板） */
     workDecks?: { floor: FloorId; y: number; rects: [number, number, number, number][] }[];
+    /** 立库统一展示底面之外的设备局部底板（如 3F 后道车间 2 号缠膜机 F3-WRAP2） */
+    pads?: { id: string; floor: FloorId; y: number; rect: [number, number, number, number]; deviceId?: string; source?: string }[];
     /** 立体库模式保留的 DWG 贯通防火墙（洞口已剔除） */
     fireWalls?: {
       id: string;

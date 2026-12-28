@@ -50,7 +50,7 @@ function mulberry32(a: number) {
  *    离线整形 2、顶升移栽 6、过渡滚筒 3、Farseer 相机 18、空托盘垛 54、护栏/光栅 10、立柱/操作台 10；
  *  - 2F/3F 端头：31 个低模占位框架（DWG 内为单矩形）、牙叉落地机 4、移栽 4；
  *  - 充电桩 33 个（1F 16 / 2F 11 / 3F 6，来自 data-source/agv_spots.json.chargers，DWG 符号中心直落）；
- *  - 离线缠膜机 3 台（layout.wrappers，F1-WRAP1 / F2-WRAP1 / F3-WRAP1，转盘缓慢旋转）；
+ *  - 缠膜机 4 台（layout.wrappers：F1-WRAP1 / F2-WRAP1 / F3-WRAP1 / F3-WRAP2，转盘缓慢旋转）；
  *  - 1F 地面标注（成品出库口 / 空托盘入库口 / 空托盘跺）。
  * 全部走实例化盒合批，挂 floorGroups 以支持楼层过滤。
  */
@@ -301,7 +301,7 @@ function buildItem(B: BoxBucket, mats: SceneMaterials, it: AuxItem, y0: number) 
 }
 
 /* ------------------------------------------------------------------ */
-/* 离线缠膜机（3 台）：底座 + 转盘 + 托盘货物 + 膜架 + 上下料辊道          */
+/* 缠膜机（4 台）：底座 + 转盘 + 托盘货物 + 膜架 + 上下料辊道          */
 /* ------------------------------------------------------------------ */
 
 function buildWrapper(parent: THREE.Group, mats: SceneMaterials, w: Wrapper, turrets: { obj: THREE.Group; phase: number }[], pickables: THREE.Object3D[]) {
@@ -320,7 +320,10 @@ function buildWrapper(parent: THREE.Group, mats: SceneMaterials, w: Wrapper, tur
   const turret = new THREE.Group();
   turret.position.y = 0.17;
   sub.add(turret);
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.36, 0.12, 36), mats.steelDark);
+  // 转盘半径随 DWG 外廓收窄：底座半深 = fd/2 - 0.3，转盘底半径（discR + 0.06）≤ 底座半深 → discR ≤ fd/2 - 0.36；
+  // 这样 F3-WRAP2（带护栏机型 4.09×2.22 m）转盘不探出底座、不穿两侧安全围栏（围栏在 ±(fd/2-0.25)）。
+  const discR = Math.min(1.3, fd / 2 - 0.36);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(discR, discR + 0.06, 0.12, 36), mats.steelDark);
   disc.position.y = 0.06;
   disc.castShadow = false;
   disc.receiveShadow = true;

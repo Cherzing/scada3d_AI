@@ -126,9 +126,32 @@ chk('chargers 33 == agv_spots.json (1F 16 / 2F 11 / 3F 6)',
 chk('chargers positions == agv_spots.json (<=1mm)',
   auxCh.every((a) => S.chargers.some((c) => c.floor === a.floor && Math.abs(c.x - a.x) < 0.001 && Math.abs(c.z - a.z) < 0.001)));
 
-// wrappers: 3 离线缠膜
-const wrapDwg = ['1F', '2F', '3F'].flatMap((f) => units(f, /^离线缠膜$/));
-chk('wrappers 3 == DWG 离线缠膜', L.wrappers.length === wrapDwg.length && wrapDwg.length === 3, `${L.wrappers.length} vs ${wrapDwg.length}`);
+// wrappers: 4 缠膜机（data-source/dwg_wrappers.json：离线缠膜 ×3 + 3F设备 内 缠膜机（带护栏）_2 ×1）
+// build-layout 与这里读的是同一份 dwg_wrappers.json，所以再用 dwg_truth.json 的 unitsByLayer（独立提取链）
+// 里的 离线缠膜 单元做交叉锚点，并把 1F 1 / 2F 1 / 3F 2 的分布与展示底面外的 F3-WRAP2 写死，防“自证通过”。
+const W = JSON.parse(fs.readFileSync(`${ROOT}/data-source/dwg_wrappers.json`, 'utf8'));
+const expectWrap = ['F1-WRAP1@1F', 'F2-WRAP1@2F', 'F3-WRAP1@3F', 'F3-WRAP2@3F'];
+const wrapIds = L.wrappers.map((w) => `${w.id}@${w.floor}`);
+chk('wrappers 4 == DWG (1F 1 / 2F 1 / 3F 2)', L.wrappers.length === 4 && W.wrappers.length === 4 && L.stats.wrappers === 4, `${L.wrappers.length} vs ${W.wrappers.length}`);
+chk('wrappers id/floor == expected (1F/2F/3F/3F)', JSON.stringify(wrapIds) === JSON.stringify(expectWrap) && JSON.stringify(W.wrappers.map((w) => `${w.id}@${w.floor}`)) === JSON.stringify(expectWrap), wrapIds.join(','));
+const offlineWrapDwg = ['1F', '2F', '3F'].map((f) => ({ f, u: units(f, /^离线缠膜$/) }));
+chk('离线缠膜 anchor: 1 per floor == dwg_truth unitsByLayer -> F?-WRAP1',
+  offlineWrapDwg.every(({ f, u }) => u.length === 1 && (() => { const w = L.wrappers.find((x) => x.id === `F${f[0]}-WRAP1`); return !!w && Math.hypot(w.x - sx(u[0].x), w.z - sz(u[0].y)) < 0.01; })()),
+  offlineWrapDwg.map(({ f, u }) => `${f}:${u.length}`).join(' '));
+let wrapMax = 0;
+for (const u of W.wrappers) {
+  const b = L.wrappers.find((w) => w.id === u.id);
+  wrapMax = b ? Math.max(wrapMax, Math.hypot(b.x - sx(u.x), b.z - sz(u.y)), Math.abs(b.w - u.w / 1000), Math.abs(b.d - u.h / 1000)) : Infinity;
+}
+chk('wrapper centres/size == DWG (<=1cm)', wrapMax < 0.01, `max Δ ${(wrapMax * 1000).toFixed(1)} mm`);
+// 3F 后道车间 2 号缠膜机在统一展示底面之外：不撑大 displayBase，改铺 3F 局部底板（structure.pads）
+const offBase = W.wrappers.filter((w) => w.partOfAsrsDetail === false);
+chk('off-base wrapper set == [F3-WRAP2]', JSON.stringify(offBase.map((w) => w.id)) === JSON.stringify(['F3-WRAP2']), offBase.map((w) => w.id).join(',') || '(none)');
+chk('off-base wrappers have local pad (not enlarging displayBase)',
+  offBase.length === 1 && (L.structure.pads ?? []).length === offBase.length
+    && offBase.every((u) => (L.structure.pads ?? []).some((p) => p.floor === u.floor && p.deviceId === u.id && p.rect[0] <= sx(u.x) - u.w / 2000 && p.rect[2] >= sx(u.x) + u.w / 2000 && p.rect[1] <= sz(u.y) - u.h / 2000 && p.rect[3] >= sz(u.y) + u.h / 2000))
+    && !L.wrappers.some((w) => offBase.some((u) => u.id === w.id) && w.x >= L.structure.displayBase[0] && w.x <= L.structure.displayBase[2] && w.z >= L.structure.displayBase[1] && w.z <= L.structure.displayBase[3]),
+  (L.structure.pads ?? []).map((p) => `${p.id} ${p.rect.join(',')}`).join(' | ') || 'none');
 
 // ---- every device sceneNode / id resolves to a scene object (no orphans) ----
 const yaml = fs.readFileSync(`${ROOT}/config/devices.yaml`, 'utf8');

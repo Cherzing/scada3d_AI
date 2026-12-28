@@ -79,9 +79,25 @@ test('立体库模式：不建墙/柱/楼板，保留详图外轮廓地坪 + A/B
   }
   // 2026-12-27 本轮删除上一轮误选3台(CL-2F)与1F旧fixture后，底面不再向东/北外扩。
   assert.deepEqual(layout.structure.displayBase, [-81.76, 10.38, 243.58, 146.13]);
-  // 离线缠膜机 3 台（1F 1 / 2F 1 / 3F 1，DWG 详图实测）
-  assert.deepEqual(layout.wrappers.map((w: any) => w.id), ['F1-WRAP1', 'F2-WRAP1', 'F3-WRAP1']);
-  assert.deepEqual(layout.wrappers.map((w: any) => w.floor), ['1F', '2F', '3F']);
+  // 缠膜机 4 台（1F 1 / 2F 1 / 3F 2，DWG 块图实测 data-source/dwg_wrappers.json）：
+  // F1/F2/F3-WRAP1 = 立库设备详图内 离线缠膜 组合块；F3-WRAP2 = 3F设备（后道车间）内 缠膜机（带护栏）_2，
+  // 位于立库统一展示底面之外：不撑大 displayBase，单独在 3F 铺局部底板（structure.pads）。
+  assert.deepEqual(layout.wrappers.map((w: any) => w.id), ['F1-WRAP1', 'F2-WRAP1', 'F3-WRAP1', 'F3-WRAP2']);
+  assert.deepEqual(layout.wrappers.map((w: any) => w.floor), ['1F', '2F', '3F', '3F']);
+  const wrap2 = layout.wrappers[3];
+  assert.ok(Math.abs(wrap2.x - 106.94) < 0.01 && Math.abs(wrap2.z + 35.616) < 0.01, `F3-WRAP2 at DWG (106.94, -35.616), got (${wrap2.x}, ${wrap2.z})`);
+  assert.ok(Math.abs(wrap2.w - 4.09) < 0.01 && Math.abs(wrap2.d - 2.219) < 0.01, `F3-WRAP2 footprint ${wrap2.w}x${wrap2.d}`);
+  assert.equal(layout.stats.wrappers, 4);
+  assert.deepEqual(layout.structure.pads.map((p: any) => p.id), ['F3-WRAP2-pad']);
+  const pad = layout.structure.pads[0];
+  assert.equal(pad.floor, '3F');
+  assert.equal(pad.y, 12);
+  assert.equal(pad.deviceId, 'F3-WRAP2');
+  assert.ok(pad.rect[0] <= wrap2.x - wrap2.w / 2 && pad.rect[2] >= wrap2.x + wrap2.w / 2 && pad.rect[1] <= wrap2.z - wrap2.d / 2 && pad.rect[3] >= wrap2.z + wrap2.d / 2, 'pad covers F3-WRAP2 footprint');
+  assert.ok(pad.rect[3] < layout.structure.displayBase[1], 'F3-WRAP2 pad lies north of (outside) the unified display base');
+  for (const w of layout.wrappers.slice(0, 3)) {
+    assert.ok(w.x >= layout.structure.displayBase[0] && w.x <= layout.structure.displayBase[2] && w.z >= layout.structure.displayBase[1] && w.z <= layout.structure.displayBase[3], `${w.id} inside displayBase`);
+  }
 
   // 2026-12-26 evening (user decision): unified ASRS display base, same rectangle for all 3 floors,
   // centered on the racks; NOT a DWG building slab. 2F/3F get a rack hole cut at render time.

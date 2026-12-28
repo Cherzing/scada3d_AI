@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "source": "DWG 重庆恒安编号图纸.dwg → LibreDWG 0.15 dwg2dxf → .tmp/cad/geom-all.json 块图 + entities.json 模型空间 INSERT 遍历",
+  "generatedAt": "2026-12-28T06:44:11.472Z",
+  "method": "scripts/extract-dwg-wrappers.mjs",
+  "note": "缠膜机全量清单：离线缠膜 组合块 ×3（1F/2F/3F 立库设备详图各 1）+ 3F设备 内 缠膜机（带护栏）_2 ×1（= 现场 AGV 地图 3F-辅助车间2号缠膜机，不在立库展示底面范围，partOfAsrsDetail=false）。坐标口径同 dwg_truth.json：已扣楼层 Y 偏移，未加 registration；plan = +registration 后的立库平面 mm。",
+  "registration": {
+    "dx": 144668.9,
+    "dy": -11383.8
+  },
+  "counts": {
+    "1F": 1,
+    "2F": 1,
+    "3F": 2
+  },
+  "wrappers": [
+    {
+      "id": "F1-WRAP1",
+      "floor": "1F",
+      "dwgBlock": "离线缠膜",
+      "dwgRoot": "A$C13AE4415",
+      "dwgLayer": "TUSK--AGV路线计算",
+      "dwgRotDeg": 0,
+      "x": -104859,
+      "y": 51610.5,
+      "w": 6886,
+      "h": 4222.6,
+      "bbox": [
+        -108302,
+        49499.2,
+        -101415.9,
+        53721.8
+      ],
+      "plan": [
+        39809.9,
+        40226.7
+      ],
+      "inFootprint": true,
+      "partOfAsrsDetail": true
+    },
+    {
+      "id": "F2-WRAP1",
+      "floor": "2F",
+      "dwgBlock": "离线缠膜",
+      "dwgRoot": "A$C5D1E604B",
+      "dwgLayer": "TUSK--AGV路线计算",
+      "dwgRotDeg": 0,
+      "x": 14227.4,
+      "y": 118887.7,
+      "w": 6886,
+      "h": 4222.6,
+      "bbox": [
+        10784.4,
+        116776.4,
+        17670.4,
+        120999
+      ],
+      "plan": [
+        158896.3,
+        107503.9
+      ],
+      "inFootprint": true,
+      "partOfAsrsDetail": true,
+      "alsoDrawnAs": [
+        {
+          "dwgBlock": "缠膜机（带护栏）",
+          "dwgRoot": "2F设备",
+          "dwgLayer": "_0",
+          "x": 13762.9,
+          "y": 119370.2
+        }
+      ]
+    },
+    {
+      "id": "F3-WRAP1",
+      "floor": "3F",
+      "dwgBlock": "离线缠膜",
+      "dwgRoot": "A$C33A00683",
+      "dwgLayer": "TUSK--AGV路线计算",
+      "dwgRotDeg": 0,
+      "x": 13189.3,
+      "y": 118716.8,
+      "w": 6886,
+      "h": 4222.6,
+      "bbox": [
+        9746.2,
+        116605.5,
+        16632.3,
+        120828.1
+      ],
+      "plan": [
+        157858.2,
+        107333
+      ],
+      "inFootprint": true,
+      "partOfAsrsDetail": true,
+      "alsoDrawnAs": [
+        {
+          "dwgBlock": "缠膜机（带护栏）",
+          "dwgRoot": "3F设备",
+          "dwgLayer": "_0",
+          "x": 13762.9,
+          "y": 119370.2
+        }
+      ]
+    },
+    {
+      "id": "F3-WRAP2",
+      "floor": "3F",
+      "dwgBlock": "缠膜机（带护栏）_2",
+      "dwgRoot": "3F设备",
+      "dwgLayer": "_0",
+      "dwgRotDeg": 90,
+      "x": 2271.4,
+      "y": 167000.1,
+      "w": 4089.8,
+      "h": 2218.8,
+      "bbox": [
+        226.5,
+        165890.7,
+        4316.3,
+        168109.5
+      ],
+      "plan": [
+        146940.3,
+        155616.3
+      ],
+      "inFootprint": true,
+      "partOfAsrsDetail": false
+    }
+  ],
+  "excluded": [
+    {
+      "reason": "图框 YHQ0314-A1U（2 份拷贝，每份 5 个裸 缠膜机 块）不是立库设备详图；按统一配准后落在 scene x 184.3–375.6 m（各拷贝 184.3–231.0、329.0–375.6），超出 3F 建筑外轮廓（x ≤ 135.7 m），按立库展示范围排除。同块里的 7 台 ABB-Q1 机械臂已按原口径建在场景内（同样在厂房界外），是否实物产线待现场确认。",
+      "instances": [
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 126297.7,
+          "y": 22375.8,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        },
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 79666.4,
+          "y": 22385.6,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        },
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 88661.5,
+          "y": 22352.1,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        },
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 101366.4,
+          "y": 22365.6,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        },
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 112266.4,
+          "y": 22365.6,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        },
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 270953.2,
+          "y": 22375.8,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        },
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 224322,
+          "y": 22385.6,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        },
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 233317.1,
+          "y": 22352.1,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        },
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 246022,
+          "y": 22365.6,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        },
+        {
+          "dwgBlock": "缠膜机",
+          "floor": "3F",
+          "root": "YHQ0314-A1U",
+          "x": 256922,
+          "y": 22365.6,
+          "w": 4223.2,
+          "h": 2741.1,
+          "dwgRotDeg": 90
+        }
+      ]
+    }
+  ]
+}

@@ -194,7 +194,7 @@ export function buildProps(layout: SiteLayout, mats: SceneMaterials, tex: SceneT
     return { group, floorGroups, pickables, update() {} };
   }
 
-  /* ---------------- 缠膜机（3 台） ---------------- */
+  /* ---------------- 缠膜机（4 台，非 asrs-only 旧完整场景分支） ---------------- */
   const turrets: { obj: THREE.Group; id: string; phase: number }[] = [];
   for (const w of layout.wrappers) {
     const g = floorGroups[w.floor];

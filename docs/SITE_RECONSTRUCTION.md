@@ -11,7 +11,7 @@
 2. 地坪 = DWG 1F 立库详图**外轮廓** `x -12.15..151.55、z 34.25..122.25`（163.7 × 88.0 m，西翼出库/空托盘/缠膜区 + 货架大厅 + 东侧 3F 入库线走廊），外加西侧空托盘垛附区 `x -18.3..-12.15、z 40.5..117`（详图里 27 垛空托盘与 9 套 Farseer 相机画在西墙外侧）。旧版按建筑平面轮廓裁剪的 6 块拼块已废弃。
 3. 保留 DWG 立库详图里**两道沿 X 通长的防火分区墙**（厚 150 mm、高 22.4 m）：`z=92.655`（A|B）与 `z=63.855`（B|C），x 17.15..150.87 / 151.35，把 12 条巷道分成 **A（UL01–04 南 4 巷）/ B（UL05–08 中 4 巷）/ C（UL09–12 北 4 巷）**。旧版从 1F 建筑平面（shell `1f`）取的 `x≈78.38 / z≈110.95` 两道墙会穿货架，已废弃。墙体材质为独立 `fireWall`（赭红）。
 4. 托盘**不抽样**：数量/位置由 `buildRacks` 的 `slots` 逐货位决定；未接入 WCS 库存时用 `shared/demo-occupancy.ts` 的确定性演示占用（**27,833 / 42,336 = 65.7%**），服务端 KPI「在库托盘」同源取值（修复了此前画面 65.4% vs KPI 32.6% 的不一致）；货架内货物为纯色长方体占位（1.12 × 1.26 × 0.98 m，`rack-load-box`）。
-5. 楼层过滤保留：1F 48 段 Murata 库端输送 + 西翼配套（19 接驳口 / 7 条 13.2 m 链式线 / 9 条 14.2 m 双排托盘线 / 离线整形 2 / 移栽 6 / 过渡滚筒 3 / 相机 18 / 空托盘垛 54 / 护栏 10 / 立柱操作台 10 / 充电桩 16）+ AGV 48（E10TC）；2F 3 段输送 + 西端占位块 9 + 离线缠膜 1 + 牙叉落地机 2 + 移栽 2 + AGV 32（E10TC 21 + E10TH 11）+ 充电桩 11；3F 63 段输送 + 东端占位块 13 + 西端占位块 9 + AGV 13（C10 9 + E10TH 4）+ 牙叉落地机 2 + 移栽 2 + 充电桩 6；离线缠膜共 3 台（F1-WRAP1 / F2-WRAP1 / F3-WRAP1）。2026-12-26 起改为三层各一块**完整矩形楼板**（DWG 建筑轮廓 ∪ 设备详图包络），不再按设备簇拼垫板、不再挖货架矩形。
+5. 楼层过滤保留：1F 48 段 Murata 库端输送 + 西翼配套（19 接驳口 / 7 条 13.2 m 链式线 / 9 条 14.2 m 双排托盘线 / 离线整形 2 / 移栽 6 / 过渡滚筒 3 / 相机 18 / 空托盘垛 54 / 护栏 10 / 立柱操作台 10 / 充电桩 16）+ AGV 48（E10TC）；2F 3 段输送 + 西端占位块 9 + 离线缠膜 1 + 牙叉落地机 2 + 移栽 2 + AGV 32（E10TC 21 + E10TH 11）+ 充电桩 11；3F 63 段输送 + 东端占位块 13 + 西端占位块 9 + AGV 13（C10 9 + E10TH 4）+ 牙叉落地机 2 + 移栽 2 + 充电桩 6；缠膜机共 4 台（F1-WRAP1 / F2-WRAP1 / F3-WRAP1 = 立库设备详图内 离线缠膜 组合块；F3-WRAP2 = 3F 后道车间 缠膜机（带护栏）_2，`data-source/dwg_wrappers.json`）；F3-WRAP2 在立库统一展示底面之外，不并进底面，仅在 3F 标高铺局部底板（`structure.pads`）。2026-12-26 起改为三层各一块**完整矩形楼板**（DWG 建筑轮廓 ∪ 设备详图包络），不再按设备簇拼垫板、不再挖货架矩形。
 
 ### 0.1 数据落点（`scripts/build-layout.mjs`）
 
@@ -20,7 +20,7 @@
 - `structure.workDecks = [{ floor: '2F', y: 6, rects: [...] }, { floor: '3F', y: 12, rects: [...] }]`（2026-12-26 起每层一块完整矩形楼板；旧“三簇包围盒垫板”已删除）；
 - `structure.fireWalls = [{ id:'FW-AB', axis:'x', z:92.655, segments:[[17.15,150.87]], thickness:0.15, height:22.4 }, { id:'FW-BC', axis:'x', z:63.855, segments:[[17.15,151.35]], ... }]`（数据取自 `dwg_asrs_racks.json.wallsLocalMm.horizontal` 的 y=29606.8 / 58406.8 双线墙）；
 - `layout.aux`：206 个详图配套（station 19 / chain 7 / palletLine 9 / shaper 2 / transfer 10 / roller 3 / camera 18 / palletStack 54 / fixture 6 / guard 10 / charger 33 / placeholder 31 / forklift 4；其中 4 个 1F 匿名块旧提升机占位已由 HT1/HT2 模型代替），其中 177 个按详图块 bbox 中心与尺寸落位（场景坐标与 DWG 误差 < 1 cm），33 个充电桩取自 `data-source/agv_spots.json.chargers`（DWG 充电桩符号中心，1F 16 / 2F 11 / 3F 6）；`scripts/audit-cad-consistency.mjs` 校验；
-- `layout.wrappers`：3 台离线缠膜机（含 DWG 外廓 6.9×4.2 m，`buildAux.ts` 建转盘+膜架+上下料辊道）；
+- `layout.wrappers`：4 台缠膜机 —— F1/F2/F3-WRAP1 为立库设备详图内 `离线缠膜` 组合块（DWG 外廓 6.89×4.22 m），F3-WRAP2 为 3F 后道车间 `缠膜机（带护栏）_2`（4.09×2.22 m，场景 106.94, -35.62；在统一展示底面之外，另铺 `structure.pads` 3F 局部底板）；来源 `data-source/dwg_wrappers.json`，`buildAux.ts` 建转盘+膜架+上下料辊道；
 - `layout.agvs`：**93 台**（2026-12-27 AGV 重解析）：`data-source/agv_spots.json` 的 102 个 DWG 唯一车位（内层 `TUSK-E10D-静态` 108 符号 + `TUSK-潜伏式` 51 符号按 0.6 m 合并重叠符号）中，按 Excel 台账落位 93 台：1F 48 台 E10TC、2F 21 台 E10TC + 11 台 E10TH、3F 9 台 C10 + 4 台 E10TH；1 车位 1 台不堆叠；另有 53 个台账编号因图纸车位不足未摆放、9 个 2F 车位空置（详见 `docs/AGV_PLACEMENT_GUIDE.md`）；
 - `structure.floors[*]`（footprint/columns/walls）等整厂建筑数据仍保留在 JSON 里作为溯源，但**不再参与建模**。
 
@@ -29,7 +29,7 @@
 - **2F/3F 占位块是空矩形**：DWG 2F/3F 端头 31 个 4.5~5.5 × 5.3 m 占位块在图纸里只有一条闭合多段线、无内部设备几何，场景做**低模框架占位**（底座 + 四立柱 + 顶框 + 腰梁 + 标牌），不伪造设备细节；类型需现场确认。
 - **2F/3F 设备偏东 / 北**：设备详图配准沿用 1F 的 `registration(dx=144668.9, dy=-11383.8)`，3F 输送线 x 140.7..148.7、z 13.1..115.9 位于 3F 建筑轮廓（x≤135.7）之外；地面按 1F 详图外轮廓，2026-12-26 起改为三层完整矩形楼板（`workDecks` 每层仅一块矩形），不再出现独立小平台。
 - **AGV 编号与车型**：DWG 图面只有静态 AGV 符号、无编号，车型也不区分 E10TC/E10TH（同为 `TUSK-E10D-静态`）；场景按《设备ID设备类型所属楼层对应表.xlsx》落车型与编号（E10D → E10TC/E10TH，`TUSK-潜伏式` → C10），`devices.yaml` 只登记 16 台（1F 7 + 3F 9），其余 77 台未登记为逻辑设备（双击仍可聚焦）。2F 车型分区（2F-W 成品拣选 E10TC；2F-ROW/2F-S 辅助车间 E10TH）为按「有无充电桩 + 位置」的推断，待现场确认。
-- **设备清单与台账**：`devices.yaml` 已按场景对齐为 **34 台**（12 堆垛机 + 3 逻辑输送线 CP11/CP32/CP41 + 3 离线缠膜机 + 16 AGV），不再保留场景中不存在的 8 机械臂 / 2 提升机 / 2F AGV / CP33–35 / CP42 / F3-WRAP2（原 42 个孤儿 sceneNode 清零，`audit-cad-consistency.mjs` 校验）；`plcs.yaml` 同步清理为 8 台 PLC / 18 台点位设备；`site.yaml` 演练场景 5 条（crane-fork / agv-estop / conveyor-jam / wrapper-film / comm-loss）。`server/telemetry.ts` 的整厂台账总量（146 AGV / 740 段 / 8 码垛设备）保持不变，左侧「设备编队」卡片按 `site-layout.stats` 的场景实际数量展示（12 堆垛机 / 93 AGV / 114 段，码垛设备 0 时不显示）。
+- **设备清单与台账**：`devices.yaml` 已按场景对齐为 **35 台**可解析 sceneNode 设备（12 堆垛机 + 3 逻辑输送线 CP11/CP32/CP41 + 4 缠膜机 F1/F2/F3-WRAP1 + F3-WRAP2 + 16 AGV；文件共 71 条，另含 36 条 `enabled:false` 未绑 sceneNode 的 3F 输送段），不再保留场景中不存在的 8 机械臂 / 2 提升机 / 2F AGV / CP42（原 42 个孤儿 sceneNode 清零，`audit-cad-consistency.mjs` 校验）；其中 F3-WRAP2（3F 后道车间 2 号缠膜机）2026-12-28 按 DWG `3F设备` 补建，暂无 PLC 点表、未登记 `plcs.yaml`；`plcs.yaml` 为 8 台 PLC / 18 台点位设备；`site.yaml` 演练场景 5 条（crane-fork / agv-estop / conveyor-jam / wrapper-film / comm-loss）。`server/telemetry.ts` 的整厂台账总量（146 AGV / 740 段 / 8 码垛设备）保持不变，左侧「设备编队」卡片按 `site-layout.stats` 的场景实际数量展示（12 堆垛机 / 93 AGV / 114 段，码垛设备 0 时不显示）。
 - **相机**：`config/site.yaml` 六个机位按新范围重标（overview 西南俯瞰 −118,92,208 → 58,7,84；asrs −30,46,78 → 80,9,78；picking 2F 东端；inbound 3F 东南 174,34,122 → 144,12,100；agv 1F 西翼 −16,18,130 → 6,0.5,80；top 66,268,78 俯视）。
 
 ## 1. 我们真的读了 DWG

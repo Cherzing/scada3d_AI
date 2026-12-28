@@ -104,7 +104,7 @@ function RawField({ label, value, full, wide, bad }: { label: string; value: Rea
   );
 }
 
-function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } }) {
+function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType; floor?: string } }) {
   const telemetry = useAppStore((s) => s.telemetry);
   const now = useNow(1000);
   const crane = telemetry?.cranes?.find((c) => c.id === device.id);
@@ -403,7 +403,7 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
     <div className="telemetry">
       <div className="mini-grid">
         <MiniStat label="设备状态" value="在线" tone="green" />
-        <MiniStat label="所属楼层" value={device.type === 'wrapper' ? '2F / 3F' : '1F—3F'} />
+        <MiniStat label="所属楼层" value={device.type === 'wrapper' ? (device.floor ?? '—') : '1F—3F'} />
         <MiniStat label="通讯质量" value="GOOD" tone="green" />
         <MiniStat label="遥测模式" value="周期采样" />
       </div>
@@ -537,7 +537,7 @@ export function DevicePanel() {
               <span className="tiny-dot" /> 4 Hz
             </span>
           </div>
-          <DeviceTelemetry device={{ id: selectedDeviceId, type }} />
+          <DeviceTelemetry device={{ id: selectedDeviceId, type, floor }} />
         </div>
 
         {history.length > 0 && (
