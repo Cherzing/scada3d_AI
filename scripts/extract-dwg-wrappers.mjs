@@ -200,7 +200,7 @@ const out = {
   source: 'DWG 重庆恒安编号图纸.dwg → LibreDWG 0.15 dwg2dxf → .tmp/cad/geom-all.json 块图 + entities.json 模型空间 INSERT 遍历',
   generatedAt: new Date().toISOString(),
   method: 'scripts/extract-dwg-wrappers.mjs',
-  note: '缠膜机全量清单：离线缠膜 组合块 ×3（1F/2F/3F 立库设备详图各 1）+ 3F设备 内 缠膜机（带护栏）_2 ×1（= 现场 AGV 地图 3F-辅助车间2号缠膜机，不在立库展示底面范围，partOfAsrsDetail=false）。坐标口径同 dwg_truth.json：已扣楼层 Y 偏移，未加 registration；plan = +registration 后的立库平面 mm。',
+  note: '缠膜机全量清单（DWG 块图）：离线缠膜 组合块 ×3（1F/2F/3F 立库设备详图各 1，场景建模 F1/F2/F3-WRAP1）+ 3F设备 内 缠膜机（带护栏）_2 ×1（= 现场 AGV 地图 3F-辅助车间2号缠膜机，在立库统一展示底面之外，partOfAsrsDetail=false；2026-12-28 按用户要求不进 3D 场景——无底面依托会浮空——仅保留记录，build-layout 跳过它）。坐标口径同 dwg_truth.json：已扣楼层 Y 偏移，未加 registration；plan = +registration 后的立库平面 mm。',
   registration: reg,
   counts: Object.fromEntries(FLOOR_ORDER.map((f) => [f, wrappers.filter((w) => w.floor === f).length])),
   wrappers,

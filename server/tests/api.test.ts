@@ -50,9 +50,9 @@ test('health / bootstrap / site / state：信封、字段、遥测规模与 CORS
   // AGV 虚拟数据已删除：不再有指向 AGV 设备（12112 / 404）的演示场景
   assert.ok(!boot.site.scenarios.some((s: any) => s.deviceId === '12112' || s.deviceId === '404'));
 
-  assert.equal(boot.devices.length, 71);
-  // 缠膜机 4 台（F3-WRAP2 = 3F 后道车间 2 号缠膜机，2026-12-27 按 DWG 3F设备 补齐）
-  assert.deepEqual(boot.devices.filter((d: any) => d.type === 'wrapper').map((d: any) => d.id), ['F1-WRAP1', 'F2-WRAP1', 'F3-WRAP1', 'F3-WRAP2']);
+  assert.equal(boot.devices.length, 70);
+  // 缠膜机 3 台（F3-WRAP2 = 3F 后道车间 2 号缠膜机，DWG 有记录但 2026-12-28 按用户要求不进场景/配置）
+  assert.deepEqual(boot.devices.filter((d: any) => d.type === 'wrapper').map((d: any) => d.id), ['F1-WRAP1', 'F2-WRAP1', 'F3-WRAP1']);
   const ul03 = boot.devices.find((d: any) => d.id === 'UL03');
   assert.equal(ul03.name, '3 号堆垛机');
   assert.equal(ul03.type, 'stacker');

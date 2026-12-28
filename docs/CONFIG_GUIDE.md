@@ -49,7 +49,7 @@ curl -X POST http://127.0.0.1:8787/api/admin/reload -H "Content-Type: applicatio
 | `type` | ✓ | `stacker` 堆垛机、`conveyor` 输送机、`agv` AGV、`arm` 机械臂、`lift` 提升机、`wrapper` 缠膜机 |
 | `floor` | ✓ | `1F` / `2F` / `3F`；堆垛机/提升机建议写 `1F`（它们贯穿全楼，3D 中始终显示） |
 | `zone` | ✓ | 区域文案 |
-| `sceneNode` |  | 关联三维布局节点 id。AGV 使用 Excel 现场编号：1F `404..995`、2F `411..983`、3F `900..999` 与 `12101..12236`；堆垛机 `UL01..UL12`、机械臂 `PL31..PL38`、缠膜机 `F1-WRAP1 / F2-WRAP1 / F3-WRAP1 / F3-WRAP2`、提升机 `D-LF01/02`；输送线可填任一对应段的 id（如 `P02002`、`F2-C2001`）。**没有匹配时不会崩**：仍会出现在告警/台账，3D 中不绑定模型 |
+| `sceneNode` |  | 关联三维布局节点 id。AGV 使用 Excel 现场编号：1F `404..995`、2F `411..983`、3F `900..999` 与 `12101..12236`；堆垛机 `UL01..UL12`、机械臂 `PL31..PL38`、缠膜机 `F1-WRAP1 / F2-WRAP1 / F3-WRAP1`、提升机 `D-LF01/02`；输送线可填任一对应段的 id（如 `P02002`、`F2-C2001`）。**没有匹配时不会崩**：仍会出现在告警/台账，3D 中不绑定模型 |
 | `focus` |  | 可选 `[x,y,z]` 世界坐标（米），用于无匹配模型设备的三维告警针/定位；cameras 中坐标即此坐标系（+X 向东、+Y 向上、+Z 向南） |
 | `profile` / `alarmProfile` |  | 引用 `alarmProfiles` 的键；若现场对这台设备有独有告警字典，可写内联 `alarmProfile: [{code,label,severity,advice,...}]` |
 | `plc` |  | 对应 `plcs.yaml` 中 PLC 的 `id`；不接 S7 可省略 |
@@ -81,7 +81,7 @@ curl -X POST http://127.0.0.1:8787/api/admin/reload -H "Content-Type: applicatio
 | `arm` | PL31–34、PL37、PL38 六轴码垛机械手 | 60 | `ARM-101`…`ARM-508` |
 | `palletizer` | PL35、PL36 传统码垛机 | 20 | `PAL-101`…`PAL-216` |
 | `lift` | D-LF01、D-LF02 提升机 | 38 | `LIFT-101`…`LIFT-412` |
-| `wrapper` | F1-WRAP1、F2-WRAP1、F3-WRAP1、F3-WRAP2 缠膜机 | 37 | `WRAP-101`…`WRAP-411` |
+| `wrapper` | F1-WRAP1、F2-WRAP1、F3-WRAP1 缠膜机（DWG 另有 F3-WRAP2 仅记录，不进场景） | 37 | `WRAP-101`…`WRAP-411` |
 
 > ⚠️ 堆垛机、AGV 的字典是厂家 Excel 原文；机械手 / 传统码垛机 / 提升机 / 缠膜机目前**没有厂家故障代码表**，这 155 条是按现场设备结构、PLC 接口与码垛/输送工艺编制的工程字典，不是厂家官方编号。接真实 S7 点表后，请把实际报警字/编号填入每条 `s7Value`（或按 `docs/ARM_LIFT_WRAPPER_ALARM_DICTIONARY.md` 的映射步骤处理）。不要直接假定现场编号就是配置里的字符串。
 >

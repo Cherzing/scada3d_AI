@@ -41,8 +41,8 @@ test('loadConfig：读取四份 YAML、校验结构、configVersion 为确定性
   assert.equal(cfg.site.site.demo, true);
   assert.equal(cfg.site.floors.length, 3);
   assert.equal(cfg.site.scenarios.length, 3);
-  assert.equal(cfg.devices.devices.length, 71);
-  assert.equal(cfg.devices.devices.filter((d) => d.type === 'wrapper').length, 4);
+  assert.equal(cfg.devices.devices.length, 70);
+  assert.equal(cfg.devices.devices.filter((d) => d.type === 'wrapper').length, 3);
   assert.equal(Object.keys(cfg.devices.alarmProfiles).length, 8);
   assert.equal(cfg.devices.alarmProfiles.stacker!.length, 128);
   assert.equal(cfg.devices.alarmProfiles.agv!.find((i) => i.code === 'G1000')!.severity, 'critical');
@@ -412,7 +412,7 @@ test('POST /api/admin/reload：生效 site/devices/alarm 热更新（现有告�
   const rdata = reload.body.data;
   assert.notEqual(rdata.configVersionBefore, rdata.configVersion);
   assert.equal(rdata.configVersionBefore, version0);
-  assert.equal(rdata.devices, 71);
+  assert.equal(rdata.devices, 70);
   assert.equal(rdata.scenarios, 3);
   assert.deepEqual(rdata.restartRequired, []);
   assert.ok(rdata.applied.includes('site'));
@@ -422,7 +422,7 @@ test('POST /api/admin/reload：生效 site/devices/alarm 热更新（现有告�
 
   const reloadedMsg = await probe.waitFor((m) => m.type === 'config.reloaded', fromReload);
   assert.equal(reloadedMsg.configVersion, rdata.configVersion);
-  assert.equal(reloadedMsg.devices, 71);
+  assert.equal(reloadedMsg.devices, 70);
   assert.ok(reloadedMsg.seq > snap0.seq);
   // config.reloaded 后立即有一条 metrics 广播
   await probe.waitFor((m) => m.type === 'metrics' && m.seq > reloadedMsg.seq, fromReload, 2000);

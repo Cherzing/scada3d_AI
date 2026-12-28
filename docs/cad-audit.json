@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T02:08:40.058Z",
+  "generatedAt": "2026-12-28T06:57:17.703Z",
   "dwg": "D:\\Work\\Program\\01_git_project\\tutorial\\AGV\\重庆恒安编号图纸.dwg",
   "dwgVersion": "AC1032 (AutoCAD 2018)",
   "extractor": "scripts/extract-dwg-truth.mjs (LibreDWG 0.15 → DXF → block graph)",
@@ -107,7 +107,7 @@
       "2F": 32,
       "3F": 13
     },
-    "wrappers": 4,
+    "wrappers": 3,
     "arms": 7,
     "lifts": 2,
     "fences": 0,

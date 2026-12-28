@@ -245,24 +245,6 @@ export function buildHall(layout: SiteLayout, mats: SceneMaterials, _tex?: { wal
     }
   }
 
-  /* ---------------- 立库展示底面之外的设备局部底板（structure.pads） ----------------
-   * 目前只有 3F 后道车间 2 号缠膜机 F3-WRAP2（在立库统一展示底面北界外 ~46 m）：单独铺一块小底板，
-   * 不让统一展示底面为它整体外扩（2026-12-27 用户确认底面不外扩）。 */
-  for (const pd of layout.structure.pads ?? []) {
-    const g = floorGroups[pd.floor];
-    const [x0, z0, x1, z1] = pd.rect;
-    const pw = x1 - x0, pdepth = z1 - z0;
-    if (pw < 0.5 || pdepth < 0.5) continue;
-    const slab = new THREE.Mesh(unitBoxOpenTop, mats.slabEdge);
-    slab.scale.set(pw, 0.17, pdepth);
-    slab.position.set((x0 + x1) / 2, pd.y + 0.008 - 0.085, (z0 + z1) / 2);
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    slab.name = `floor-pad-${pd.id}`;
-    g.add(slab);
-    addGroundPlane(g, pd.rect, pd.y + 0.008, `floor-pad-top-${pd.id}`);
-  }
-
   /* ---------------- 2026-12-26：用户要求去掉场景中的柱（DWG 柱位渲染已移除） ---------------- */
   // 不再渲染 dwg-columns-*；structure.dwgColumns 仅保留为溯源数据（不参与画面）。
 

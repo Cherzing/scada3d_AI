@@ -8,7 +8,7 @@
 #    4. devices[].plc       对应 plcs.yaml 中的 PLC 编号（S7 边缘网关使用）
 #  ★ 保存后执行 POST /api/admin/reload（或界面「配置重载」）即可热更新，无需重启。
 #  ★ 本文件预置了由 CAD 提取的设备清单（12 台堆垛机、8 台码垛设备 = 6 台六轴机械手
-#    + 2 台传统码垛机、7 条输送线、4 台缠膜机、2 台提升机与 22 台 AGV 示例）；
+#    + 2 台传统码垛机、7 条输送线、3 台缠膜机、2 台提升机与 22 台 AGV 示例）；
 #    其余 AGV 可按同样格式追加。
 # =============================================================================
 version: 1
@@ -2808,7 +2808,7 @@ alarmProfiles:
       label: '层间运行超时'
       severity: warning
       advice: '提升运行时间超过设定上限；检查是否有异物卡阻、门锁未释放、变频器限速或编码器打滑。'
-  # ---- 缠膜机 · F1-WRAP1 / F2-WRAP1 / F3-WRAP1 / F3-WRAP2 · 预拉伸、断膜、转盘定位与压顶 ----
+  # ---- 缠膜机 · F1-WRAP1 / F2-WRAP1 / F3-WRAP1 · 预拉伸、断膜、转盘定位与压顶 ----
   wrapper:
     - code: 'WRAP-101'
       label: '安全门联锁断开'
@@ -2963,7 +2963,7 @@ devices:
   # ---------------------------------------------------------------------------
   #  立体库场景设备（2026-12-25 与 site-layout.json 对齐：全部 sceneNode 均可在场景中解析）
   #  1F+2F+3F 详图：12 台堆垛机（A/B/C 三区）、3 条逻辑输送线（1F 库端/出库、2F、3F）、
-  #  4 台缠膜机（1F 1 / 2F 1 / 3F 2，data-source/dwg_wrappers.json）、16 台 AGV（1F 7 + 3F 9，编号均能在 layout.agvs 解析）；场景共 93 台 AGV
+  #  3 台缠膜机（1F 1 / 2F 1 / 3F 1，data-source/dwg_wrappers.json）、16 台 AGV（1F 7 + 3F 9，编号均能在 layout.agvs 解析）；场景共 93 台 AGV
   #  （1F 48 / 2F 32 / 3F 13，见 data-source/agv_spots.json），2F 的 32 台未登记为逻辑设备 → 不在此列。
   # ---------------------------------------------------------------------------
   # ------------------------------ 堆垛机（A 区 UL01–04 / B 区 UL05–08 / C 区 UL09–12） ------------------------------
@@ -3120,10 +3120,11 @@ devices:
     priority: 5
     description: 3F 入库输送 63 段（DWG 3F 详图，x≈140.7..148.7 / z 13.1..115.9）
 
-  # ------------------------------ 缠膜机（DWG 块图实测 4 台：1F 1 / 2F 1 / 3F 2，data-source/dwg_wrappers.json） ------------------------------
+  # ------------------------------ 缠膜机（DWG 块图 3 台进场景：1F 1 / 2F 1 / 3F 1，data-source/dwg_wrappers.json） ------------------------------
   #   F1/F2/F3-WRAP1 = 立库设备详图内 离线缠膜 组合块（6.9×4.2 m）；
-  #   F3-WRAP2       = 3F设备（后道车间）内 缠膜机（带护栏）_2（4.1×2.2 m，现场 AGV 地图 3F-辅助车间2号缠膜机），
-  #                    位于立库统一展示底面之外（场景仅铺 3F 局部底板）；暂无 PLC 点表，未登记到 plcs.yaml。
+  #   DWG 3F设备 块另有一台 缠膜机（带护栏）_2（F3-WRAP2，现场 AGV 地图 3F-辅助车间2号缠膜机），
+  #   位于立库统一展示底面之外（无底面依托、单独放会浮空），2026-12-28 按用户要求不进场景，
+  #   仅保留在 data-source/dwg_wrappers.json（partOfAsrsDetail=false），不登记逻辑设备。
   - id: F1-WRAP1
     name: 1F 离线缠膜机
     type: wrapper
@@ -3154,15 +3155,6 @@ devices:
     plc: PLC-WRAP-02
     priority: 3
     description: 离线缠膜机 · DWG 3F 详图 · 外廓 6.9×4.2 m
-  - id: F3-WRAP2
-    name: 3F 辅助车间 2 号缠膜机
-    type: wrapper
-    floor: 3F
-    zone: 北侧 · 3F 后道车间（辅助车间）
-    sceneNode: F3-WRAP2
-    profile: wrapper
-    priority: 3
-    description: '带护栏缠膜机 · DWG 3F设备块 (x 106.94, z -35.62) · 外廓 4.1×2.2 m · 立库展示底面外局部底板'
 
   # ------------------------------ AGV（1F 西翼 7 台 E10TC + 3F 入库线/东端 6 台 C10 + 3F 南侧 3 台 E10TH；与 layout.agvs 编号一致，位置见 data-source/agv_spots.json） ------------------------------
   - { id: '404', name: '404', type: agv, floor: 1F, zone: '西翼 · 出库 / 空托盘 / 缠膜区', sceneNode: '404', profile: agv, priority: 4, description: 'E10TC · 超薄叉臂 AGV · 1F 西翼停车位（DWG E10D 静态符号）' }

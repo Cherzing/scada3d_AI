@@ -378,13 +378,14 @@ for (const u of detailUnits('3F', /^(\*X788[0-5]|\*X789[2-6])$/)) addAux('3F', '
 for (const u of detailUnits('3F', /^牙叉落地机$/)) addAux('3F', 'forklift', u);
 for (const u of detailUnits('3F', /^托盘顶升移栽$/)) addAux('3F', 'transfer', u);
 
-/* ---- 缠膜机 4 台（1F 1 / 2F 1 / 3F 2）→ layout.wrappers（与 devices.yaml 缠膜设备联动） ----
+/* ---- 缠膜机 3 台（1F 1 / 2F 1 / 3F 1）→ layout.wrappers（与 devices.yaml 缠膜设备联动） ----
  * 来源 data-source/dwg_wrappers.json（scripts/extract-dwg-wrappers.mjs，DWG 块图遍历）：
  *   F1/F2/F3-WRAP1 = 立库设备详图 A$C13AE4415 / A$C5D1E604B / A$C33A00683 内 离线缠膜 组合块（6.89×4.22 m）；
  *   F3-WRAP2       = 3F设备（后道车间）内 缠膜机（带护栏）_2（4.09×2.22 m，= 现场 AGV 地图 3F-辅助车间2号缠膜机）。
- * F3-WRAP2 位于（z=-35.6）立库统一展示底面之外：不参与 displayBase 包络外扩（否则底面会向北/南各外扩 ~47 m），
- * 改在 3F 标高给它单独铺一块局部底板（structure.pads）。 */
+ * F3-WRAP2 在立库统一展示底面北界外 ~46 m，没有底面依托（单独放一块小底板会浮空）；2026-12-28 用户要求去掉浮空模型，
+ * 不进场景。DWG 记录仍保留在 dwg_wrappers.json（partOfAsrsDetail=false），不在本文件生成 pads。 */
 for (const w of dwgWrappers.wrappers) {
+  if (w.partOfAsrsDetail === false) continue; // F3-WRAP2：展示底面之外，按用户要求不建模
   const floor = w.floor;
   wrappers.push({
     id: w.id,
@@ -397,7 +398,6 @@ for (const w of dwgWrappers.wrappers) {
     d: sw(w.h),
   });
 }
-const offBaseWrapIds = new Set(dwgWrappers.wrappers.filter((w) => w.partOfAsrsDetail === false).map((w) => w.id));
 
 /* ---- AGV 车位与充电桩（DWG 重解析：data-source/agv_spots.json）----
  * 数据来源：DWG《重庆恒安编号图纸.dwg》内层 AGV 符号的世界位姿（maiyulao-cad v12.2.0
@@ -498,10 +498,7 @@ const growEq = (x0, z0, x1, z1) => {
 for (const c of conveyors) growEq(c.x - c.length / 2, c.z - c.width / 2, c.x + c.length / 2, c.z + c.width / 2);
 for (const a of agvs) growEq(a.x - 0.9, a.z - 0.9, a.x + 0.9, a.z + 0.9);
 for (const a of aux) growEq(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2);
-for (const w of wrappers) {
-  if (offBaseWrapIds.has(w.id)) continue; // F3-WRAP2 在立库展示底面外：单独铺 3F 局部底板（structure.pads），不撑大底面
-  growEq(w.x - (w.w ?? 3.5) / 2, w.z - (w.d ?? 3.2) / 2, w.x + (w.w ?? 3.5) / 2, w.z + (w.d ?? 3.2) / 2);
-}
+for (const w of wrappers) growEq(w.x - (w.w ?? 3.5) / 2, w.z - (w.d ?? 3.2) / 2, w.x + (w.w ?? 3.5) / 2, w.z + (w.d ?? 3.2) / 2);
 for (const a of arms) growEq(a.x - 3, a.z - 3, a.x + 3, a.z + 3);
 // 展示底面覆盖：提升机实测外廓外留 0.2 m 视觉余量（仅用于底面覆盖，不改设备模型位置/尺寸）。
 for (const l of staticLifts) growEq(l.x - l.width / 2, l.z - l.depth / 2, l.x + l.width / 2, l.z + l.depth / 2);
@@ -523,21 +520,6 @@ structure.workDecks = workDecks;
 structure.displayBase = displayBase;
 // 货架贯穿区（高 21.4m 贯穿三层）：2F/3F 展示底面在此区域开洞，避免板穿货架。
 structure.rackHole = [round(rackMinX - 0.2, 2), round(rackMinZ - 0.2, 2), round(rackMaxX + 0.2, 2), round(rackMaxZ + 0.2, 2)];
-// 立库展示底面之外的设备局部底板（目前只有 3F 后道车间 2 号缠膜机 F3-WRAP2）：
-// 机器外廓 + 1.2 m 余量，在各自楼层标高单独铺一块板，不让统一展示底面为它外扩。
-structure.pads = wrappers
-  .filter((w) => offBaseWrapIds.has(w.id))
-  .map((w) => {
-    const m = 1.2;
-    return {
-      id: `${w.id}-pad`,
-      floor: w.floor,
-      y: w.y,
-      deviceId: w.id,
-      rect: [round(w.x - w.w / 2 - m, 2), round(w.z - w.d / 2 - m, 2), round(w.x + w.w / 2 + m, 2), round(w.z + w.d / 2 + m, 2)],
-      source: '后道车间缠膜机局部底板（DWG 外廓 + 1.2 m 余量）；立库统一展示底面不因此外扩',
-    };
-  });
 structure.supports = { columns: [], beams: [] };
 
 // 恢复 DWG 真实柱位：取 structure.floors[*].columns（DWG 建筑平面 COLU/砼柱 实测坐标）。
@@ -629,7 +611,7 @@ const out = {
     sources: [
       'DWG 重庆恒安编号图纸.dwg（AutoCAD AC1032）',
       'scripts/extract-dwg-truth.mjs（LibreDWG dwg2dxf → 块图展平 → data-source/dwg_truth.json）',
-      'data-source/dwg_abb_arms.json（DWG ABB-Q1 机械臂 7 台）+ data-source/dwg_lifts.json（DWG HT1/HT2 两台三层贯通提升机，2F/3F A$C0618425C 实例）+ data-source/dwg_wrappers.json（DWG 块图缠膜机 4 台：离线缠膜 ×3 + 3F设备 内 缠膜机（带护栏）_2 ×1）；电控数据未接入',
+      'data-source/dwg_abb_arms.json（DWG ABB-Q1 机械臂 7 台）+ data-source/dwg_lifts.json（DWG HT1/HT2 两台三层贯通提升机，2F/3F A$C0618425C 实例）+ data-source/dwg_wrappers.json（DWG 块图缠膜机 4 台：离线缠膜 ×3 建模 + 3F设备 内 缠膜机（带护栏）_2 ×1 仅记录不进场景）；电控数据未接入',
     ],
     mapping: {
       formula: 'scene_x = (dwg_x + reg.dx)/1000 + OFF_X ; scene_z = OFF_Z - (dwg_y + reg.dy)/1000',
@@ -642,7 +624,7 @@ const out = {
       '货架/巷道/堆垛机：DWG 设备详图内 2400×1200 货位矩形聚类所得 48 排货架、12 条巷道，位置未做任何缩放；',
       '输送线：DWG 设备块内 04_Murata_cv 子块逐节实测外廓（1F 48 / 2F 3 / 3F 63）；',
       '西翼库前/库后区（1F x -12.15..17.15）：19 个出库/空托盘接驳口、7 条 13.2m 链式线、9 条 14.2m 双排托盘线、离线整形 2、移栽 6、过渡滚筒 3、Farseer 相机 18、空托盘垛 54、护栏/立柱 20 等，全部取自 1F 详图块；',
-      '2F/3F 端头：占位块 9+9+13（DWG 内为单矩形，场景做低模框架占位）、牙叉落地机 4、移栽 4；缠膜机 4 台（1F 1 / 2F 1 / 3F 2，data-source/dwg_wrappers.json）进 layout.wrappers：F1/F2/F3-WRAP1 为立库设备详图内 离线缠膜 组合块，F3-WRAP2 为 3F设备（后道车间）内 缠膜机（带护栏）_2，位于立库统一展示底面之外，仅在 3F 铺局部底板（structure.pads），不扩大展示底面；',
+      '2F/3F 端头：占位块 9+9+13（DWG 内为单矩形，场景做低模框架占位）、牙叉落地机 4、移栽 4；缠膜机 3 台（1F 1 / 2F 1 / 3F 1，F1/F2/F3-WRAP1 = 立库设备详图内 离线缠膜 组合块）进 layout.wrappers；DWG 块图另有 3F 后道车间 2 号缠膜机 F3-WRAP2（3F设备 内 缠膜机（带护栏）_2，场景 106.94, -35.62），在立库统一展示底面之外、无底面依托，2026-12-28 按用户要求不进场景（仅保留在 data-source/dwg_wrappers.json）；',
       'AGV：DWG 内层符号重解析（TUSK-E10D-静态 108 + TUSK-潜伏式 51 = 159 个符号）按 0.6 m 合并重叠符号 → 102 个唯一车位（1F 48 / 2F 41 / 3F 13），见 data-source/agv_spots.json；按 Excel 台账（146 台）落位 93 台：1F 48 E10TC、2F 21 E10TC + 11 E10TH、3F 9 C10 + 4 E10TH，另有 53 个编号因车位不足未摆放、9 个 2F 车位空置；充电桩 52 符号 → 33 个唯一位置（1F 16 / 2F 11 / 3F 6）；',
       'AGV yaw：E10 符号 yaw = rot − 90°（叉尖 −Y，GLB 前向 +X）；潜伏式符号 yaw = rot；详见 docs/AGV_PLACEMENT_GUIDE.md；',
       '立体库模式（structure.mode = asrs-only）：不建墙/柱/屋面桁架等建筑构件；',
@@ -684,7 +666,6 @@ const out = {
     workDecks,
     displayBase,
     rackHole: structure.rackHole,
-    pads: structure.pads,
     fireWalls,
     dwgColumns: structure.dwgColumns,
     // 兼容旧字段
