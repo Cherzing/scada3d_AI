@@ -10,20 +10,22 @@
 
 ## 1. 快速开始
 
-环境：Node.js ≥ 22.5（已在 Node 24.21 / Windows 11 / Edge 实测）、npm；WebGL2 浏览器。
+环境：Node.js ≥ 22.5（已在 Node 24.21 / Windows 11 / Edge 实测）、npm；WebGL2 浏览器（建议新版 Edge/Chrome，≥ 99；3D 贴图绘制用到 `CanvasRenderingContext2D.roundRect`）。
 
 ```powershell
-cd scada3d
-npm install
+cd scada3d_new
+npm ci                # 服务器有外网/内网 npm 源时；离线部署见下方说明（可拷 node_modules 后跳过）
 npm run build         # 类型检查 → 前端 vite build → 服务端 esbuild bundle
 npm start             # http://127.0.0.1:8787
 ```
 
 打开 **<http://127.0.0.1:8787/>**。
 
-- 默认 `source.mode = simulator`（演练数据源）：无需 PLC / Redis / MQTT 即可完整验收；启动约 4 秒后开始出现演练告警，右上角「演练」可手动注入场景、重复投递、乱序、暂停/恢复链路。
+- **仓库当前 `config/` 是现场部署配置**：`config/pipeline.yaml` 为 `source.mode: http`、`server.host: 0.0.0.0`、`alarm.autoSimulate: false`，`edgeToken` 已轮换为 32 位随机值；`config/site.yaml` 为 `demo: false`（`/api/demo/*` 演练接口关闭）；`config/visu.yaml` 指向现场 WCS `http://172.16.13.253:8080`。只执行 `npm start` 时页面等待边缘网关推送，堆垛机保持静态，需要另开终端启动 `npm run gateway:blocks`（网关主机须能访问堆垛机/输送机 PLC 的 TCP 102，详见 [`docs/STACKER_DATA_ACCESS.md`](docs/STACKER_DATA_ACCESS.md)）。
+- **演示 / 验收模式**：把 `config/pipeline.yaml` 的 `source.mode` 改回 `simulator`、`alarm.autoSimulate: true`，`config/site.yaml` 的 `demo: true` 后重启后端；无需 PLC / Redis / MQTT，启动约 4 秒后开始出现演练告警。`config/visu.yaml` 的 `enabled: true` 时即使 simulator 模式也会尝试连接 WCS（不可达只记告警、不阻塞启动），不需要 WCS 数据时设为 `enabled: false`。
 - 开发模式：`npm run dev` 会同时启动 `server`（8787，tsx watch）与 Vite（5173，代理 `/api` 与 `/ws`）。生产展示建议使用 `npm run build && npm start`，不依赖 Vite。
-- 数据落在 `data/runtime/paperflow.sqlite`（WAL）。想回到干净演示状态：停止后端后删除 `data/runtime/` 再启动，或使用「演练 → 全部复位」。
+- 数据落在 `data/runtime/paperflow.sqlite`（WAL），网关 outbox 在 `data/runtime/gateway-blocks-outbox.sqlite`。**仅开发/演示环境**可停止后端后删除 `data/runtime/` 重置；生产环境不要删除该目录（会丢告警历史、网关 `edgeSeq` 与告警去重基线），需要重置演示状态请使用「演练 → 全部复位」。
+- **服务器离线部署**：服务器不能访问 npm 源时不要执行 `npm ci`（它会先删除已有 `node_modules`）。把开发机上已装好的 `node_modules/`、`dist/`、`server/dist/`、`config/`、`package.json`、`package-lock.json`、`src/data/site-layout.json`、`shared/`、`gateway/` 拷过去（或整目录拷贝时排除 `.tmp/`、`.git/`、`deliverables/`、`blender/`、`docs/`、`public/`），服务器只需安装 Node.js 24 离线安装包；后续发布只增量同步 `dist/` 与 `server/dist/`（可用 `robocopy /MIR`），不必再全量拷贝。
 - 可选渲染参数：`?look=day|dusk`（观感预设，默认 `day` 亮色日光；`?look=dusk` 一键回退到原黄昏观感）、`?quality=low`（降低阴影分辨率与 DPR）、`?post=on`（开启 GTAO + Bloom 后期，默认关闭以获得更干净、明亮的写实观感）、`?adaptive=off`（关闭低帧率时的自适应分辨率，默认开启、最低 0.8×）。
 
 ### 常用命令
@@ -34,10 +36,10 @@ npm start             # http://127.0.0.1:8787
 | `npm start` | 生产启动：REST + WebSocket + SSE + 静态站点，同一端口 8787 |
 | `npm run dev` | 开发模式（server + vite） |
 | `npm run typecheck` | 前端 + 服务端/网关/测试全量 TS 类型检查 |
-| `npm run test:server` | 服务端 / 状态机 / API / WS / 网关 / WCS 库位 **57 项**单元与集成测试（含 server/tests/visu-source.test.ts 8 项） |
+| `npm run test:server` | 服务端 / 状态机 / API / WS / 网关 / WCS 库位共 **88 条**用例。注意：测试读取仓库 `config/`，当前生产配置下直接运行是 **70 通过 / 18 失败**（失败项均为断言开发默认值 simulator、demo=true、旧 edgeToken、WCS `127.0.0.1:8080`，或调用已关闭的 `/api/demo/*`）；要全绿需先切回演示配置（见上）或改用隔离测试配置 |
 | `npm run test:e2e` | Playwright + Edge 浏览器端到端（20 项断言，含断线续传，自动截图到 `deliverables/qa/e2e/`） |
 | `npm run shots` | 重新生成 `deliverables/renders/` 的 2400×1500 成图（约 4 分钟） |
-| `npm run gateway -- --dry-run` | 校验 `plcs.yaml` 与 `devices.yaml`（12 PLC / 176 点位） |
+| `npm run gateway -- --dry-run` | 校验旧逐点位演示网关的 `plcs.yaml` 与 `devices.yaml`（当前 8 PLC / 120 点位，地址为占位） |
 | `npm run gateway -- --simulate --duration 12` | 不连 PLC，验证边缘事件化 → outbox → HTTP 全链路 |
 | `npm run gateway:blocks -- --dry-run` | **S7 整块采集**：校验 `config/io.yaml`（15 PLC / 48 设备：12 堆垛机 DB1000 + 36 输送机 DB7000） |
 | `npm run gateway:blocks -- --observe --duration 60` | 整块采集只读探针：连接 PLC、打印解码后的原始字段（不发告警/不推状态） |
@@ -56,7 +58,7 @@ npm start             # http://127.0.0.1:8787
 | 你想做的事 | 看哪里 |
 | --- | --- |
 | **填写设备配置** | [`config/devices.yaml`](config/devices.yaml) + [`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md) |
-| 填写 PLC / S7 地址 | [`config/plcs.yaml`](config/plcs.yaml) + [`docs/GATEWAY_S7.md`](docs/GATEWAY_S7.md) |
+| 填写旧逐点位演示网关的 PLC / S7 地址 | [`config/plcs.yaml`](config/plcs.yaml) + [`docs/GATEWAY_S7.md`](docs/GATEWAY_S7.md) |
 | **S7 整块采集**（12 堆垛机 + 36 输送机，现场 IP/DB/TIA 设置/上线步骤） | [`config/io.yaml`](config/io.yaml) + [`docs/S7_BLOCK_COLLECTION.md`](docs/S7_BLOCK_COLLECTION.md) |
 | **堆垛机数据接入指南**（配置怎么加、DB1000 字段、口径、验收、排障） | [`docs/STACKER_DATA_ACCESS.md`](docs/STACKER_DATA_ACCESS.md) |
 | 切换数据源 / 端口 / 演练频率 | [`config/pipeline.yaml`](config/pipeline.yaml) |
@@ -102,7 +104,7 @@ npm start             # http://127.0.0.1:8787
   - 93 台 AGV（1F 48 E10TC / 2F 21 E10TC + 11 E10TH / 3F 9 C10 + 4 E10TH，来自 DWG 重解析的 102 个唯一车位，1 车位 1 台不堆叠）：拉近时使用高模，远景使用轻量代理；隐藏楼层、未选中的 LOD、静止的车不再重写实例矩阵。
   - 12 台堆垛机：同型号共享一套实例化骨架（每 GLB 节点一个 `InstancedMesh`，12 台 = 41 个 DC，8 台 = 81 个 DC，原来是 528 / 648 个），关节与载货台/货叉逐帧写实例矩阵；高模不参与 shadow pass，阴影用低面数代理投射；拾取改用不可见代理盒 + `instanceIds`，不再对 5.7 万三角形高模做射线检测。堆垛机 GLB 内的 `FloorRail` 随车移动会变成“移动的轨道”，实例化时用 `skipNodes: ['FloorRail']` 跳过，通长地轨由场景统一铺设。
   - 建筑/道具静态合批：`mergeStaticMeshes` 把同材质静态散件（窗框、天窗框、外墙竖梃、地面标线、围栏、安全锥、控制柜、提升机/缠膜机机身、机械臂围栏）合成单个 Mesh；堆垛机端头支架/天轨改为实例化。
-  - 114 段 Murata 输送（1F 48 / 2F 3 / 3F 63）全部按楼层实例化，**1F 靠货架 22 排 / 48 个单元按 DWG Murata 实测外廓重建**（2500×1260 / 1800×1060 / 1120×1260 mm，20 mm 单元间隙，逐排共线），并按**现场 5 图 + 2 视频**重做构造：满宽蓝色花纹钢板台面（程序贴图反照率+法线+粗糙度）、沟槽里两条 2.5″ 滚子链（链板/滚子/销轴头）+ 两端 13 齿链轮与轴承夹板、深腹蓝槽梁 ~0.30 m + 端座/横撑 + 贴地短腿可调地脚、几乎满宽的凹槽（槽底低 ~0.19 m，内置卧式蜗轮蜗杆减速机：散热筋电机筒/风扇罩/蜗轮箱/接线盒/电缆）、凹槽沿输送方向两端各一块芥末黄聚氨酯护垫（横跨幅宽、高出台面 ~60 mm）、凹槽两端台面接缝上的镀锌压板与朝上螺栓、端部光电（立杆+灰色光电头）；**两侧黄护栏与整张皮带已删除**。`murata-*` 共 38 组 InstancedMesh，按楼层合批；另有 `buildAux.ts` 199 个详图配套（19 接驳口 / 16 条横向线 / 离线整形 / 移栽 / 相机 / 空托盘垛 / 占位块 / 充电桩等）+ 3 台缠膜机（F1-WRAP1 / F2-WRAP1 / F3-WRAP1，转盘缓慢旋转），全部实例化合批并挂楼层分组。DWG 块图另有第 4 台 `F3-WRAP2`（3F 后道车间 2 号缠膜机），位于统一展示底面之外、无底面依托，仅记录在 `data-source/dwg_wrappers.json`，不进场景。
+  - 114 段 Murata 输送（1F 48 / 2F 3 / 3F 63）全部按楼层实例化，**1F 靠货架 22 排 / 48 个单元按 DWG Murata 实测外廓重建**（2500×1260 / 1800×1060 / 1120×1260 mm，20 mm 单元间隙，逐排共线），并按**现场 5 图 + 2 视频**重做构造：满宽蓝色花纹钢板台面（程序贴图反照率+法线+粗糙度）、沟槽里两条 2.5″ 滚子链（链板/滚子/销轴头）+ 两端 13 齿链轮与轴承夹板、深腹蓝槽梁 ~0.30 m + 端座/横撑 + 贴地短腿可调地脚、几乎满宽的凹槽（槽底低 ~0.19 m，内置卧式蜗轮蜗杆减速机：散热筋电机筒/风扇罩/蜗轮箱/接线盒/电缆）、凹槽沿输送方向两端各一块芥末黄聚氨酯护垫（横跨幅宽、高出台面 ~60 mm）、凹槽两端台面接缝上的镀锌压板与朝上螺栓、端部光电（立杆+灰色光电头）；**两侧黄护栏与整张皮带已删除**。`murata-*` 共 38 组 InstancedMesh，按楼层合批；另有 `buildAux.ts` 206 个详图配套（19 接驳口 / 16 条横向线 / 离线整形 / 移栽 / 相机 / 空托盘垛 / 占位块 / 充电桩等）+ 3 台缠膜机（F1-WRAP1 / F2-WRAP1 / F3-WRAP1，转盘缓慢旋转），全部实例化合批并挂楼层分组。DWG 块图另有第 4 台 `F3-WRAP2`（3F 后道车间 2 号缠膜机），位于统一展示底面之外、无底面依托，仅记录在 `data-source/dwg_wrappers.json`，不进场景。
 - **渲染管线优化**：
   - 玻璃/缠绕膜不再使用 `transmission`（此前 28,882 个缠绕膜实例会让 three 每帧把整场景不透明物再渲一遍到全分辨率 HalfFloat MSAA RT）；改为 clearcoat/低粗糙度标准透明材质，观感一致。
   - 删除 15 盏装饰性 `PointLight`（灯带本身是 emissive 自发光），保留 3 向光 + 3 工位聚光 + Hemi 共 7 盏；PBR 片元光照循环从 22 盏降到 7 盏。
@@ -139,7 +141,7 @@ npm start             # http://127.0.0.1:8787
 - **低延迟**：事件生成即推送；本地实测 edge→twin 1–3ms（模拟器）；生产链路延迟由采集周期 + 流 + WS 决定，不再是 10s/30s 轮询叠加。
 - **低开销**：浏览器不轮询告警接口；WS 只推增量 alarm 与紧凑 metrics；遥测 4Hz 独立通道可丢/可合并；3D 仅按 deviceId 更新对应对象，不重建场景。
 - **可恢复**：SQLite WAL 持久化当前/历史告警、ack、审计、seq、已处理 eventId；重连携带 lastSeq，4000 条环形缓冲内增量重放，超界/重启回退 snapshot。
-- **可扩展**：`source.mode = simulator | http | mqtt | redis-streams`；S7 网关只读告警块+心跳+必要位置量，不写全量 Redis；设备/告警映射完全配置驱动，热重载。
+- **可扩展**：`source.mode = simulator | http | mqtt | redis-streams | visu`；S7 网关只读告警块+心跳+必要位置量，不写全量 Redis；设备/告警映射完全配置驱动，热重载。
 
 **为什么不直接全换 OPC UA / Kafka / MQTT？** 项目文档 [`docs/ALARM_ARCHITECTURE.md`](docs/ALARM_ARCHITECTURE.md) 做了系统对比（含 OPC UA A&C、Sparkplug B、NATS JetStream、Cloudera/Kafka、Redis Streams、轮询/SSE/WS 的适用规模与可靠性）。结论是：
 
@@ -148,7 +150,7 @@ npm start             # http://127.0.0.1:8787
 - Kafka 适合多厂/多消费者/长期留存，但对单三期仓库是过重运维；NATS JetStream 是很好的中间选项；
 - 前端 3D 必须用推送（WS/SSE），不应再回退到轮询。
 
-**安全提醒**：默认为**演示/内网验收配置**：`host: 127.0.0.1`（仅本机）、`site.demo: true`、`source.mode: simulator`。`edgeToken` 是仓库里的演示值，上线前必须轮换为现场专用强随机值；需要车间/大屏局域网访问时把 `host` 改为 `0.0.0.0`，并在反代层加 TLS、IP 白名单与限速，设置 `ADMIN_TOKEN` 保护 `/api/admin/*` 与 `/api/demo/*`。`ack/clear` 默认无鉴权（内网大屏模式），`operator` 目前是前端默认显示名，未做账号归因；生产如需多人处置审计，应接入统一登录/SSO 或在反代层加认证。`source.mode` 等切换需要重启，热重载范围见 API 文档。
+**安全提醒**：仓库当前 `config/` 为**现场部署配置**：`host: 0.0.0.0`（局域网可访问 8787）、`source.mode: http`、`site.demo: false`、`alarm.autoSimulate: false`，`edgeToken` 已轮换为 32 位随机值（写在 `config/pipeline.yaml`，勿外泄或提交到公开仓库；也可用 `EDGE_TOKEN` 环境变量覆盖）。建议在前端 8787 前加反代（TLS、IP 白名单、限速）并设置 `ADMIN_TOKEN` 保护 `/api/admin/*`；需要演示/验收时再切回 `source.mode: simulator`、`site.demo: true`、`alarm.autoSimulate: true`（只在本机演示，不要把 `0.0.0.0` + 演练配置暴露到不受信网络）。`ack/clear` 默认无鉴权（内网大屏模式），`operator` 目前是前端默认显示名，未做账号归因；生产如需多人处置审计，应接入统一登录/SSO 或在反代层加认证。`source.mode`、`host` 等切换需要重启，热重载范围见 API 文档。
 
 ### 与既有 `hengan_cq_wcs_backend` 的关系
 
@@ -179,15 +181,17 @@ WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何�
 
 ## 5. 配置化：你只需要改 `config/`
 
-详细字段与示例见 **[`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md)**。五个文件职责：
+详细字段与示例见 **[`docs/CONFIG_GUIDE.md`](docs/CONFIG_GUIDE.md)**。配置文件职责（`config/` 下还有 `wcs-bridge.yaml` 与 `equipment-integration.example.yaml`）：
 
 | 文件 | 你改什么 |
 | --- | --- |
 | [`config/devices.yaml`](config/devices.yaml) | **设备清单与告警字典**：设备 id/名称/类型/楼层/区域/三维场景节点/告警 profile（code/label/severity/advice/s7Value） |
-| [`config/plcs.yaml`](config/plcs.yaml) | S7 PLC 连接（host/rack/slot/pollMs）与每台设备的 DB 地址（alarmFlag/alarmCode/heartbeat/posX/liftY/forkZ…） |
-| [`config/pipeline.yaml`](config/pipeline.yaml) | 数据源模式（simulator/http/mqtt/redis-streams）、端口、去抖、自动演练频率、WS/缓冲参数 |
-| [`config/site.yaml`](config/site.yaml) | 站点品牌、楼层、机位、演练剧本（`scenarios`） |
+| [`config/io.yaml`](config/io.yaml) | **S7 整块采集**（`gateway:blocks` 唯一读取）：15 PLC / 48 设备（12 堆垛机 DB1000 238B + 36 输送机 DB7000 64B/台）的 host/rack/slot/db/blockBytes/pollMs；手改 host 前把 `generated: true` 改为 `false`，防止被生成脚本覆盖 |
+| [`config/pipeline.yaml`](config/pipeline.yaml) | 数据源模式（simulator/http/mqtt/redis-streams/visu）、`server.host/port`、去抖、自动演练频率、WS/缓冲参数、`edgeToken` |
+| [`config/site.yaml`](config/site.yaml) | 站点品牌、楼层、机位、演练剧本（`scenarios`）、`demo` 开关 |
 | [`config/visu.yaml`](config/visu.yaml) | **WCS 库位/托盘数据接入**（独立于业务代码）：`enabled`、baseUrl、7 个只读端点、字段映射、坐标范围、状态字典、坐标↔排位 `rackMap`、轮询/缓存周期 |
+| [`config/plcs.yaml`](config/plcs.yaml) | 旧逐点位演示网关（`npm run gateway`）的 PLC 连接（host/rack/slot/pollMs）与每台设备的 DB 地址（alarmFlag/alarmCode/heartbeat/posX/liftY/forkZ…）；**不用于 `gateway:blocks`** |
+| [`config/wcs-bridge.yaml`](config/wcs-bridge.yaml) | 可选 WCS RabbitMQ 告警桥接（`npm run wcs:bridge`）的队列与字段映射 |
 
 **只加一台设备的最小示例**（追加到 `devices.yaml` 的 `devices:` 下）：
 
@@ -203,10 +207,10 @@ WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何�
     description: C10 · 低平台 AGV · 1.1475×1.035×0.2558 m
 ```
 
-- 添加后无需重启：调用 `POST /api/admin/reload`（或保存后文件监听）；WS 会广播 `config.reloaded`，页面自动刷新配置。**建议每次改完先 `npm run gateway -- --dry-run` 校验。**
+- 添加后无需重启：调用 `POST /api/admin/reload`（或保存后文件监听）；WS 会广播 `config.reloaded`，页面自动刷新配置。**建议每次改完先跑 `npm run gateway -- --dry-run` 校验 devices/plcs；改 `config/io.yaml` 用 `npm run gateway:blocks -- --dry-run` 校验。**
 - `profile` 不存在时可用 `alarmProfile` 内联；`alarmProfiles` 中的告警项支持 `s7Value` 映射 PLC 原始数字码（详见网关手册）。
 - 3D 场景的 **布局几何** 由 CAD 生成（`src/data/site-layout.json`），通常不需要你改；新增设备若在 CAD 布局节点里不存在，可通过 `focus: [x, y, z]`（世界坐标，米）给出定位点，仍然可弹告警针/飞行定位；若要新增物理模型或生产线，请改 `scripts/build-layout.mjs` 或扩展 `src/three/*`。
-- `plcs.yaml` 当前 12 个 PLC 为**演示占位**（IP/DB 地址均为示例）；接入现场前请逐台替换，并先 `--dry-run`、再 `--simulate`，最后真实连接。
+- `plcs.yaml` 当前 8 个 PLC 为**演示占位**（IP/DB 地址均为示例），仅用于旧逐点位演示网关 `npm run gateway`；现场堆垛机/输送机采集请使用 `config/io.yaml` + `npm run gateway:blocks`（详见 [`docs/STACKER_DATA_ACCESS.md`](docs/STACKER_DATA_ACCESS.md)）。
 
 ---
 
@@ -236,16 +240,16 @@ WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何�
 | --- | --- |
 | 前端 TS / 服务端 TS / 网关 / 测试 TS | `npm run typecheck` **通过** |
 | 构建 | `npm run build` 通过（前端 + 服务端 bundle） |
-| 服务端测试 | `npm run test:server` **49 / 49 通过** |
+| 服务端测试 | `npm run test:server` 共 88 条用例；当前仓库为生产配置（http / demo:false / 新 edgeToken / WCS `172.16.13.253:8080`），直接运行结果 **70 通过 / 18 失败**（失败项均依赖开发默认配置或调用已关闭的 `/api/demo/*`）；要全量通过需切回演示配置（见 §1）或改用隔离测试配置 |
 | 布局审计 | `node scripts/audit-cad-consistency.mjs` **49 / 49 一致**（货架/防火墙/地坪/aux/AGV/缠膜机与 DWG 实测，devices.yaml 34 个 sceneNode 全部可解析） |
-| 网关 + 冒烟 | `npx tsx scripts/smoke.ts` 19/19；`scripts/edge-sim.ts` 10/10；`gateway --dry-run` 12 PLC/176 点通过；`gateway --simulate` + 停后端 outbox 续传实测 |
+| 网关 + 冒烟 | `npx tsx scripts/smoke.ts` 19/19；`scripts/edge-sim.ts` 10/10；旧逐点位 `gateway --dry-run` 8 PLC / 120 点位通过；`gateway:blocks --dry-run` 15 PLC / 48 设备（12 堆垛机 + 36 输送机）通过；`gateway --simulate` + 停后端 outbox 续传实测 |
 | WCS 桥接 | `npm run test:wcs` **5/5 通过**；在本机 RabbitMQ（exchange `koms` / routingKey `WEB_SCADA_ALARM_SINGLE_KEY`，独立队列）上完成 raised→active→cleared 端到端；**未接现场 WCS broker/真实消息** |
 | 浏览器 E2E | `npm run test:e2e` **20 / 20 通过**，控制台 0 error（演练注入、定位、确认、复位、2F/3F 切换、拖拽缩放、告警中心、设备台账搜索选设备、数据链路、重复投递/暂停/恢复、强制断 WS 重连续传） |
 | 连续帧检查 | `deliverables/renders/frames/robot-{0,1,2}.png`（D0.85s）：相邻帧平均像素差 ≈ 1.98/255，变化像素 3.1%，仅限机械臂/AGV 等运动区；没有整帧闪烁/相机跳变（详见 `docs/VISUAL_QA.md`） |
 | 画面 | 17 张 2400×1500 成图 + 13 张 Cycles 资产渲染 + 1366×768 版式 QA 截图（见 `deliverables/renders/`、`deliverables/asset-previews/`、`deliverables/qa/`）；1F Murata 带区 5 张专项 QA 与 `report.json` 见 [`deliverables/qa/apron/README.md`](deliverables/qa/apron/README.md)（`node scripts/render-apron-qa.mjs` 重出，机位由 `site-layout.json` 反推） |
 | 专家评审 | 独立子代理评审报告与修复记录见 `docs/VISUAL_QA.md` |
 
-> 说明：本次“实时”验收运行在默认 **simulator** 模式；真实 PLC / MQTT / Redis 未连接现场（环境无这些服务），未做真实 broker 集成联调与目标机压测；见 §8。
+> 说明：仓库已切到现场部署配置（`source.mode: http`、`site.demo: false`）；现场服务器通过 `gateway:blocks` 已实读堆垛机 DB1000 数据；MQTT / Redis Streams 未连接真实 broker，未做真实 broker 集成联调与目标机压测；见 §8。
 
 ---
 
@@ -253,7 +257,7 @@ WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何�
 
 **明确未验证 / 需现场条件**
 
-1. **真实 S7 采集**：`gateway` 按 `nodes7` 真实 API 实现并通过 `--dry-run`/`--simulate` + 断网 outbox 续传测试，但**没有连接过真实 S7-1500/1200 PLC**；DB 块地址、`alarmCode` 的 `s7Value` 映射、心跳标签、轮询周期都需按现场 TIA 项目/点表核对。真实采集建议先小范围灰度、对照 PLC 在线监视验证。
+1. **真实 S7 采集**：旧逐点位 `gateway`（`plcs.yaml`，占位地址）未连现场；现场堆垛机/输送机走 `gateway:blocks` + `config/io.yaml`（12 堆垛机 DB1000 238B、3 台输送机 PLC DB7000，共 15 PLC / 48 设备）。已在现场服务器实读堆垛机 DB1000 并显示真实字段；全量 12 台/36 台长时间稳定性、TIA 设置（允许 PUT/GET、关闭 DB 优化块访问）、`rack/slot` 与异常码/描述对照，仍建议按 [`docs/STACKER_DATA_ACCESS.md`](docs/STACKER_DATA_ACCESS.md) §9 验收清单确认。
 2. **真实 AGV / Lothar 接入**：AGV 虚拟遥测已删除（模拟器不生成 agvs，左栏运行数显示 —）；Lothar 接口坐标/状态/告警码尚未接入实时适配器。需要现场 `robot/status`、映射表与频率限制确认；现场 AGV 告警键已改为 Excel 的 `Axxxx / Cxxxx / Gxxxx` 等 312 条真实码（旧数字码 129–132 已不再使用）。
 3. **真实 KPI**：**在库托盘 / 占用率已接 WCS 真实货位**（`config/visu.yaml`，见 §4；hengan_cq 实测 22,732 / 42,336 = 53.7%，`positionsTotal`、`palletsStored`、`occupancyPct` 与三维位图同源）；今日入库/出库、吞吐、MTTR 仍是演示估算，没有接 WMS 单据。
 4. **MQTT / Redis Streams 适配器**：有单测与配置，未连真实 broker 联调。
@@ -271,7 +275,7 @@ WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何�
 - 排版/UI 在 1600×1000 与 2400×1500 细看较好；1280 宽与移动端未做逐像素验收；告警中心/数据链路在小屏会换行，需现场分辨率回归。
 - 部分小字号（8–10px）在高 DPI 大屏上可能偏小，现场若坐得远，建议加一个「大屏模式」放大字号（未实现）。
 - 数据链路热重载对 `config/` 是只读的；`source.mode`、端口等切换需重启；`allowAck=false` 只限制 REST，不影响演练 reset。
-- 演练自动注入为演示服务；生产请设 `site.demo:false`、`pipeline.alarm.autoSimulate:false`，并替换 `edgeToken`。
+- 演练自动注入/演练接口仅在演示模式使用；当前现场配置已设 `site.demo: false`、`pipeline.alarm.autoSimulate: false` 并轮换 `edgeToken`。本地演示后切回生产配置时，记得恢复这三项并把 `server.host` 评估为受控监听。
 - 没有实现登录/权限管理与远程控制下发；只读展示 + 确认/本地关闭（演练模式为复位）是当前范围。**真实 S7 模式下，页面上的「本地关闭」不会回写/复位 PLC**：它只关闭本系统告警并记审计；若 PLC 告警位仍为 1，需现场复位或等网关重启 reassert 才会再次出现。界面已按模式显示为「本地关闭」并提示“现场未复位”。真正的远程复位需要另行设计 PLC 写入白名单与安全联锁，本项目未实现、也未冒充实现。
 - 无视频级连续录制；连续帧只做了 3 帧采样与人工对比，未做长时压力/闪烁统计。
 
@@ -280,8 +284,8 @@ WCS 的 `/visu/visual3d/*` 只读接口现在已接入，**不修改 WCS 任何�
 ## 9. 目录结构
 
 ```
-scada3d/
-├─ config/                 ★ 你要维护的 4 份 YAML
+scada3d_new/
+├─ config/                 ★ 配置文件：devices / io / pipeline / site / visu / plcs / wcs-bridge.yaml 等
 ├─ docs/                   方案、API、网关、配置指南、CAD 重建、视觉 QA、cad-audit
 ├─ src/
 │  ├─ three/               Three.js 场景（hall/racks/conveyors/equipment/props/loads/WarehouseScene…）
@@ -292,7 +296,7 @@ scada3d/
 ├─ server/                 Express 5 + ws + SSE + SQLite(WAL) + 状态机 + 模拟器 + 适配器 + 测试
 ├─ gateway/                S7 边缘网关（nodes7 / outbox / 去抖 / 边沿 / 重试）
 ├─ shared/protocol.ts      共享协议（类型 + 默认值 + 文案）
-├─ public/models/          10 个 GLB + manifest.json；public/textures、env
+├─ public/models/          11 个 GLB + manifest.json；public/textures、env
 ├─ blender/                程序化建模/贴图/预览脚本 + .blend 源 + 校验
 ├─ scripts/                build / build-layout / gen-textures / gen-conveyor-textures / smoke / edge-sim / e2e-ui / final-renders / render-apron-qa
 ├─ deliverables/
@@ -300,7 +304,7 @@ scada3d/
 │  ├─ asset-previews/      13 张 1600×1000 Cycles 渲染、contact sheet、README
 │  └─ qa/                  e2e/ 浏览器 E2E 截图与 report.json · apron/ 1F Murata 带区 5 张专项图 + README + report.json
 ├─ data-source/            CAD 派生的 1F/2F/3F 原始数据（用于重算布局）
-└─ data/runtime/           运行时 SQLite（自动创建；可删除重置）
+└─ data/runtime/           运行时 SQLite（自动创建；paperflow.sqlite + gateway-blocks-outbox.sqlite，仅开发/演示环境可删除重置）
 ```
 
 ## 10. 素材与许可
