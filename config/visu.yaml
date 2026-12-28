@@ -18,7 +18,7 @@ version: 1
 enabled: true
 
 # ---- 连接 ----
-baseUrl: http://127.0.0.1:8080
+baseUrl: http://172.16.13.253:8080
 timeoutMs: 5000
 # 可选：WCS 若要求登录态，填 Authorization 头（如 "Bearer xxx" 或 Cookie）
 authorization: ''

@@ -16,8 +16,9 @@
 # =============================================================================
 server:
   port: 8787
-  # 安全默认：仅本机监听。需要车间/大屏局域网访问时改为 0.0.0.0，并在反代层加 TLS + IP 白名单。
-  host: 127.0.0.1
+  # 部署：监听所有网卡，供局域网浏览器/大屏与网关访问；建议前置反代加 TLS + IP 白名单。
+  host: 0.0.0.0
+  # 本服务对外地址；网关与服务同机部署时可用 127.0.0.1，网关在其它机器时用 GATEWAY_BACKEND=http://<服务器IP>:8787 覆盖。
   publicUrl: http://127.0.0.1:8787
 
 storage:
@@ -36,7 +37,7 @@ alarm:
   autoClearMinSeconds: 18
   autoClearMaxSeconds: 42
   # 是否自动产生演练告警；关闭后只能通过「演练」按钮或边缘接入触发
-  autoSimulate: true
+  autoSimulate: false
   # 每个设备每秒被随机注入故障的概率（仅在 autoSimulate=true 时生效）
   injectRatePerDevice: 0.0018
   # 是否允许通过 REST 确认 / 复位（生产可按需关闭）
@@ -51,9 +52,9 @@ push:
   metricsHz: 1
 
 source:
-  mode: simulator
-  # 边缘网关 HTTP 接入令牌：请求头 x-edge-token；上线前务必轮换为现场专用强随机值
-  edgeToken: ha-edge-2026-7Qm4v9K2xT8pL3nR6wZ1sB5cD0fG8hJ2
+  mode: http
+  # 边缘网关 HTTP 接入令牌：请求头 x-edge-token（已轮换为部署专用随机值，勿外泄）
+  edgeToken: 9FEoqLoOebu0SRdxkbjl9yYsUExImW3y
   mqtt:
     url: mqtt://127.0.0.1:1883
     topic: hengan/cq3/alarm/events

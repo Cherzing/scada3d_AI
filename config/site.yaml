@@ -11,7 +11,7 @@ site:
   subtitle: 纸品智能立体库
   phase: CHONGQING · PHASE III
   timezone: Asia/Shanghai
-  demo: true
+  demo: false
   contact: 数字孪生运维中心
 
 # 三层作业面：+0 m / +6 m / +12 m，堆垛机与货架贯穿三层。
