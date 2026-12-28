@@ -90,6 +90,20 @@ function MiniStat({ label, value, unit, tone = 'default' }: { label: string; val
   );
 }
 
+/**
+ * 原始字段单元格：标签/数值被截断或较长时，鼠标悬停在单元格上显示完整字段名与完整值。
+ * `full` 用于值是 JSX（如带 `small` 说明）时，显式提供悬停提示里的完整文本。
+ */
+function RawField({ label, value, full, wide, bad }: { label: string; value: React.ReactNode; full?: string; wide?: boolean; bad?: boolean }) {
+  const fullText = full ?? (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
+  return (
+    <div className={wide ? 'raw-grid__wide' : undefined} title={fullText ? `${label}：${fullText}` : label}>
+      <span>{label}</span>
+      <b className={bad ? 'raw-bad' : undefined}>{value}</b>
+    </div>
+  );
+}
+
 function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } }) {
   const telemetry = useAppStore((s) => s.telemetry);
   const now = useNow(1000);
@@ -133,28 +147,28 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
               <span className={`raw-badge ${s.online ? 'raw-badge--ok' : 'raw-badge--bad'}`}>{s.online ? '在线 0x7004' : `离线 commStatus=${s.commStatus ?? '—'}`}</span>
             </div>
             <div className="raw-grid">
-              <div><span>设备模式</span><b>{s.deviceMode ?? '—'} · {modeLabel ?? '—'}</b></div>
-              <div><span>设备状态</span><b>{s.deviceStatus ?? '—'} · {statusLabel ?? '—'}</b></div>
-              <div><span>原始位置 xPos / yPos</span><b>{s.xPos ?? '—'} / {s.yPos ?? '—'}</b></div>
-              <div><span>通讯状态 commStatus</span><b>{s.commStatus ?? '—'}{s.commStatus === 0x7004 ? '（在线）' : '（离线）'}</b></div>
-              <div><span>是否异常 isException</span><b className={s.isException ? 'raw-bad' : undefined}>{s.isException ? '是' : '否'}</b></div>
-              <div><span>异常代码 exceptionCode</span><b>{s.exceptionCode ?? '—'}</b></div>
-              <div className="raw-grid__wide"><span>异常描述 exceptionDesc</span><b>{s.exceptionDesc ? s.exceptionDesc : '—'}</b></div>
-              <div className="raw-grid__wide"><span>异常时间 exceptionTime（DTL，PLC 本地时间）</span><b>{s.exceptionTime || '—'}</b></div>
-              <div><span>当前步 currStep</span><b>{s.currStep ?? '—'} · {stepLabel ?? '—'}</b></div>
-              <div><span>前工位动作 currActionFront</span><b>{s.currActionFront ?? '—'} · {frontAction ?? '—'}</b></div>
-              <div><span>后工位动作 currActionBack</span><b>{s.currActionBack ?? '—'} · {backAction ?? '—'}</b></div>
-              <div><span>任务开始 / 结束</span><b>{s.taskStart ? '开始' : '—'} / {s.taskFinish ? '结束' : '—'}</b></div>
-              <div><span>前容器码 containerCodeFront</span><b>{s.containerCodeFront || '—'}</b></div>
-              <div><span>后容器码 containerCodeBack</span><b>{s.containerCodeBack || '—'}</b></div>
-              <div><span>前取货地址 startPosFront</span><b>{s.startPosFront || '—'}</b></div>
-              <div><span>前放货地址 targetPosFront</span><b>{s.targetPosFront || '—'}</b></div>
-              <div><span>后取货地址 startPosBack</span><b>{s.startPosBack || '—'}</b></div>
-              <div><span>后放货地址 targetPosBack</span><b>{s.targetPosBack || '—'}</b></div>
-              <div><span>前长/短货叉状态</span><b>{forkLabel(s.forkLongStatusFront)} / {forkLabel(s.forkShortStatusFront)}</b></div>
-              <div><span>后长/短货叉状态</span><b>{forkLabel(s.forkLongStatusBack)} / {forkLabel(s.forkShortStatusBack)}</b></div>
-              <div><span>前/后载台有货</span><b>{s.platformHasGoodsFront ? '有' : '无'} / {s.platformHasGoodsBack ? '有' : '无'}</b></div>
-              <div><span>长/短前位置 zLong/zShort</span><b>{s.zLongPosFront ?? '—'} / {s.zShortPosFront ?? '—'}</b></div>
+              <RawField label="设备模式" value={`${s.deviceMode ?? '—'} · ${modeLabel ?? '—'}`} />
+              <RawField label="设备状态" value={`${s.deviceStatus ?? '—'} · ${statusLabel ?? '—'}`} />
+              <RawField label="原始位置 xPos / yPos" value={`${s.xPos ?? '—'} / ${s.yPos ?? '—'}`} />
+              <RawField label="通讯状态 commStatus" value={`${s.commStatus ?? '—'}${s.commStatus === 0x7004 ? '（在线）' : '（离线）'}`} />
+              <RawField label="是否异常 isException" value={s.isException ? '是' : '否'} bad={s.isException} />
+              <RawField label="异常代码 exceptionCode" value={`${s.exceptionCode ?? '—'}`} />
+              <RawField label="异常描述 exceptionDesc" value={s.exceptionDesc ? s.exceptionDesc : '—'} wide />
+              <RawField label="异常时间 exceptionTime（DTL，PLC 本地时间）" value={s.exceptionTime || '—'} wide />
+              <RawField label="当前步 currStep" value={`${s.currStep ?? '—'} · ${stepLabel ?? '—'}`} />
+              <RawField label="前工位动作 currActionFront" value={`${s.currActionFront ?? '—'} · ${frontAction ?? '—'}`} />
+              <RawField label="后工位动作 currActionBack" value={`${s.currActionBack ?? '—'} · ${backAction ?? '—'}`} />
+              <RawField label="任务开始 / 结束" value={`${s.taskStart ? '开始' : '—'} / ${s.taskFinish ? '结束' : '—'}`} />
+              <RawField label="前容器码 containerCodeFront" value={s.containerCodeFront || '—'} />
+              <RawField label="后容器码 containerCodeBack" value={s.containerCodeBack || '—'} />
+              <RawField label="前取货地址 startPosFront" value={s.startPosFront || '—'} />
+              <RawField label="前放货地址 targetPosFront" value={s.targetPosFront || '—'} />
+              <RawField label="后取货地址 startPosBack" value={s.startPosBack || '—'} />
+              <RawField label="后放货地址 targetPosBack" value={s.targetPosBack || '—'} />
+              <RawField label="前长/短货叉状态" value={`${forkLabel(s.forkLongStatusFront)} / ${forkLabel(s.forkShortStatusFront)}`} />
+              <RawField label="后长/短货叉状态" value={`${forkLabel(s.forkLongStatusBack)} / ${forkLabel(s.forkShortStatusBack)}`} />
+              <RawField label="前/后载台有货" value={`${s.platformHasGoodsFront ? '有' : '无'} / ${s.platformHasGoodsBack ? '有' : '无'}`} />
+              <RawField label="长/短前位置 zLong/zShort" value={`${s.zLongPosFront ?? '—'} / ${s.zShortPosFront ?? '—'}`} />
             </div>
           </div>
         ) : (
@@ -304,18 +318,18 @@ function DeviceTelemetry({ device }: { device: { id: string; type: DeviceType } 
               <span className={`raw-badge ${cs.online ? 'raw-badge--ok' : 'raw-badge--bad'}`}>{cs.online ? '在线 0x7004' : `离线 commStatus=${cs.commStatus ?? '—'}`}</span>
             </div>
             <div className="raw-grid">
-              <div><span>PLC 名称 plcName</span><b>{cs.plcName || '—'}</b></div>
-              <div><span>设备名称 deviceName</span><b>{cs.deviceName || '—'}</b></div>
-              <div><span>设备模式 deviceMode（原值）</span><b>{cs.deviceMode ?? '—'} <small>字典待现场提供</small></b></div>
-              <div><span>设备状态 deviceStatus（原值）</span><b>{cs.deviceStatus ?? '—'} <small>字典待现场提供</small></b></div>
-              <div><span>马达驱动 motorDriver（原值）</span><b>{cs.motorDriver ?? '—'} <small>字典待现场提供</small></b></div>
-              <div><span>通讯状态 commStatus</span><b>{cs.commStatus ?? '—'}{cs.commStatus === 0x7004 ? '（在线）' : '（离线）'}</b></div>
-              <div><span>是否有托盘 location</span><b>{cs.location ? '有' : '无'}</b></div>
-              <div><span>容器码 containerNo</span><b>{cs.containerNo || '—'}</b></div>
-              <div><span>是否异常 isAbnormal</span><b className={alarm ? 'raw-bad' : undefined}>{alarm ? '是' : '否'}</b></div>
-              <div><span>异常代码 abnormalCode（原值）</span><b>{cs.abnormalCode ?? '—'} <small>故障码表待提供</small></b></div>
-              <div><span>异常描述 abnormalDesc（int 语义码）</span><b>{cs.abnormalDesc ?? '—'} <small>语义待现场提供</small></b></div>
-              <div className="raw-grid__wide"><span>发生时间 abnormalTime</span><b>{cs.abnormalTime || '—'}</b></div>
+              <RawField label="PLC 名称 plcName" value={cs.plcName || '—'} />
+              <RawField label="设备名称 deviceName" value={cs.deviceName || '—'} />
+              <RawField label="设备模式 deviceMode（原值）" value={<>{cs.deviceMode ?? '—'} <small>字典待现场提供</small></>} full={`${cs.deviceMode ?? '—'}（字典待现场提供）`} />
+              <RawField label="设备状态 deviceStatus（原值）" value={<>{cs.deviceStatus ?? '—'} <small>字典待现场提供</small></>} full={`${cs.deviceStatus ?? '—'}（字典待现场提供）`} />
+              <RawField label="马达驱动 motorDriver（原值）" value={<>{cs.motorDriver ?? '—'} <small>字典待现场提供</small></>} full={`${cs.motorDriver ?? '—'}（字典待现场提供）`} />
+              <RawField label="通讯状态 commStatus" value={`${cs.commStatus ?? '—'}${cs.commStatus === 0x7004 ? '（在线）' : '（离线）'}`} />
+              <RawField label="是否有托盘 location" value={cs.location ? '有' : '无'} />
+              <RawField label="容器码 containerNo" value={cs.containerNo || '—'} />
+              <RawField label="是否异常 isAbnormal" value={alarm ? '是' : '否'} bad={alarm} />
+              <RawField label="异常代码 abnormalCode（原值）" value={<>{cs.abnormalCode ?? '—'} <small>故障码表待提供</small></>} full={`${cs.abnormalCode ?? '—'}（故障码表待提供）`} />
+              <RawField label="异常描述 abnormalDesc（int 语义码）" value={<>{cs.abnormalDesc ?? '—'} <small>语义待现场提供</small></>} full={`${cs.abnormalDesc ?? '—'}（语义待现场提供）`} />
+              <RawField label="发生时间 abnormalTime" value={cs.abnormalTime || '—'} wide />
             </div>
           </div>
           <div className="raw-table__note">
