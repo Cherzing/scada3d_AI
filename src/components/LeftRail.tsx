@@ -1,4 +1,4 @@
-import { ChevronRight, Layers3, Radio, ShieldCheck } from 'lucide-react';
+import { Layers3, ShieldCheck } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { useNow } from '@/lib/hooks';
 import { elapsedSince, fmtInt, fmtPct, fmtShortDuration } from '@/lib/format';
@@ -25,15 +25,12 @@ export function LeftRail() {
   const alarms = useAppStore((s) => s.alarms);
   const metrics = useAppStore((s) => s.metrics);
   const floorFilter = useAppStore((s) => s.floorFilter);
-  const wsStatus = useAppStore((s) => s.wsStatus);
   const goFloor = useAppStore((s) => s.goFloor);
-  const setOverlay = useAppStore((s) => s.setOverlay);
 
   const active = alarms.filter((a) => a.status === 'active' || a.status === 'acknowledged');
   const activeOnFloor = (f: FloorId | 'all') => (f === 'all' ? active.length : active.filter((a) => a.floor === f).length);
 
   const s = metrics?.site;
-  const l = metrics?.link;
   const stored = s?.palletsStored;
   const totalPos = s?.positionsTotal ?? 42336;
   const pct = s?.occupancyPct ?? (stored != null ? (stored / totalPos) * 100 : 0);
@@ -147,20 +144,6 @@ export function LeftRail() {
           </b>
         </div>
       </section>
-
-      <button className={`link-strip ${wsStatus === 'live' ? 'is-live' : 'is-warn'}`} onClick={() => setOverlay('link')}>
-        <span className="link-strip__icon">
-          <Radio size={16} />
-          <span className="link-strip__ping" />
-        </span>
-        <span className="link-strip__main">
-          <b>{wsStatus === 'live' ? '事件驱动链路 · 实时推送' : wsStatus === 'reconnecting' ? '链路重连中 · 续传 lastSeq' : '链路接入中'}</b>
-          <small>
-            {l ? `seq ${fmtInt(l.lastSeq)} · 去重 ${fmtInt(l.duplicatesDropped)} · Outbox at-least-once` : 'WebSocket · 无轮询 · 断线续传'}
-          </small>
-        </span>
-        <ChevronRight size={16} className="link-strip__arrow" />
-      </button>
 
       <div className="rail-footnote">
         <span className="tiny-dot" /> 现场时间 {now ? new Date(now).toLocaleTimeString('zh-CN', { hour12: false }) : '--:--:--'}

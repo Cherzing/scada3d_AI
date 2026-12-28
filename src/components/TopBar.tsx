@@ -1,11 +1,8 @@
-import { useState } from 'react';
-import { Bell, ChevronDown, Database, Layers3, LayoutDashboard, Network, Play, Radio, WifiOff } from 'lucide-react';
+import { Bell, Layers3, LayoutDashboard, Radio, WifiOff } from 'lucide-react';
 import { BrandLockup } from './Logo';
-import { DemoMenu } from './DemoMenu';
 import { useAppStore } from '@/lib/store';
-import { fmtClockInZone, pad2 } from '@/lib/format';
+import { fmtClockInZone } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
-import { SITE_LAYOUT } from '@/three/WarehouseScene';
 
 export function TopBar() {
   const now = useNow(1000);
@@ -16,7 +13,6 @@ export function TopBar() {
   const alarms = useAppStore((s) => s.alarms);
   const goPreset = useAppStore((s) => s.goPreset);
   const setOverlay = useAppStore((s) => s.setOverlay);
-  const [demoOpen, setDemoOpen] = useState(false);
 
   const tz = site?.site.timezone || 'Asia/Shanghai';
   const time = fmtClockInZone(new Date(now), tz, true);
@@ -33,7 +29,6 @@ export function TopBar() {
     { id: 'asrs', label: '立体库区', icon: <Layers3 size={15} />, active: !overlay && (activePreset === 'asrs' || activePreset === 'picking' || activePreset === 'inbound' || activePreset === 'agv' || activePreset === 'device'), onClick: () => goPreset('asrs') },
     { id: 'alarms', label: '告警中心', icon: <Bell size={15} />, badge: activeCount, active: overlay === 'alarms', onClick: () => setOverlay('alarms') },
     { id: 'devices', label: '设备台账', icon: <Radio size={15} />, active: overlay === 'devices', onClick: () => setOverlay('devices') },
-    { id: 'link', label: '数据链路', icon: <Network size={15} />, active: overlay === 'link', onClick: () => setOverlay('link') },
   ];
 
   return (
@@ -61,17 +56,8 @@ export function TopBar() {
             <span>{linkLabel}</span>
             <span className="link-chip__sub">{isLive ? 'WS · PUSH' : wsStatus === 'reconnecting' ? 'REPLAY' : 'OFFLINE'}</span>
           </div>
-          <button className={`demo-btn ${demoOpen ? 'is-open' : ''}`} onClick={() => setDemoOpen((v) => !v)} aria-expanded={demoOpen}>
-            <Play size={13} fill="currentColor" />
-            <span>演练</span>
-            <ChevronDown size={13} className={demoOpen ? 'is-rot' : ''} />
-          </button>
         </div>
       </header>
-      <DemoMenu open={demoOpen} onClose={() => setDemoOpen(false)} />
     </>
   );
 }
-
-void pad2;
-void Database;

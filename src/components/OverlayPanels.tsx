@@ -316,21 +316,30 @@ const TYPE_ICONS: Record<DeviceType, React.ReactNode> = {
   wrapper: <RefreshCw size={15} />,
 };
 
+/** 设备台账只展示堆垛机与输送机两类（其余类型不在本页出现）。 */
+const REGISTRY_TYPES = ['stacker', 'conveyor'] as const;
+const REGISTRY_TYPE_SET: ReadonlySet<DeviceType> = new Set(REGISTRY_TYPES);
+
 export function DeviceRegistry() {
-  const devices = useAppStore((s) => s.devices);
+  const allDevices = useAppStore((s) => s.devices);
+  const devices = useMemo(() => allDevices.filter((d) => REGISTRY_TYPE_SET.has(d.type)), [allDevices]);
   const alarms = useAppStore((s) => s.alarms);
   const setOverlay = useAppStore((s) => s.setOverlay);
   const selectDevice = useAppStore((s) => s.selectDevice);
   const [query, setQuery] = useState('');
   const [type, setType] = useState<'all' | DeviceType>('all');
   const [floor, setFloor] = useState<'all' | '1F' | '2F' | '3F'>('all');
-  const activeAlarms = alarms.filter(isActiveAlarm);
+  const activeAlarms = useMemo(() => {
+    const ids = new Set(devices.map((d) => d.id));
+    return alarms.filter((a) => isActiveAlarm(a) && ids.has(a.deviceId));
+  }, [alarms, devices]);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return devices.filter((d) => {
       if (type !== 'all' && d.type !== type) return false;
-      if (floor !== 'all' && d.floor !== floor && !(d.type === 'stacker' || d.type === 'lift')) return false;
+      // 堆垛机贯穿全楼，任何楼层视图下都保留；输送机按楼层过滤
+      if (floor !== 'all' && d.floor !== floor && d.type !== 'stacker') return false;
       if (q && ![d.id, d.name, d.zone, d.description ?? ''].some((v) => v.toLowerCase().includes(q))) return false;
       return true;
     });
@@ -356,7 +365,7 @@ export function DeviceRegistry() {
       </div>
       <div className="overlay-toolbar">
         <div className="seg-tabs seg-tabs--wrap">
-          {(['all', 'stacker', 'agv', 'arm', 'conveyor', 'lift', 'wrapper'] as const).map((t) => (
+          {(['all', ...REGISTRY_TYPES] as const).map((t) => (
             <button key={t} className={`seg-tab ${type === t ? 'is-active' : ''}`} onClick={() => setType(t)}>
               {t === 'all' ? '全部' : typeLabel(t)} <span>{counts[t] ?? 0}</span>
             </button>
