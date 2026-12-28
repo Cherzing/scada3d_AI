@@ -56,6 +56,13 @@ cameras:
     target: [80, 9, 78]
     fov: 48
     floor: all
+  - id: agv
+    label: 1F 接驳
+    description: 1F 西翼 · 出库/空托盘/缠膜区 · 19 接驳口 · 16 条横向线 · AGV 48 台 · 充电桩 16
+    position: [-16, 18, 130]
+    target: [6, 0.5, 80]
+    fov: 44
+    floor: 1F
   - id: picking
     label: 2F 输送
     description: 2F 入库输送线（3 段）· 离线缠膜 · 西端占位块
@@ -70,13 +77,6 @@ cameras:
     target: [144, 12, 100]
     fov: 44
     floor: 3F
-  - id: agv
-    label: 1F 接驳
-    description: 1F 西翼 · 出库/空托盘/缠膜区 · 19 接驳口 · 16 条横向线 · AGV 48 台 · 充电桩 16
-    position: [-16, 18, 130]
-    target: [6, 0.5, 80]
-    fov: 44
-    floor: 1F
   - id: top
     label: 俯视
     description: 总平面 · 货位俯瞰 · 西翼 + 货架大厅 + 3F 入库线
